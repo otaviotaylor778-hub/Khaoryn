@@ -10,7 +10,7 @@ class MemoriaTest {
         assertEquals("minha filha se chama Ana", Memoria.pedido("Lembre que minha filha se chama Ana."))
         assertEquals("eu trabalho à noite", Memoria.pedido("Kouran, por favor, não esqueça que eu trabalho à noite"))
         assertEquals("prefiro café sem açúcar", Memoria.pedido("Guarde na memória: prefiro café sem açúcar"))
-        for (nao in listOf("Me lembre de comprar pão amanhã", "Você lembra que dia é hoje?", "Lembre de ligar para o João", "Escreva um texto que lembre que a vida é bela", "oi")) assertEquals(nao, null, Memoria.pedido(nao))
+        for (nao in listOf("Me lembre de comprar pão amanhã", "Você lembra que dia é hoje?", "Lembre de ligar para o João", "Lembra que dia é hoje?", "Escreva um texto que lembre que a vida é bela", "oi")) assertEquals(nao, null, Memoria.pedido(nao))
     }
 
     @Test fun aSugestaoSaiDoTexto() {
