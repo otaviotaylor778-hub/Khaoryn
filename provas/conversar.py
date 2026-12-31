@@ -104,12 +104,12 @@ for _ in range(20):
 else: raise SystemExit("o lembrete não avisou")
 perguntar("ultimas noticias"); a.achar("Fontes", espera=20); a.foto("l-internet")
 assert "Manchete de prova" in pedidos[-1]["messages"][0]["content"], "o resultado da internet deve ir junto"
-perguntar("crie uma imagem de um planeta"); a.achar("Aqui est", espera=25); time.sleep(2); a.foto("m-imagem"); assert desenhos and desenhos[0]["nsfw"] is False
+perguntar("crie uma imagem de um planeta"); time.sleep(4); a.achar("Aqui est", espera=25); time.sleep(2); a.foto("m-imagem"); assert desenhos and desenhos[0]["nsfw"] is False
 
 modo["falha"] = "tudo"; perguntar("falha geral"); a.achar("Tentar de novo", espera=20); a.foto("d-falha")
 a.tempo_passa()
-a.abrir(); a.tocar("Abrir menu"); time.sleep(1.5); a.foto("e-menu"); a.tocar("oi kouran"); time.sleep(2)
-a.achar("oi kouran"); a.tocar("Abrir menu"); time.sleep(1); a.tocar("Opções de oi kouran"); a.tocar("Apagar"); time.sleep(1); a.foto("f-confirmar"); a.tocar("Apagar"); time.sleep(1)
+a.abrir(); a.abrir_ate("Abrir menu", "Nova conversa"); a.foto("e-menu"); a.tocar("oi kouran"); time.sleep(2)
+a.achar("oi kouran"); a.abrir_ate("Abrir menu", "Modelos de IA"); a.abrir_ate("Opções de oi kouran", "Renomear"); a.abrir_ate("Apagar", "Cancelar"); a.foto("f-confirmar"); a.tocar("Apagar"); time.sleep(1)
 a.achar("Suas conversas aparecem aqui.")
 
 # Sem internet de verdade: um modelo dentro do Android emulado, no modo avião.

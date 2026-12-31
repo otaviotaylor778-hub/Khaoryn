@@ -51,6 +51,14 @@ def tocar(texto):
     time.sleep(1.5)
 
 
+def abrir_ate(botao, aparece):
+    """Toca no botão até a próxima tela aparecer. No Android emulado um toque às vezes se perde."""
+    for _ in range(4):
+        tocar(botao); time.sleep(1.5)
+        if any(aparece in (n.get("text"), n.get("content-desc")) for n in tela()): return
+    raise SystemExit(f"{botao} não abriu {aparece}")
+
+
 def escrever(texto, campo=None):
     """O emulador às vezes engole letras. Digita aos poucos, confere, mostra o que chegou e repete. Nas últimas vezes, sem o teclado da tela."""
     for vez in range(5):

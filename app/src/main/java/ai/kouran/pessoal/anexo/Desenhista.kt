@@ -25,7 +25,11 @@ import java.util.concurrent.TimeUnit
 class Desenhista(private val endereco: String = "https://aihorde.net/api/v2", base: OkHttpClient = Cliente.padrao, private val passo: Long = 4_000) {
     private val rede = base.newBuilder().callTimeout(60, TimeUnit.SECONDS).build()
 
-    private suspend fun pedir(caminho: String, corpo: JSONObject? = null, metodo: String = if (corpo == null) "GET" else "POST"): Pair<Int, JSONObject> = runInterruptible(Dispatchers.IO) {
+    /** Uma queda rápida da conexão não pode perder o desenho: tenta de novo uma vez. */
+    private suspend fun pedir(caminho: String, corpo: JSONObject? = null, metodo: String = if (corpo == null) "GET" else "POST"): Pair<Int, JSONObject> =
+        try { umaVez(caminho, corpo, metodo) } catch (caiu: Falha) { if (caiu.motivo != Motivo.SEM_INTERNET) throw caiu; delay(1_500); umaVez(caminho, corpo, metodo) }
+
+    private suspend fun umaVez(caminho: String, corpo: JSONObject?, metodo: String): Pair<Int, JSONObject> = runInterruptible(Dispatchers.IO) {
         val pedido = Request.Builder().url(endereco + caminho).header("apikey", "0000000000").header("Client-Agent", "KouranAI:1:pessoal").method(metodo, corpo?.toString()?.toRequestBody("application/json".toMediaType()))
         try { rede.newCall(pedido.build()).execute().use { r -> r.code to JSONObject(r.body?.string().orEmpty()) } }
         catch (erro: JSONException) { throw Falha(Motivo.SOBRECARGA, "resposta ilegível") } catch (erro: IOException) { throw Falha(Motivo.SEM_INTERNET, erro.javaClass.simpleName) }
