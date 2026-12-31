@@ -44,8 +44,10 @@ def perguntar(texto): a.tocar("Mensagem"); time.sleep(1); a.escrever(texto, "Men
 
 
 a.adb("install", sys.argv[1]); a.abrir(); time.sleep(4); a.foto("a-inicio")
-a.tocar("Adicionar uma chave grátis para conversar"); a.tocar("Chave de API"); time.sleep(1)
-a.adb("shell", "input", "text", "prova-abc"); time.sleep(1); a.tocar("Adicionar e testar")
+a.tocar("Adicionar uma chave grátis para conversar"); 
+for _ in range(3):
+    a.tocar("Chave de API"); time.sleep(2); a.adb("shell", "input", "text", "prova-abc"); time.sleep(2); a.tocar("Adicionar e testar"); time.sleep(6)
+    if pedidos: break
 a.achar("2 modelos grátis funcionam", espera=20); a.foto("b-modelos")
 assert "caro" not in [p["model"] for p in pedidos], "o modelo pago não pode ser chamado"
 a.tocar("Voltar"); time.sleep(2)
