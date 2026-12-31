@@ -16,7 +16,7 @@ object Memoria {
     fun pedido(texto: String): String? = PEDIDO.find(texto.trim())?.groupValues?.get(1)?.trim()?.trimEnd('.', '!')?.takeIf { it.length >= 3 && !it.endsWith('?') }
 
     /** Tira da resposta a linha em que o modelo sugere guardar algo. */
-    fun separar(resposta: String): Pair<String, String?> = MARCA.replace(resposta, "").trim() to MARCA.find(resposta)?.groupValues?.get(1)?.trim()?.take(300)?.ifEmpty { null }
+    fun separar(resposta: String): Pair<String, String?> = MARCA.replace(resposta, "").trim() to MARCA.find(resposta)?.groupValues?.get(1)?.trim()?.take(300)?.takeIf { it.length > 3 && !it.trimEnd('.').equals("fato curto", true) }
 
     /** Enquanto a resposta chega, esconde a marca mesmo pela metade. */
     fun esconder(parcial: String): String {

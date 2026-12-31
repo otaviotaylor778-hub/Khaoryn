@@ -199,7 +199,8 @@ class Cerebro(private val banco: Banco, private val modelos: Modelos, private va
             val (texto, sugestao) = Memoria.separar(resposta.texto)
             if (texto.isEmpty()) throw Falha(Motivo.VAZIO)
             guardar(conversa, texto, resposta.modelo, resposta.inteira, Estado.FELIZ, fontes.distinctBy { it.onde }.take(8))
-            if (sugestao != null && sobre().memoria && memoria.value.none { it.texto.equals(sugestao, true) }) agora.update { if (it.conversa == conversa) it.copy(sugestao = sugestao) else it }
+            // Modelos pequenos do celular copiam o exemplo em vez de perceber um fato, então a sugestão deles não vale.
+            if (sugestao != null && !resposta.modelo.endsWith("no celular") && sobre().memoria && memoria.value.none { it.texto.equals(sugestao, true) }) agora.update { if (it.conversa == conversa) it.copy(sugestao = sugestao) else it }
         } catch (parou: CancellationException) {
             if (escrito.isNotBlank()) guardar(conversa, Memoria.esconder(Memoria.separar(escrito).first), "", false, Estado.CANCELADO) else agora.update { if (it.conversa == conversa) it.copy(ocupado = false, escrevendo = null, etapa = "", estado = Estado.CANCELADO) else it }
             throw parou

@@ -15,7 +15,7 @@ class MemoriaTest {
 
     @Test fun aSugestaoSaiDoTexto() {
         assertEquals("Que legal!" to "Tem um cachorro chamado Rex", Memoria.separar("Que legal!\n\n[[lembrar: Tem um cachorro chamado Rex]]"))
-        assertEquals("Oi" to null, Memoria.separar("Oi"))
+        assertEquals("Oi" to null, Memoria.separar("Oi")); assertEquals("Oi" to null, Memoria.separar("Oi [[lembrar: fato curto]]"))
         val tudo = "Que legal!\n[[lembrar: Tem um cachorro]]"
         for (i in 1..tudo.length) assertFalse(tudo.take(i), "[" in Memoria.esconder(tudo.take(i)))
         assertEquals("matriz [[1, 2], [3", Memoria.esconder("matriz [[1, 2], [3"))
