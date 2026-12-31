@@ -20,17 +20,17 @@ def tela():
     raise SystemExit("A tela não pôde ser lida.")
 
 
-def achar(texto, rolar=True):
+def achar(texto, rolar=True, exato=False):
     for _ in range(8):
         for no in tela():
-            if texto in (no.get("text") or ""): return no
+            if (texto == no.get("text")) if exato else texto in (no.get("text") or ""): return no
         if rolar: adb("shell", "input", "swipe", "500", "1500", "500", "900", "300")
         time.sleep(1)
     raise SystemExit("Não apareceu na tela: " + texto + "\n" + "\n".join(n.get("text") for n in tela() if n.get("text")))
 
 
 def tocar(texto):
-    x1, y1, x2, y2 = map(int, re.findall(r"\d+", achar(texto).get("bounds")))
+    x1, y1, x2, y2 = map(int, re.findall(r"\d+", achar(texto, exato=True).get("bounds")))
     adb("shell", "input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2))
     time.sleep(1.5)
 

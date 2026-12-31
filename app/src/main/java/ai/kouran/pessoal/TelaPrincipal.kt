@@ -132,8 +132,9 @@ private fun Fundacao(guardado: Guardado, montar: () -> String, copiar: (String) 
         }
         Cartao("Diagnóstico") {
             Text("Dados do celular e do app, para o Claude entender um problema. Não inclui o que você escreve.", color = Cores.lavanda)
-            Button({ diagnostico = montar(); copiar(diagnostico); aviso = "Diagnóstico copiado. Cole na conversa." }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Copiar diagnóstico") }
+            Button({ diagnostico = montar(); copiar(diagnostico) }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Copiar diagnóstico") }
             if (diagnostico.isNotEmpty()) {
+                Text("Diagnóstico copiado. Cole na conversa.", color = Cores.branco, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                 OutlinedButton({ enviar(diagnostico) }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Enviar por outro app") }
                 Text(diagnostico, color = Cores.branco, fontSize = 13.sp, lineHeight = 19.sp)
             }
