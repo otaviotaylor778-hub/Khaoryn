@@ -31,6 +31,8 @@ class Cerebro(private val banco: Banco, private val modelos: Modelos, private va
     private val lista = MutableStateFlow<List<Conversa>>(emptyList())
     val conversas: StateFlow<List<Conversa>> = lista.asStateFlow()
     private var trabalho: Job? = null
+    /** Em ligação, as respostas são curtas e boas de ouvir. */
+    @Volatile var porTelefone = false
 
     init { atualizarLista() }
 
@@ -94,7 +96,7 @@ class Cerebro(private val banco: Banco, private val modelos: Modelos, private va
     }
 
     private suspend fun responder(conversa: Long) {
-        val falas = contexto(agora.value.mensagens, nome())
+        val falas = contexto(agora.value.mensagens, nome(), porTelefone)
         val pergunta = agora.value.mensagens.last()
         var escrito = ""
         try {
@@ -136,11 +138,11 @@ class Cerebro(private val banco: Banco, private val modelos: Modelos, private va
         private const val LETRAS = 48_000
 
         /** As mensagens mais recentes que cabem, sempre começando por uma pergunta, com a identidade na frente. */
-        fun contexto(mensagens: List<Mensagem>, nome: String): List<Fala> {
+        fun contexto(mensagens: List<Mensagem>, nome: String, porTelefone: Boolean = false): List<Fala> {
             var sobra = LETRAS
             val cabem = mensagens.takeLast(40).takeLastWhile { sobra -= it.texto.length; sobra >= 0 }.ifEmpty { mensagens.takeLast(1).map { it.copy(texto = it.texto.take(LETRAS)) } }
             val falas = cabem.dropWhile { it.papel != "user" }.map { Fala(it.papel, it.texto) }
-            return listOf(Fala("system", identidade(nome))) + falas
+            return listOf(Fala("system", identidade(nome) + if (porTelefone) " Vocês estão em uma ligação: fale como em uma conversa, em uma a três frases curtas, sem listas, títulos, código, links nem emojis. Se o assunto for longo, diga o principal e pergunte se quer mais." else "")) + falas
         }
 
         fun identidade(nome: String) = "Você é o KouranAI, o assistente pessoal" + (if (nome.isBlank()) "" else " de $nome") + ". Responda em português do Brasil, a menos que peçam outra língua. " +

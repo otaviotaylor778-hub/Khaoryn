@@ -6,6 +6,8 @@ import ai.kouran.pessoal.Som
 import android.annotation.SuppressLint
 import android.media.AudioFormat
 import android.media.AudioRecord
+import android.media.MediaRecorder
+import android.media.audiofx.AcousticEchoCanceler
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
@@ -19,14 +21,17 @@ object Microfone {
 
     /** {@code aoOuvir} devolve falso para parar. Cancelar a corrotina também fecha o microfone. */
     @SuppressLint("MissingPermission")
-    suspend fun ouvir(aoOuvir: suspend (ShortArray) -> Boolean) = withContext(Dispatchers.IO) {
-        if (BuildConfig.SERVIDOR_DE_PROVA.isNotEmpty()) return@withContext deMentira(aoOuvir)
+    suspend fun ouvir(chamada: Boolean = false, aoOuvir: suspend (ShortArray) -> Boolean) = withContext(Dispatchers.IO) {
+        if (BuildConfig.SERVIDOR_DE_PROVA.isNotEmpty()) return@withContext deMentira(chamada, aoOuvir)
         var erro = "O microfone não abriu."
-        for ((_, fonte) in Som.FONTES) {
+        // Na chamada, a fonte de ligação vem primeiro porque o Android tira dela o som do alto-falante.
+        for ((_, fonte) in if (chamada) Som.FONTES.sortedBy { it.second != MediaRecorder.AudioSource.VOICE_COMMUNICATION } else Som.FONTES) {
             val minimo = AudioRecord.getMinBufferSize(Som.TAXA, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
             val m = try { AudioRecord(fonte, Som.TAXA, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, maxOf(minimo, Som.TAXA)) } catch (_: IllegalArgumentException) { continue }
+            var eco: AcousticEchoCanceler? = null
             try {
                 if (m.state != AudioRecord.STATE_INITIALIZED) continue
+                if (chamada && AcousticEchoCanceler.isAvailable()) eco = AcousticEchoCanceler.create(m.audioSessionId)?.also { it.enabled = true }
                 m.startRecording()
                 if (m.recordingState != AudioRecord.RECORDSTATE_RECORDING) { erro = "Outro app está usando o microfone."; continue }
                 val pedaco = ShortArray(PEDACO)
@@ -40,14 +45,14 @@ object Microfone {
                     if (mudos >= 40) { erro = if (m.activeRecordingConfiguration?.isClientSilenced == true) "O Android silenciou o microfone. Feche outros apps que gravam som." else "O microfone só mandou silêncio."; break }
                     if (!aoOuvir(pedaco.copyOf())) return@withContext
                 }
-            } finally { m.release() }
+            } finally { eco?.release(); m.release() }
         }
         throw SemSom(erro)
     }
 
     /** Só na versão de prova: silêncio, um som parecido com voz e silêncio. */
-    private suspend fun deMentira(aoOuvir: suspend (ShortArray) -> Boolean) {
-        val som = ShortArray(Som.TAXA / 2) + Sinal.teste(Som.TAXA, 1.5) + ShortArray(Som.TAXA * 20)
+    private suspend fun deMentira(chamada: Boolean, aoOuvir: suspend (ShortArray) -> Boolean) {
+        val som = ShortArray(Som.TAXA / 2) + Sinal.teste(Som.TAXA, 1.5) + ShortArray(Som.TAXA * if (chamada) 120 else 20)
         var i = 0
         while (i + PEDACO <= som.size && aoOuvir(som.copyOfRange(i, i + PEDACO))) { i += PEDACO; kotlinx.coroutines.delay(20) }
     }

@@ -42,15 +42,17 @@ import ai.kouran.pessoal.tela.Cores
 import ai.kouran.pessoal.tela.Menu
 import ai.kouran.pessoal.tela.TelaAjustes
 import ai.kouran.pessoal.tela.TelaAparelho
+import ai.kouran.pessoal.tela.TelaChamada
 import ai.kouran.pessoal.tela.TelaInicio
 import ai.kouran.pessoal.tela.TelaModelos
 import ai.kouran.pessoal.tela.TemaKouran
 import ai.kouran.pessoal.tela.Verificacao
+import ai.kouran.pessoal.voz.Fase
 import ai.kouran.pessoal.voz.Leitura
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
-enum class Destino { INICIO, MODELOS, AJUSTES, APARELHO, MEDICAO }
+enum class Destino { INICIO, MODELOS, AJUSTES, APARELHO, MEDICAO, CHAMADA }
 
 class TelaPrincipal : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -74,13 +76,17 @@ class TelaPrincipal : ComponentActivity() {
         val voz by app.voz.estado.collectAsState()
         val lendo by app.voz.falante.falando.collectAsState()
         val avisoDaFala by app.voz.falante.aviso.collectAsState()
+        val chamada by app.chamada.estado.collectAsState()
+        val frase by app.falante.frase.collectAsState()
+        var querLigar by rememberSaveable { mutableStateOf(false) }
+        fun falar(ligar: Boolean) { if (ligar) { app.voz.cancelar(); app.voz.calar(); app.cerebro.parar(); app.chamada.ligar(); destino = Destino.CHAMADA } else app.voz.ouvir() }
         val pedirMicrofone = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { deu ->
-            if (deu) app.voz.ouvir() else startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
+            if (deu) falar(querLigar) else startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
         }
         LaunchedEffect(avisoDaFala) { if (avisoDaFala.isNotEmpty()) Toast.makeText(this@TelaPrincipal, avisoDaFala, Toast.LENGTH_LONG).show() }
         val modelo = fixado.substringAfter('\n', "").substringAfterLast('/').ifEmpty { "Automático" }
         fun fecharMenu() { linha.launch { menu.close() } }
-        BackHandler(destino != Destino.INICIO && destino != Destino.MEDICAO) { destino = if (destino == Destino.APARELHO) Destino.AJUSTES else Destino.INICIO }
+        BackHandler(destino != Destino.INICIO && destino != Destino.MEDICAO) { if (destino == Destino.CHAMADA) app.chamada.desligar(); destino = if (destino == Destino.APARELHO) Destino.AJUSTES else Destino.INICIO }
         BackHandler(menu.isOpen) { fecharMenu() }
         Box(Modifier.fillMaxSize().background(Cores.ambiente)) {
             when (destino) {
@@ -91,10 +97,12 @@ class TelaPrincipal : ComponentActivity() {
                     TelaInicio(tela.copy(estado = voz.nucleo ?: tela.estado), rascunho, modelo, contas.isNotEmpty(), voz, lendo, AcoesDaConversa(
                         { if (contas.isEmpty()) { rascunho.edit { append(it) }; destino = Destino.MODELOS } else { app.voz.calar(); app.cerebro.enviar(it); if (app.guardado.leitura == Leitura.SEMPRE) app.voz.acompanhar() } }, { app.voz.calar(); app.cerebro.parar() }, app.cerebro::refazer, app.cerebro::corrigir, { app.cerebro.renomear(tela.conversa, it) },
                         app.cerebro::digitando, ::copiar, ::enviar, { linha.launch { menu.open() } }, { destino = Destino.MODELOS }, app.cerebro::nova,
-                        { if (contas.isEmpty()) destino = Destino.MODELOS else if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) app.voz.ouvir() else pedirMicrofone.launch(Manifest.permission.RECORD_AUDIO) }, app.voz))
+                        { if (contas.isEmpty()) destino = Destino.MODELOS else if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) falar(false) else { querLigar = false; pedirMicrofone.launch(Manifest.permission.RECORD_AUDIO) } },
+                        { if (contas.isEmpty()) destino = Destino.MODELOS else if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) falar(true) else { querLigar = true; pedirMicrofone.launch(Manifest.permission.RECORD_AUDIO) } }, app.voz))
                 }
                 Destino.MODELOS -> Modelos(app, abriu) { destino = Destino.INICIO }
                 Destino.AJUSTES -> TelaAjustes(nome, { app.guardado.nome = it; nome = it }, modelo, app.guardado, app.voz.falante, { destino = Destino.INICIO }) { destino = it }
+                Destino.CHAMADA -> TelaChamada(chamada, frase, app.chamada, { falar(true) }) { destino = Destino.INICIO }
                 Destino.APARELHO -> TelaAparelho(app.guardado, { destino = Destino.AJUSTES }, { Diagnostico.montar(this@TelaPrincipal, display) }, ::copiar, ::enviar, { Som.volumeDeMidia(this@TelaPrincipal) < .4f }) { destino = Destino.MEDICAO }
                 Destino.MEDICAO -> Medicao(this@TelaPrincipal) { resultado -> resultado?.let { app.guardado.medicao = it }; destino = Destino.APARELHO }
             }
@@ -104,8 +112,10 @@ class TelaPrincipal : ComponentActivity() {
     /** Fora da tela, o microfone fecha e a leitura para. A resposta escrita continua chegando. */
     override fun onStop() {
         super.onStop()
-        if (!isChangingConfigurations) (application as Kouran).voz.run { cancelar(); calar() }
+        if (!isChangingConfigurations) (application as Kouran).run { voz.cancelar(); if (chamada.estado.value.fase == Fase.FIM) voz.calar() else chamada.pausar() }
     }
+
+    override fun onStart() { super.onStart(); (application as Kouran).chamada.voltar() }
 
     @Composable
     private fun Modelos(app: Kouran, abriu: Boolean, voltar: () -> Unit) {

@@ -83,7 +83,7 @@ import kotlinx.coroutines.flow.drop
 
 class AcoesDaConversa(
     val enviar: (String) -> Unit, val parar: () -> Unit, val refazer: () -> Unit, val corrigir: (Mensagem, String) -> Unit, val renomear: (String) -> Unit, val digitando: (Boolean) -> Unit,
-    val copiar: (String) -> Unit, val compartilhar: (String) -> Unit, val abrirMenu: () -> Unit, val abrirModelos: () -> Unit, val nova: () -> Unit, val ouvir: () -> Unit, val voz: Voz,
+    val copiar: (String) -> Unit, val compartilhar: (String) -> Unit, val abrirMenu: () -> Unit, val abrirModelos: () -> Unit, val nova: () -> Unit, val ouvir: () -> Unit, val ligar: () -> Unit, val voz: Voz,
 )
 
 private class Atalho(val icone: ImageVector, val titulo: String, val texto: String, val comeco: String)
@@ -110,7 +110,8 @@ fun TelaInicio(tela: Tela, rascunho: TextFieldState, modelo: String, temChave: B
                     Icon(Icones.abaixo, null, Modifier.size(13.dp), Cores.suave)
                 }
             }
-            BotaoRedondo(Icones.mais, "Nova conversa", ligado = comecou, aoTocar = acoes.nova)
+            BotaoRedondo(Icones.telefone, "Ligar para o KouranAI", aoTocar = acoes.ligar)
+            if (comecou) BotaoRedondo(Icones.mais, "Nova conversa", aoTocar = acoes.nova)
         }
         Box(Modifier.weight(1f)) {
             if (comecou) Conversa(tela, lendo, acoes) else Boasvindas(tela.estado, temChave, acoes) { rascunho.setTextAndPlaceCursorAtEnd(it); foco.requestFocus() }

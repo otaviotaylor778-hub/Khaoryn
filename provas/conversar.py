@@ -63,6 +63,15 @@ a.tocar("Perguntar por voz"); a.foto("g-ouvindo"); a.achar("pergunta falada", es
 assert vozes and vozes[0] > 30_000, f"a gravação deveria chegar ao serviço: {vozes}"
 time.sleep(6); a.foto("h-respondendo-em-voz"); time.sleep(6)
 
+a.adb("shell", "input", "keyevent", "111"); antes = len(vozes)
+a.tocar("Ligar para o KouranAI"); time.sleep(3); a.foto("i-chamada-ouvindo")
+for _ in range(20):
+    if len(vozes) > antes and len(pedidos) and pedidos[-1]["messages"][-1]["content"] == "pergunta falada": break
+    time.sleep(1)
+else: raise SystemExit("a ligação não mandou a voz")
+assert "ligação" in pedidos[-1]["messages"][0]["content"], "em ligação a resposta deve ser falada"
+time.sleep(5); a.foto("j-chamada-falando"); a.tocar("Encerrar"); time.sleep(3)
+
 modo["falha"] = "tudo"; perguntar("falha geral"); a.achar("Tentar de novo", espera=20); a.foto("d-falha")
 a.tempo_passa()
 a.abrir(); a.tocar("Abrir menu"); time.sleep(1.5); a.foto("e-menu"); a.tocar("oi kouran"); time.sleep(2)
