@@ -46,7 +46,7 @@ sealed interface Bloco {
 
 private val TITULO = Regex("(#{1,6})\\s+(.+)")
 private val ITEM = Regex("(\\s*)([-*+•]|\\d{1,3}[.)])\\s+(.*)")
-private val DIVISORIA = Regex("\\s*\\|?\\s*:?-{2,}:?\\s*(\\|\\s*:?-{2,}:?\\s*)*\\|?\\s*")
+private val DIVISORIA = Regex("\\s*\\|?\\s*:?-+:?\\s*(\\|\\s*:?-+:?\\s*)*\\|?\\s*")
 
 fun separar(texto: String): List<Bloco> {
     val linhas = texto.lines()
@@ -85,7 +85,7 @@ fun separar(texto: String): List<Bloco> {
     return blocos
 }
 
-private val ENFASE = Regex("`([^`\n]+)`|\\*\\*(.+?)\\*\\*|__(.+?)__|(?<![\\w*])\\*([^*\n]+)\\*(?![\\w*])|~~(.+?)~~|\\[([^]\n]+)]\\(<?(https?://[^)\\s>]+)>?\\)|(https?://[^\\s<>()\\]]+[^\\s<>()\\].,;:!?])")
+private val ENFASE = Regex("`([^`\n]+)`|\\*\\*(.+?)\\*\\*|__(.+?)__|(?<![\\w*])\\*(?!\\s)([^*\n]+)(?<!\\s)\\*(?![\\w*])|~~(.+?)~~|\\[([^]\n]+)]\\(<?(https?://[^)\\s>]+)>?\\)|(https?://[^\\s<>()\\]]+[^\\s<>()\\].,;:!?])")
 
 fun enfeitar(texto: String): AnnotatedString = buildAnnotatedString {
     var antes = 0
