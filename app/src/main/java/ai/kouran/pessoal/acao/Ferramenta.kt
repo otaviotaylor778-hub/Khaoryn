@@ -38,15 +38,21 @@ object Calculadora {
         fun acabou() = i >= t.length
         fun resto() = t.drop(i).take(20)
         fun tem(c: Char) = (i < t.length && t[i] == c).also { if (it) i++ }
-        fun soma(): BigDecimal { var v = vezes(); while (true) v = if (tem('+')) v.add(vezes()) else if (tem('-')) v.subtract(vezes()) else return v }
+        private var porcento = false
+        /** Como na calculadora do celular: 100 + 10% é 110. */
+        fun soma(): BigDecimal {
+            var v = vezes()
+            while (true) { val mais = tem('+'); if (!mais && !tem('-')) return v; val d = vezes(); val muda = if (porcento) v.multiply(d) else d; v = if (mais) v.add(muda) else v.subtract(muda) }
+        }
         fun vezes(): BigDecimal {
             var v = potencia()
-            while (true) v = if (tem('*')) v.multiply(potencia()) else if (tem('/')) { val d = potencia(); require(d.signum() != 0) { "divisão por zero" }; v.divide(d, MathContext.DECIMAL128) } else return v
+            while (true) v = if (tem('*')) v.multiply(potencia()).also { porcento = false } else if (tem('/')) { val d = potencia(); require(d.signum() != 0) { "divisão por zero" }; porcento = false; v.divide(d, MathContext.DECIMAL128) } else return v
         }
         fun potencia(): BigDecimal {
             if (tem('-')) return potencia().negate()
             var v = numero()
-            while (tem('%')) v = v.divide(BigDecimal(100))
+            porcento = false
+            while (tem('%')) { v = v.divide(BigDecimal(100)); porcento = true }
             if (!tem('^')) return v
             val e = potencia()
             return if (e.stripTrailingZeros().scale() <= 0 && e.abs() <= BigDecimal(9_999)) { val p = v.pow(e.abs().toInt(), MathContext.DECIMAL128); if (e.signum() >= 0) p else { require(p.signum() != 0) { "divisão por zero" }; BigDecimal.ONE.divide(p, MathContext.DECIMAL128) } }

@@ -13,7 +13,7 @@ import org.junit.Test
 
 class FerramentaTest {
     @Test fun contasCertas() {
-        for ((conta, certo) in mapOf("2+2*3" to "8", "(2+2)*3" to "12", "0,1+0,2" to "0,3", "15% de 230" to "34,5", "1.500,50 * 2" to "3001", "2^10" to "1024", "-3^2" to "-9", "10/4" to "2,5", "raiz(144)" to "12", "2^-1" to "0,5", "1/3*3" to "1", "R$ 10 + 5%" to "10,05", "7 x 8" to "56")) assertEquals(conta, certo, Calculadora.contar(conta))
+        for ((conta, certo) in mapOf("2+2*3" to "8", "(2+2)*3" to "12", "0,1+0,2" to "0,3", "15% de 230" to "34,5", "1.500,50 * 2" to "3001", "2^10" to "1024", "-3^2" to "-9", "10/4" to "2,5", "raiz(144)" to "12", "2^-1" to "0,5", "1/3*3" to "1", "R$ 100 + 10%" to "110", "200 - 5%" to "190", "50% * 80" to "40", "7 x 8" to "56")) assertEquals(conta, certo, Calculadora.contar(conta))
         for (ruim in listOf("1/0", "2+", "abc", "(1+2", "raiz(-1)", "")) try { fail(ruim + " = " + Calculadora.contar(ruim)) } catch (_: IllegalArgumentException) { }
     }
 
