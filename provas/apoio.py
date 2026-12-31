@@ -107,3 +107,14 @@ def tocar_chave(nome):
     """Toca no botão de ligar, e não no texto de mesmo nome ao lado dele."""
     no = next(n for n in tela() if n.get("content-desc") == nome and n.get("checkable") == "true")
     x1, y1, x2, y2 = map(int, re.findall(r"\d+", no.get("bounds"))); adb("shell", "input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2)); time.sleep(1.5)
+
+
+def senha(campo, texto):
+    """Digita em um campo de senha e confere quantas letras entraram."""
+    for vez in range(6):
+        esconder_teclado(); tocar(campo); time.sleep(2.5)
+        if vez: adb("shell", "input", "keyevent", "123"); adb("shell", "input", "keyevent", *["67"] * 14); time.sleep(3)
+        adb("shell", "input", "text", texto); time.sleep(3)
+        cheio = [len(n.get("text") or "") for n in tela() if n.get("password") == "true"]
+        if len(texto) in cheio and (campo != "Repita a senha" or cheio.count(len(texto)) == 2): esconder_teclado(); return
+    foto("falha-senha"); raise SystemExit(f"a senha não entrou em {campo}: {cheio}")

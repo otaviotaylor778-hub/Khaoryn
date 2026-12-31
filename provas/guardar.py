@@ -12,16 +12,6 @@ s = trazer("servico"); pedidos, vozes, desenhos, modo = s.pedidos, s.vozes, s.de
 
 
 def perguntar(texto): a.tocar("Mensagem"); time.sleep(1); a.escrever(texto, "Mensagem"); a.tocar("Enviar")
-def senha(campo, texto):
-    for vez in range(6):
-        a.esconder_teclado(); a.tocar(campo); time.sleep(2.5)
-        if vez: a.adb("shell", "input", "keyevent", "123"); a.adb("shell", "input", "keyevent", *["67"] * 14); time.sleep(3)
-        a.adb("shell", "input", "text", texto); time.sleep(3)
-        cheio = [len(n.get("text") or "") for n in a.tela() if n.get("password") == "true"]
-        if len(texto) in cheio and (campo != "Repita a senha" or cheio.count(len(texto)) == 2): a.esconder_teclado(); return
-    a.foto("falha-senha"); raise SystemExit(f"a senha não entrou em {campo}: {cheio}")
-
-
 def botao_do_android(*nomes, espera=25):
     fim = time.time() + espera
     while time.time() < fim:
@@ -35,14 +25,14 @@ def botao_do_android(*nomes, espera=25):
 a.adb("install", sys.argv[1]); a.abrir(); time.sleep(3)
 a.abrir_ate("Adicionar uma chave grátis para conversar", "Adicionar e testar")
 for _ in range(3):
-    a.tocar("Chave de API"); time.sleep(2); a.adb("shell", "input", "text", "prova-abc"); time.sleep(2); a.tocar("Adicionar e testar"); time.sleep(6)
+    a.senha("Chave de API", "prova-abc"); a.tocar("Adicionar e testar"); time.sleep(6)
     if pedidos: break
 a.achar("2 modelos grátis funcionam", espera=20); a.tocar("Voltar"); time.sleep(1)
 perguntar("lembre que moro na Bahia"); a.achar("Fim da resposta", espera=25)
 
 # Cópia com senha, em um arquivo do Android.
 a.abrir(); a.abrir_ate("Abrir menu", "Configurações"); a.abrir_ate("Configurações", "Seu perfil"); a.achar("Proteção e cópia"); a.abrir_ate("Proteção e cópia", "Fazer cópia"); a.foto("p-guarda")
-senha("Senha da cópia (8 letras ou mais)", "segredo123"); senha("Repita a senha", "segredo123"); a.tocar("Fazer cópia"); botao_do_android("save", "salvar"); a.achar("Cópia pronta", espera=40)
+a.senha("Senha da cópia (8 letras ou mais)", "segredo123"); a.senha("Repita a senha", "segredo123"); a.tocar("Fazer cópia"); botao_do_android("save", "salvar"); a.achar("Cópia pronta", espera=40)
 
 # Começa do zero e traz tudo de volta.
 a.adb("shell", "pm", "clear", a.APP); a.abrir(); a.achar("Adicionar uma chave grátis")
@@ -52,8 +42,8 @@ copia = next((n.get("text") for n in a.tela() if (n.get("text") or "").startswit
 if copia is None:
     botao_do_android("show roots", "mostrar raízes"); botao_do_android("downloads"); time.sleep(2); copia = next(n.get("text") for n in a.tela() if (n.get("text") or "").startswith("KouranAI-"))
 a.tocar(copia); time.sleep(2)
-senha("Senha usada na cópia", "errada123"); a.tocar("Substituir pelo que está na cópia"); a.achar("Senha errada", espera=30)
-senha("Senha usada na cópia", "segredo123"); a.tocar("Substituir pelo que está na cópia"); time.sleep(12)
+a.senha("Senha usada na cópia", "errada123"); a.tocar("Substituir pelo que está na cópia"); a.achar("Senha errada", espera=30)
+a.senha("Senha usada na cópia", "segredo123"); a.tocar("Substituir pelo que está na cópia"); time.sleep(12)
 a.abrir(); a.abrir_ate("Abrir menu", "Memória"); a.achar("lembre que moro na Bahia"); a.foto("q-de-volta"); a.abrir_ate("Memória", "Usar a memória"); a.achar("moro na Bahia"); a.tocar("Voltar")
 antes = len(pedidos); perguntar("oi"); time.sleep(8); assert len(pedidos) > antes, "a chave deveria voltar junto"
 

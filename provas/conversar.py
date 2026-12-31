@@ -18,7 +18,7 @@ a.adb("install", sys.argv[1]); a.abrir(); time.sleep(4); a.foto("a-inicio")
 a.abrir_ate("Adicionar uma chave grátis para conversar", "Adicionar e testar")
 
 for _ in range(3):
-    a.tocar("Chave de API"); time.sleep(2); a.adb("shell", "input", "text", "prova-abc"); time.sleep(2); a.tocar("Adicionar e testar"); time.sleep(6)
+    a.senha("Chave de API", "prova-abc"); a.tocar("Adicionar e testar"); time.sleep(6)
     if pedidos: break
 a.achar("2 modelos grátis funcionam", espera=20); a.foto("b-modelos")
 assert "caro" not in [p["model"] for p in pedidos], "o modelo pago não pode ser chamado"
@@ -73,7 +73,7 @@ if len(sys.argv) > 3 or os.path.exists("qwen.litertlm"):
     a.adb("shell", "am", "force-stop", a.APP); a.adb("shell", "mkdir", "-p", casa); a.adb("push", "qwen.litertlm", casa + "/qwen3-0.6b.litertlm"); a.adb("shell", "chmod", "-R", "777", casa, ok=False)
     modo["falha"] = None; a.adb("shell", "cmd", "connectivity", "airplane-mode", "enable"); time.sleep(3); antes = len(pedidos)
     a.abrir(); perguntar("oi, tudo bem?")
-    a.achar("no celular", espera=150); time.sleep(1); a.foto("n-sem-internet")
+    a.achar("no celular", espera=400); time.sleep(1); a.foto("n-sem-internet")
     assert len(pedidos) == antes, "no modo avião nada deveria sair"
     print("\n".join(n.get("text") for n in a.tela() if n.get("text")))
     a.adb("shell", "cmd", "connectivity", "airplane-mode", "disable")

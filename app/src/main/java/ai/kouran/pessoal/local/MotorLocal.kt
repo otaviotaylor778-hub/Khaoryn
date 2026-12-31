@@ -38,7 +38,7 @@ class MotorLocal(private val contexto: Context) {
 
     suspend fun conversar(arquivo: File, falas: List<Fala>, aoReceber: suspend (String) -> Unit): String = trava.withLock {
         descanso?.cancel()
-        try { withContext(Dispatchers.IO) { responder(abrir(arquivo), arquivo.name.startsWith("qwen"), falas, aoReceber) }
+        try { withContext(Dispatchers.IO) { responder(abrir(arquivo), arquivo.name.startsWith("qwen"), enxugar(falas, arquivo.name.startsWith("qwen")), aoReceber) }
         } catch (parou: CancellationException) { throw parou
         } catch (falha: Falha) { throw falha
         } catch (erro: Exception) { soltar(); throw Falha(Motivo.LOCAL, erro.javaClass.simpleName + " " + erro.message.orEmpty().take(200))
@@ -71,8 +71,9 @@ class MotorLocal(private val contexto: Context) {
     private suspend fun responder(motor: Engine, pensa: Boolean, todas: List<Fala>, aoReceber: suspend (String) -> Unit): String = withContext(Dispatchers.IO) {
         val falas = encurtar(todas)
         val sistema = falas.first().texto + if (pensa) " /no_think" else ""
+        // Sem limite, um modelo pequeno às vezes se repete até acabar a memória dele.
         val antes = falas.drop(1).dropLast(1).map { if (it.papel == "user") Message.user(it.texto) else Message.model(it.texto) }
-        motor.createConversation(ConversationConfig(systemInstruction = Contents.of(sistema), initialMessages = antes)).use { conversa ->
+        motor.createConversation(ConversationConfig(systemInstruction = Contents.of(sistema), initialMessages = antes, maxOutputToken = 1_200)).use { conversa ->
             val vigia = launch(start = CoroutineStart.UNDISPATCHED) { try { awaitCancellation() } finally { runCatching { conversa.cancelProcess() } } }
             val tudo = StringBuilder()
             val inicio = System.nanoTime(); var primeira = 0L; var pedacos = 0
@@ -96,6 +97,9 @@ class MotorLocal(private val contexto: Context) {
     fun fecharSeParado() { if (trava.tryLock()) try { soltar() } finally { trava.unlock() } }
 
     companion object {
+        /** Modelos do celular não sugerem lembranças. O menor também não usa ferramentas: só se confundiria com as instruções. */
+        fun enxugar(falas: List<Fala>, pequeno: Boolean): List<Fala> = listOf(falas.first().let { f -> f.copy(texto = f.texto.split("\n\n").filterNot { it.startsWith("Se nesta mensagem o dono contar") || pequeno && it.startsWith("Ferramentas do app.") }.joinToString("\n\n")) }) + falas.drop(1)
+
         /** O modelo do celular lê pouco de cada vez: ficam as instruções e o fim da conversa. */
         fun encurtar(falas: List<Fala>, letras: Int = 7_500): List<Fala> {
             var sobra = letras

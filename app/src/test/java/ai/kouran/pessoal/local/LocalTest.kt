@@ -54,6 +54,12 @@ class LocalTest {
         assertEquals(2, MotorLocal.encurtar(listOf(Fala("system", "a"), Fala("user", "z".repeat(50_000)))).size)
     }
 
+    @Test fun instrucoesMenoresParaOModeloPequeno() {
+        val s = ai.kouran.pessoal.conversa.Cerebro.identidade(ai.kouran.pessoal.conversa.Sobre("Ana", memoria = true, ferramentas = ai.kouran.pessoal.acao.Ferramentas.explicar(listOf(ai.kouran.pessoal.acao.Ferramentas.calcular))))
+        val falas = listOf(Fala("system", s), Fala("user", "oi"))
+        assertTrue("[[usar:" in s && "[[lembrar:" in s); assertFalse("[[" in MotorLocal.enxugar(falas, true)[0].texto); assertTrue("[[usar:" in MotorLocal.enxugar(falas, false)[0].texto && "[[lembrar:" !in MotorLocal.enxugar(falas, false)[0].texto)
+    }
+
     @Test fun oPensamentoNaoAparece() {
         assertEquals("", MotorLocal.semPensamento("<thi")); assertEquals("", MotorLocal.semPensamento("<think>\nhum")); assertEquals("Oi!", MotorLocal.semPensamento("<think>\n\n</think>\n\nOi!")); assertEquals("a < b", MotorLocal.semPensamento("a < b"))
     }
