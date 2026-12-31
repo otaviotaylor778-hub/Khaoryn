@@ -1,6 +1,6 @@
 # Estado
 
-**Etapa 1, fundação.** Versão 0.1.0. Falta a chave do dono e a aprovação no celular.
+**Etapa 1, fundação.** Versão 0.1.0 publicada com a chave do dono. Falta a aprovação no celular.
 
 - App nativo com anotação de teste, histórico de versões, registro de quedas e "Copiar diagnóstico".
 - `provas/instalar_e_atualizar.py` roda em um Android emulado a cada mudança.
