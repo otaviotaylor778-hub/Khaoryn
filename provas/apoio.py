@@ -59,6 +59,7 @@ def escrever(texto, campo=None):
             time.sleep(1.5)
         print(f"digitei {texto!r}, chegou {campos!r}")
         if vez == 0: foto("digitando")
+        if vez and campo is None: tocar("Sua anotação")
         adb("shell", "input", "keyevent", "123"); adb("shell", "input", "keyevent", *["67"] * (len(texto) + 5)); time.sleep(1)
     raise SystemExit("Não consegui digitar: " + texto)
 
