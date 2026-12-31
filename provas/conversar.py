@@ -66,7 +66,7 @@ time.sleep(6); a.foto("h-respondendo-em-voz"); time.sleep(6)
 a.adb("shell", "input", "keyevent", "111"); antes = len(vozes)
 a.tocar("Ligar para o KouranAI"); time.sleep(3); a.foto("i-chamada-ouvindo")
 for _ in range(20):
-    if len(vozes) > antes and len(pedidos) and pedidos[-1]["messages"][-1]["content"] == "pergunta falada": break
+    if len(vozes) > antes and "ligação" in pedidos[-1]["messages"][0]["content"] and pedidos[-1]["messages"][-1]["content"] == "pergunta falada": break
     time.sleep(1)
 else: raise SystemExit("a ligação não mandou a voz")
 assert "ligação" in pedidos[-1]["messages"][0]["content"], "em ligação a resposta deve ser falada"
