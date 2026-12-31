@@ -8,7 +8,7 @@ a.APP, a.FOTOS = "ai.kouran.pessoal", sys.argv[4]
 
 def aparelho():
     for vez in range(3):
-        try: a.abrir_ate("Abrir menu", "Configurações"); a.abrir_ate("Configurações", "Seu perfil"); a.abrir_ate("Este aparelho", "Copiar diagnóstico"); a.achar("Diagnóstico"); return
+        try: a.abrir_ate("Abrir menu", "Configurações"); a.abrir_ate("Configurações", "Seu perfil"); a.achar("Este aparelho"); a.abrir_ate("Este aparelho", "Copiar diagnóstico"); a.achar("Diagnóstico"); return
         except SystemExit:
             if vez == 2: raise
             a.abrir()

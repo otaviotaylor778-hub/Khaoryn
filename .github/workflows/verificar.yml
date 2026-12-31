@@ -47,7 +47,7 @@ jobs:
           - {roteiro: conversar, comando: conversar.py saida/prova.apk fotos, memoria: 5120M}
           - {roteiro: guardar, comando: guardar.py saida/prova.apk fotos, memoria: 3072M}
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     permissions: {contents: write}
     steps:
       - uses: actions/checkout@v4

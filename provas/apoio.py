@@ -95,7 +95,15 @@ def abrir():
     adb("shell", "am", "force-stop", APP); adb("shell", "am", "start", "-W", "-n", APP + "/ai.kouran.pessoal.TelaPrincipal")
     for _ in range(20):
         time.sleep(2)
-        if APP in adb("shell", "dumpsys", "window", "displays", ok=False) and any(n.get("package") == APP and (n.get("text") or n.get("content-desc")) for n in tela()): return
+        if APP in adb("shell", "dumpsys", "window", "displays", ok=False) and any(n.get("package") == APP and (n.get("text") or n.get("content-desc")) for n in tela()):
+            if tem("Fechar menu"): tocar("Fechar menu")
+            return
 
 
 def tempo_passa(): adb("shell", "input", "keyevent", "111"); time.sleep(.5)
+
+
+def tocar_chave(nome):
+    """Toca no botão de ligar, e não no texto de mesmo nome ao lado dele."""
+    no = next(n for n in tela() if n.get("content-desc") == nome and n.get("checkable") == "true")
+    x1, y1, x2, y2 = map(int, re.findall(r"\d+", no.get("bounds"))); adb("shell", "input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2)); time.sleep(1.5)
