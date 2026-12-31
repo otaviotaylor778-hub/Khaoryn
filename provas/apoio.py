@@ -50,12 +50,19 @@ def tocar(texto):
 
 
 def escrever(texto, campo=None):
-    """O comando de digitar do emulador às vezes engole o final. Digita aos poucos, confere e repete se faltar algo."""
-    for _ in range(4):
-        for i, palavra in enumerate(texto.split(" ")): adb("shell", "input", "text", ("%s" if i else "") + palavra); time.sleep(.6)
-        time.sleep(1)
-        if any(n.get("text") == texto and (campo is None or n.get("class", "").endswith("EditText")) for n in tela()): return
-        adb("shell", "input", "keyevent", "123"); adb("shell", "input", "keyevent", *["67"] * (len(texto) + 5)); time.sleep(.5)
+    """O emulador às vezes engole letras. Digita aos poucos, confere, mostra o que chegou e repete. Nas últimas vezes, sem o teclado da tela."""
+    for vez in range(5):
+        if vez == 2:
+            for teclado in adb("shell", "ime", "list", "-s").split(): adb("shell", "ime", "disable", teclado, ok=False)
+            time.sleep(2)
+        for i, palavra in enumerate(texto.split(" ")): adb("shell", "input", "text", ("%s" if i else "") + palavra); time.sleep(.8)
+        for _ in range(3):
+            campos = [n.get("text") for n in tela() if n.get("class", "").endswith("EditText")]
+            if texto in campos: return
+            time.sleep(1.5)
+        print(f"digitei {texto!r}, chegou {campos!r}")
+        if vez == 0: foto("digitando")
+        adb("shell", "input", "keyevent", "123"); adb("shell", "input", "keyevent", *["67"] * (len(texto) + 5)); time.sleep(1)
     raise SystemExit("Não consegui digitar: " + texto)
 
 
@@ -64,7 +71,10 @@ def foto(nome):
 
 
 def abrir():
-    adb("shell", "am", "force-stop", APP); adb("shell", "am", "start", "-W", "-n", APP + "/.TelaPrincipal"); time.sleep(3)
+    adb("shell", "am", "force-stop", APP); adb("shell", "am", "start", "-W", "-n", APP + "/ai.kouran.pessoal.TelaPrincipal")
+    for _ in range(20):
+        time.sleep(2)
+        if APP in adb("shell", "dumpsys", "window", "displays", ok=False) and any(n.get("package") == APP and (n.get("text") or n.get("content-desc")) for n in tela()): return
 
 
 def tempo_passa(): adb("shell", "input", "keyevent", "111"); time.sleep(.5)
