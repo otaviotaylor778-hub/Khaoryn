@@ -17,6 +17,7 @@ class Detector(private val pausa: Int = 1_300, private val espera: Int = 9_000) 
     private var fundo = -1.0
     private var voz = 0
     private var silencio = 0
+    private var seguidos = 0
     private var tempo = 0
     var vez = Vez.ESPERANDO; private set
     /** Onde a fala começou, em milissegundos desde o início. */
@@ -28,9 +29,11 @@ class Detector(private val pausa: Int = 1_300, private val espera: Int = 9_000) 
         tempo += ms
         if (fundo == -1.0) fundo = min(db, -38.0)
         // O fundo desce rápido e sobe devagar: uma frase longa não pode virar "barulho do lugar".
-        fundo += (db - fundo) * if (db < fundo) .25 else if (vez == Vez.FALANDO) .0004 * ms / 20 else .012 * ms / 20
-        val corte = max(fundo + if (vez == Vez.FALANDO) 5.0 else 8.0, -66.0)
-        if (db > corte) { voz += ms; silencio = 0 } else { silencio += ms; if (vez == Vez.ESPERANDO && silencio > 120) voz = 0 }
+        fundo += (db - fundo) * if (db < fundo) .08 else if (vez == Vez.FALANDO) .0004 * ms / 20 else .012 * ms / 20
+        val corte = max(fundo + if (vez == Vez.FALANDO) 6.0 else 8.0, -66.0)
+        // Um estalo isolado não conta como voz: precisa durar 60 ms.
+        if (db > corte) { voz += ms; seguidos += ms } else seguidos = 0
+        if (seguidos >= 60) silencio = 0 else { silencio += ms; if (vez == Vez.ESPERANDO && silencio > 180) voz = 0 }
         if (vez == Vez.ESPERANDO) {
             if (voz >= 140) { vez = Vez.FALANDO; comeco = max(0, tempo - voz - 400) } else if (tempo >= espera) vez = Vez.NINGUEM
         } else if (silencio >= pausa) vez = Vez.ACABOU

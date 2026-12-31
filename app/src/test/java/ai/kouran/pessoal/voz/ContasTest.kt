@@ -19,7 +19,7 @@ class ContasTest {
 
     @Test fun percebeOComecoEOFim() {
         val (vez, comeco, fim) = rodar(-60.0 to 1_500, -28.0 to 2_000, -60.0 to 3_000)
-        assertEquals(Detector.Vez.ACABOU, vez); assertTrue("$comeco", comeco in 1_000..1_500); assertTrue("$fim", fim in 4_700..5_000)
+        assertEquals(Detector.Vez.ACABOU, vez); assertTrue("$comeco", comeco in 1_000..1_500); assertTrue("$fim", fim in 4_600..5_000)
     }
     @Test fun ouveMicrofoneBaixoELugarBarulhento() {
         assertEquals(Detector.Vez.ACABOU, rodar(-75.0 to 1_000, -55.0 to 1_500, -75.0 to 3_000).first)
