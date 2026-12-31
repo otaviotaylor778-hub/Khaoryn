@@ -6,7 +6,12 @@ base = importlib.util.spec_from_file_location("apoio", __file__.replace("instala
 a.APP, a.FOTOS = "ai.kouran.pessoal", sys.argv[4]
 
 
-def aparelho(): a.tocar("Abrir menu"); time.sleep(1); a.tocar("Configurações"); a.tocar("Este aparelho")
+def aparelho():
+    for vez in range(3):
+        try: a.tocar("Abrir menu"); time.sleep(1); a.tocar("Configurações"); a.tocar("Este aparelho"); a.achar("Diagnóstico"); return
+        except SystemExit:
+            if vez == 2: raise
+            a.abrir()
 
 
 a.adb("install", V1); a.abrir(); time.sleep(5); a.foto("1-primeira-abertura")

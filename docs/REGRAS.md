@@ -2,7 +2,7 @@
 
 Aprovadas pelo dono em 31/12/2026, junto com o plano de 14 etapas.
 
-1. **Uma função por versão.** A próxima etapa só começa depois do "aprovado" do dono.
+1. **Uma função por versão.** A próxima etapa só começa depois do "aprovado" do dono. Em 31/12/2026 ele pediu para seguir todas as etapas sem esperar e testar no fim.
 2. **Pronto é no POCO.** Teste automático não substitui o celular. O que não foi medido no aparelho é dito como não medido.
 3. **Erro nunca vira resposta.** Cada serviço é testado também sem saldo, sem internet e fora do ar.
 4. **R$ 0.** O automático só usa o que é grátis de verdade. Qualquer gasto pede autorização.

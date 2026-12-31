@@ -41,7 +41,12 @@ def achar(texto, rolar=True, exato=False, espera=0):
 
 
 def tocar(texto):
-    x1, y1, x2, y2 = map(int, re.findall(r"\d+", achar(texto, exato=True).get("bounds")))
+    onde = achar(texto, exato=True).get("bounds")
+    for _ in range(4):  # a tela pode estar deslizando: só toca quando o lugar parou de mudar
+        de_novo = achar(texto, exato=True).get("bounds")
+        if de_novo == onde: break
+        onde = de_novo
+    x1, y1, x2, y2 = map(int, re.findall(r"\d+", onde))
     adb("shell", "input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2))
     time.sleep(1.5)
 
