@@ -11,6 +11,7 @@ import android.content.Intent
 import android.graphics.Path
 import android.graphics.Rect
 import android.os.Bundle
+import android.os.SystemClock
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import kotlinx.coroutines.delay
@@ -84,8 +85,10 @@ class Olho : AccessibilityService() {
         /** A tela que estava aberta quando o dono tocou no núcleo flutuante. Só fica na memória. */
         @Volatile var ultima: TelaLida? = null
             private set
-        fun guardarTela() { ultima = vivo?.ler() }
-        fun esquecer() { ultima = null }
+        private var quando = 0L
+        fun guardarTela() { ultima = vivo?.ler(); quando = SystemClock.elapsedRealtime() }
+        /** Depois de dois minutos a tela já mudou: esquece e lê de novo. */
+        private fun recente(): TelaLida? { if (SystemClock.elapsedRealtime() - quando > 120_000) ultima = null; return ultima }
 
         /** Abaixa o painel, age no app de trás, lê o resultado e traz o painel de volta. */
         private suspend fun agir(app: Kouran, acao: Olho.() -> Boolean, feito: String): Feito {
@@ -95,7 +98,7 @@ class Olho : AccessibilityService() {
             if (antes == null) { voltar(app); return Feito("Não há outro app aberto por baixo.") }
             if (antes.proibida.isNotEmpty()) { voltar(app); return Feito(antes.proibida) }
             val deu = olho.acao(); delay(1_300)
-            val depois = olho.ler(); ultima = depois
+            val depois = olho.ler(); ultima = depois; quando = SystemClock.elapsedRealtime()
             voltar(app)
             return Feito((if (deu) feito else "Não encontrei isso na tela.") + "\nTela agora, ${depois?.app}:\n" + (depois?.proibida?.ifEmpty { null } ?: depois?.texto?.take(6_000).orEmpty()))
         }
@@ -103,7 +106,7 @@ class Olho : AccessibilityService() {
 
         fun ferramentas(app: Kouran) = listOf(
             Ferramenta("ver_tela", "lê o que está escrito no app aberto por baixo do KouranAI. [[usar: ver_tela]]", "Lendo a tela…") {
-                if (!ligado()) Feito("A leitura de tela está desligada. O dono liga em Configurações, Fora do app.") else ultima?.let { t -> Feito(t.proibida.ifEmpty { "Tela do ${t.app}:\n${t.texto}" }) } ?: agir(app, { true }, "")
+                recente()?.let { t -> Feito(t.proibida.ifEmpty { "Tela do ${t.app}:\n${t.texto}" }) } ?: agir(app, { true }, "")
             },
             Ferramenta("tocar_na_tela", "toca em um botão do app de baixo pelo texto dele. Ex.: [[usar: tocar_na_tela | Pesquisar]]", "Tocando…", { b -> if (RegrasDoOlho.serio(b)) "Tocar em “$b” no app que está aberto?" else null }) { b -> agir(app, { tocar(b) }, "Toquei em “$b”.") },
             Ferramenta("escrever_na_tela", "escreve no campo do app de baixo, sem enviar. Ex.: [[usar: escrever_na_tela | bom dia]]", "Escrevendo…") { t -> agir(app, { escrever(t) }, "Escrevi o texto no campo, sem enviar.") },

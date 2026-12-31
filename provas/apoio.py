@@ -105,8 +105,11 @@ def tempo_passa(): adb("shell", "input", "keyevent", "111"); time.sleep(.5)
 
 def tocar_chave(nome):
     """Toca no botão de ligar, e não no texto de mesmo nome ao lado dele."""
-    no = next(n for n in tela() if n.get("content-desc") == nome and n.get("checkable") == "true")
-    x1, y1, x2, y2 = map(int, re.findall(r"\d+", no.get("bounds"))); adb("shell", "input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2)); time.sleep(1.5)
+    def lugar(n): return list(map(int, re.findall(r"\d+", n.get("bounds"))))
+    nos = tela(); alvo = lugar(next(n for n in nos if nome in (n.get("text"), n.get("content-desc")))); meio = (alvo[1] + alvo[3]) / 2
+    chaves = [lugar(n) for n in nos if n.get("checkable") == "true"]
+    if not chaves: foto("falha-chave"); raise SystemExit("não há botão de ligar perto de " + nome)
+    x1, y1, x2, y2 = min(chaves, key=lambda b: abs((b[1] + b[3]) / 2 - meio)); adb("shell", "input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2)); time.sleep(1.5)
 
 
 def senha(campo, texto):
