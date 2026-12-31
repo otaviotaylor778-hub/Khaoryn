@@ -40,6 +40,16 @@ def tocar(texto):
     time.sleep(1.5)
 
 
+def escrever(texto):
+    """O comando de digitar do emulador às vezes engole o final. Digita aos poucos, confere e repete se faltar algo."""
+    for _ in range(4):
+        for i, palavra in enumerate(texto.split(" ")): adb("shell", "input", "text", ("%s" if i else "") + palavra); time.sleep(.6)
+        time.sleep(1)
+        if any(n.get("text") == texto for n in tela()): return
+        adb("shell", "input", "keyevent", "123"); adb("shell", "input", "keyevent", *["67"] * (len(texto) + 5)); time.sleep(.5)
+    raise SystemExit("Não consegui digitar: " + texto)
+
+
 def foto(nome):
     with open(f"{FOTOS}/{nome}.png", "wb") as f: f.write(subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True).stdout)
 
@@ -55,9 +65,7 @@ adb("install", V1); abrir(); time.sleep(5); foto("1-primeira-abertura")
 tocar("Ensaio"); 
 for i, nome in enumerate(["Ouvindo", "Falando"]): tocar(nome); time.sleep(3); foto(f"nucleo-{i}-{nome}")
 abrir(); aparelho()
-tocar("Sua anotação"); adb("shell", "input", "text", "nada%sse%sperde")
-# O emulador pode demorar a entregar as letras. Se alguma se perder de vez, a prova falha aqui.
-achar("nada se perde", rolar=False)
+tocar("Sua anotação"); time.sleep(1); escrever("nada se perde")
 adb("shell", "input", "keyevent", "111"); time.sleep(1)
 tocar("Guardar anotação"); time.sleep(1)
 
