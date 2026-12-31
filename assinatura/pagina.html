@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Chave nova do KouranAI</title>
+<meta name="claude:search" content="Página em três passos que cria a chave de assinatura do app KouranAI no próprio aparelho, salva uma cópia e ajuda a guardá-la no GitHub. Fundo escuro, botões roxos grandes.">
+<style>
+body{margin:0;background:#0B0714;color:#F5F1FF;color-scheme:dark;font:17px/1.5 Inter,system-ui,sans-serif}*{box-sizing:border-box;min-width:0}
+main{max-width:600px;margin:auto;padding:26px 18px 60px}h1{font-size:32px;line-height:1.1;margin:0 0 12px}h2{font-size:21px;margin:0 0 8px}p{margin:0 0 12px}
+section{border-top:1px solid #3B2666;padding:24px 0;margin-top:18px}
+button,a.b,label.b{display:flex;align-items:center;justify-content:center;width:100%;min-height:54px;padding:10px 16px;margin:10px 0;border:0;border-radius:16px;background:#7A3CFF;color:#fff;font:600 17px/1.3 inherit;font-family:inherit;text-align:center;text-decoration:none;cursor:pointer}
+.s{background:#1d1236!important;box-shadow:inset 0 0 0 1px #7A3CFF}button:disabled{background:#1a1229!important;color:#9a8fb5;box-shadow:none;cursor:default}
+:focus-visible,label:focus-within{outline:3px solid #D9B8FF;outline-offset:3px}code{display:block;padding:12px;border-radius:12px;background:#1a1130;color:#D9B8FF;font-size:16px;overflow-wrap:anywhere}
+input{position:absolute;opacity:0;width:1px;height:1px}textarea{width:100%;height:110px;background:#1a1130;color:#F5F1FF;border:1px solid #7A3CFF;border-radius:12px;font-size:16px}
+.m{color:#D9B8FF;min-height:1.5em}.e{color:#ff9db0}
+</style></head><body><main>
+<h1>Chave nova do KouranAI</h1>
+<p>Faça uma vez só. A chave nasce dentro do seu celular, e esta página não a envia nem a guarda. <b>Não cole a chave em nenhuma conversa.</b></p>
+<section><h2>1. Crie a chave</h2><button id="criar">Criar minha chave</button><p class="m" id="m1" role="status"></p>
+<label class="b s">Já tenho uma cópia guardada<input type="file" id="arq"></label></section>
+<section><h2>2. Salve uma cópia</h2><p>Sem ela, se o GitHub perder a chave, o app não poderá mais ser atualizado. Guarde em um lugar só seu, como uma pasta privada do Drive.</p>
+<button id="salvar" disabled>Salvar cópia no celular</button><p class="m" id="m2" role="status"></p></section>
+<section><h2>3. Guarde no GitHub</h2><p>Copie o nome, abra o GitHub e cole em <b>Name</b>:</p><code>KOURAN_ASSINATURA</code><button class="s" id="nome">Copiar o nome</button>
+<a class="b" target="_blank" rel="noopener" href="https://github.com/otaviotaylor778-hub/KouranAI-Novo/settings/secrets/actions/new">Abrir o GitHub</a>
+<p>Volte aqui sem fechar o GitHub, copie a chave e cole em <b>Secret</b>:</p><button id="copiar" disabled>Copiar a chave</button><p class="m" id="m3" role="status"></p><textarea id="t" readonly hidden aria-label="Texto da chave"></textarea>
+<p>Toque em <b>Add secret</b>. Se esta página recarregar no meio, use "Já tenho uma cópia guardada".</p></section>
+<section><h2>4. Limpe e avise</h2><button class="s" id="limpar">Limpar o que foi copiado</button><p class="m" id="m4" role="status"></p><p>Se o seu teclado guarda histórico de cópias, apague a chave de lá. Depois volte à conversa e escreva "pronto".</p></section>
+</main><script>/*CHAVE*/</script><script>{
+const $=i=>document.getElementById(i),diz=(i,s,e)=>{$(i).textContent=s;$(i).className='m'+(e?' e':'')};let chave='',salva=false
+const usar=(c,d,velha)=>{chave=c;salva=velha;$('salvar').disabled=$('copiar').disabled=false;diz('m1',(velha?'Cópia aceita':'Chave criada')+'. Final da identificação: '+d.slice(-8))}
+const copia=async(s,sim,nao)=>{try{await navigator.clipboard.writeText(s);sim()}catch{nao()}}
+$('criar').onclick=async()=>{if(chave){diz('m1','A chave desta página já foi criada. Continue no passo 2.');return}$('criar').disabled=true;diz('m1','Criando… pode levar alguns segundos.')
+ try{const c=await KouranChave.criar();if(await KouranChave.conferir(c.segredo)!==c.digital)throw 0;usar(c.segredo,c.digital,false)}catch{diz('m1','Este navegador não conseguiu criar a chave. Tente abrir no Chrome.',1)}$('criar').disabled=false}
+$('arq').onchange=async()=>{const f=$('arq').files[0];if(!f)return;const s=f.size<20000?(await f.text()).trim():'',d=s&&await KouranChave.conferir(s);d?usar(s,d,true):diz('m1','Este arquivo não é uma cópia da chave.',1)}
+const mostrar=(m,texto)=>{const t=$('t');t.hidden=false;t.value=chave;t.focus();t.select();diz(m,texto)}
+$('salvar').onclick=async()=>{try{const d=await window.claude?.use?.('downloads');if(!d)throw 0;await d.save({filename:'KouranAI-chave-guardar.txt',data:new Blob([chave],{type:'text/plain'})});salva=true;diz('m2','Cópia salva em Downloads. Confira se o arquivo está lá.')}
+ catch{await copia(chave,()=>{salva=true;diz('m2','Não deu para salvar o arquivo, então copiei a chave. Cole em uma nota só sua e guarde.')},()=>mostrar('m2','Segure o texto que apareceu no passo 3, copie e guarde em uma nota só sua.'))}}
+$('nome').onclick=()=>copia('KOURAN_ASSINATURA',()=>{$('nome').textContent='Nome copiado';setTimeout(()=>$('nome').textContent='Copiar o nome',2000)},()=>$('nome').textContent='Segure o nome acima para copiar')
+$('copiar').onclick=()=>{if(!salva){diz('m3','Salve a cópia do passo 2 primeiro.',1);return}copia(chave,()=>diz('m3','Chave copiada, com '+chave.length+' letras.'),()=>mostrar('m3','Segure o texto abaixo e toque em Copiar.'))}
+$('limpar').onclick=()=>{$('t').value='';$('t').hidden=true;copia('pronto',()=>diz('m4','Limpo.'),()=>diz('m4','Copie outra palavra qualquer para substituir a chave.'))}
+}</script></body></html>

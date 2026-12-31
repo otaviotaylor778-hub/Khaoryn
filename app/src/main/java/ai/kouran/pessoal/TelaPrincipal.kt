@@ -66,9 +66,9 @@ private val esquema = darkColorScheme(
 )
 
 class TelaPrincipal : ComponentActivity() {
-    override fun onCreate(estado: Bundle?) {
+    override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(SystemBarStyle.dark(android.graphics.Color.TRANSPARENT), SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
-        super.onCreate(estado)
+        super.onCreate(savedInstanceState)
         val guardado = (application as Kouran).guardado
         setContent {
             MaterialTheme(colorScheme = esquema) {
