@@ -81,13 +81,21 @@ class VozesDoCelular(private val contexto: Context, private val ligado: () -> Bo
 
     fun temVoz(id: String) = VOZES.firstOrNull { it.id == id }?.let { estados.value[it.conjunto]?.pronto } == true
 
+    /** Vai para o diagnóstico: quanto a última frase demorou para ficar pronta. */
+    @Volatile var medicao = ""
+        private set
+    @Volatile var medicaoDoOuvido = ""
+        private set
+
     /** {@code velocidade} 1 é a normal. */
     suspend fun falar(id: String, texto: String, velocidade: Float): Onda.Som = trava.withLock { withContext(Dispatchers.Default) {
         val v = VOZES.first { it.id == id }
         try {
             if (qual != v.conjunto) { fecharVoz(); motor = abrirVoz(v); qual = v.conjunto }
+            val antes = System.nanoTime()
             val audio = motor!!.generate(texto, v.quem, velocidade)
             val amostras = audio?.samples ?: throw SemSom("A voz ${v.nome} não gerou som.")
+            medicao = "${v.nome}: ${amostras.size * 1_000L / audio.sampleRate} ms de som em ${(System.nanoTime() - antes) / 1_000_000} ms"
             Onda.Som(ShortArray(amostras.size) { (amostras[it] * 32_767).toInt().coerceIn(-32_767, 32_767).toShort() }, audio.sampleRate)
         } catch (erro: IllegalArgumentException) { fecharVoz(); throw SemSom("A voz ${v.nome} não abriu neste celular.") } catch (erro: LinkageError) { fecharVoz(); throw SemSom("A voz ${v.nome} não abriu neste celular.") }
     } }
@@ -116,8 +124,9 @@ class VozesDoCelular(private val contexto: Context, private val ligado: () -> Bo
         try {
             if (qualOuvido != o.conjunto) { fecharOuvido(); ouvido = abrirOuvido(o); qualOuvido = o.conjunto }
             val som = Onda.ler(wav) ?: throw Falha(Motivo.VAZIO)
+            val antes = System.nanoTime()
             val fluxo = ouvido!!.createStream()
-            try { fluxo.acceptWaveform(FloatArray(som.amostras.size) { som.amostras[it] / 32_768f }, Som.TAXA); ouvido!!.decode(fluxo); ouvido!!.getResult(fluxo).text.trim() } finally { fluxo.release() }
+            try { fluxo.acceptWaveform(FloatArray(som.amostras.size) { som.amostras[it] / 32_768f }, Som.TAXA); ouvido!!.decode(fluxo); ouvido!!.getResult(fluxo).text.trim().also { medicaoDoOuvido = "${o.nome}: ${som.amostras.size / 16} ms de fala em ${(System.nanoTime() - antes) / 1_000_000} ms" } } finally { fluxo.release() }
         } catch (erro: IllegalArgumentException) { fecharOuvido(); throw Falha(Motivo.LOCAL, erro.message.orEmpty()) } catch (erro: LinkageError) { fecharOuvido(); throw Falha(Motivo.LOCAL, erro.message.orEmpty()) }
     } }
 
