@@ -1,13 +1,17 @@
 package ai.kouran.pessoal
 
+import android.Manifest
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -42,6 +46,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
@@ -75,7 +80,9 @@ class TelaPrincipal : ComponentActivity() {
         val guardado = (application as Kouran).guardado
         setContent {
             MaterialTheme(colorScheme = esquema) {
-                Fundacao(guardado, montar = { Diagnostico.montar(this, display) }, copiar = ::copiar, enviar = ::enviar)
+                var medindo by remember { mutableStateOf(false) }
+                if (medindo) Medicao(this) { resultado -> resultado?.let { guardado.medicao = it }; medindo = false }
+                else Fundacao(guardado, montar = { Diagnostico.montar(this, display) }, copiar = ::copiar, enviar = ::enviar, volumeBaixo = { Som.volumeDeMidia(this) < .4f }) { medindo = true }
             }
         }
     }
@@ -89,7 +96,7 @@ class TelaPrincipal : ComponentActivity() {
 }
 
 @Composable
-private fun Fundacao(guardado: Guardado, montar: () -> String, copiar: (String) -> Unit, enviar: (String) -> Unit) {
+private fun Fundacao(guardado: Guardado, montar: () -> String, copiar: (String) -> Unit, enviar: (String) -> Unit, volumeBaixo: () -> Boolean, medir: () -> Unit) {
     // Este tipo de campo aplica cada letra na hora. O outro podia perder letras em digitação rápida.
     val anotacao = rememberTextFieldState(guardado.anotacao)
     var aviso by rememberSaveable { mutableStateOf("") }
@@ -102,17 +109,26 @@ private fun Fundacao(guardado: Guardado, montar: () -> String, copiar: (String) 
         Image(painterResource(R.drawable.singularidade), contentDescription = null, Modifier.size(150.dp))
         Text("KouranAI", color = Cores.branco, fontSize = 28.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
         Text(
-            "Etapa 1: a fundação. Versão ${BuildConfig.VERSION_NAME}, aberta ${guardado.aberturas} ${if (guardado.aberturas == 1) "vez" else "vezes"}.",
+            "Etapa 2: medições. Versão ${BuildConfig.VERSION_NAME}, aberta ${guardado.aberturas} ${if (guardado.aberturas == 1) "vez" else "vezes"}.",
             color = Cores.lavanda, textAlign = TextAlign.Center,
         )
-        Cartao("Teste da atualização") {
+        val contexto = LocalContext.current
+        val pedir = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { liberado ->
+            if (liberado) medir() else aviso = "Sem o microfone não dá para medir a voz. Libere nas permissões do app."
+        }
+        Cartao("Medir este celular") {
             Text(
-                if (versoes.size > 1) "Este app já foi atualizado: ${versoes.joinToString(" → ")}. A anotação abaixo deve ser a mesma de antes."
-                else "Escreva algo e guarde. Depois da próxima versão, o texto precisa continuar aqui.",
+                if (guardado.medicao.isEmpty()) "Leva cerca de um minuto e meio. Vá para um lugar calmo, sem fone, com o volume de mídia pela metade ou mais. O som não é guardado nem enviado."
+                else "Medição pronta. Toque em Copiar diagnóstico e cole na conversa.",
                 color = Cores.lavanda,
             )
-            OutlinedTextField(anotacao, Modifier.fillMaxWidth(), label = { Text("Sua anotação") }, inputTransformation = InputTransformation.maxLength(500))
-            Button({ guardado.anotacao = anotacao.text.toString(); aviso = "Anotação guardada." }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Guardar anotação") }
+            Button({
+                aviso = ""
+                if (volumeBaixo()) aviso = "Aumente o volume de mídia e toque de novo."
+                else if (contexto.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) medir()
+                else pedir.launch(Manifest.permission.RECORD_AUDIO)
+            }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(if (guardado.medicao.isEmpty()) "Começar medição" else "Medir de novo") }
+            if (aviso.isNotEmpty()) Text(aviso, color = Cores.branco, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
         }
         Cartao("Diagnóstico") {
             Text("Dados do celular e do app, para o Claude entender um problema. Não inclui o que você escreve.", color = Cores.lavanda)
@@ -122,7 +138,15 @@ private fun Fundacao(guardado: Guardado, montar: () -> String, copiar: (String) 
                 Text(diagnostico, color = Cores.branco, fontSize = 13.sp, lineHeight = 19.sp)
             }
         }
-        if (aviso.isNotEmpty()) Text(aviso, color = Cores.branco, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+        Cartao("Teste da atualização") {
+            Text(
+                if (versoes.size > 1) "Este app já foi atualizado: ${versoes.joinToString(" → ")}. A anotação abaixo deve ser a mesma de antes."
+                else "Escreva algo e guarde. Depois da próxima versão, o texto precisa continuar aqui.",
+                color = Cores.lavanda,
+            )
+            OutlinedTextField(anotacao, Modifier.fillMaxWidth(), label = { Text("Sua anotação") }, inputTransformation = InputTransformation.maxLength(500))
+            Button({ guardado.anotacao = anotacao.text.toString(); aviso = "Anotação guardada." }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Guardar anotação") }
+        }
     }
 }
 

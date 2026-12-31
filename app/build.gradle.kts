@@ -12,8 +12,8 @@ android {
         minSdk = 33
         targetSdk = 36
         // A prova de atualização compila uma segunda versão, só com número maior.
-        versionCode = 2 + (findProperty("maisUma")?.toString()?.toInt() ?: 0)
-        versionName = if (versionCode == 2) "0.1.1" else "0.1.1-prova"
+        versionCode = 3 + (findProperty("maisUma")?.toString()?.toInt() ?: 0)
+        versionName = if (versionCode == 3) "0.2.0" else "0.2.0-prova"
     }
     buildTypes { release { isMinifyEnabled = true; isShrinkResources = true; proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt")) } }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }

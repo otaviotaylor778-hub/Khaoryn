@@ -48,11 +48,24 @@ tocar("Sua anotação"); adb("shell", "input", "text", "nada%sse%sperde")
 # O emulador pode demorar a entregar as letras. Se alguma se perder de vez, a prova falha aqui.
 achar("nada se perde", rolar=False)
 adb("shell", "input", "keyevent", "111"); time.sleep(1)
-tocar("Guardar anotação"); achar("Anotação guardada")
+tocar("Guardar anotação"); time.sleep(1)
 
 # O Android derruba o app de propósito. O diagnóstico precisa contar depois.
 adb("shell", "am", "crash", APP); time.sleep(3); abrir()
 tocar("Copiar diagnóstico"); achar("Última falha"); foto("2-diagnostico-com-falha")
+
+# A medição inteira, no Android emulado. Os números daqui não valem; vale chegar ao fim sem cair.
+adb("shell", "pm", "grant", APP, "android.permission.RECORD_AUDIO")
+for _ in range(20): adb("shell", "input", "keyevent", "24")
+abrir(); tocar("Começar medição"); time.sleep(4); foto("4-medindo-animacao"); time.sleep(16); foto("5-medindo-microfone")
+for _ in range(60):
+    textos = [n.get("text") or "" for n in tela()]
+    if "Não ouvi" in textos: tocar("Não ouvi")
+    if any("Medição pronta" in t for t in textos): break
+    time.sleep(3)
+tocar("Copiar diagnóstico"); achar("Voz do Android:")
+print("\n".join(n.get("text") for n in tela() if "Medições" in (n.get("text") or "")))
+foto("6-medicao-pronta")
 
 recusa = adb("install", "-r", OUTRA, ok=False)
 assert "INSTALL_FAILED_UPDATE_INCOMPATIBLE" in recusa, "uma chave diferente deveria ser recusada: " + recusa

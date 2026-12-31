@@ -33,7 +33,7 @@ object Diagnostico {
                 "Economia de bateria" to if (economia) "LIGADA" else "desligada",
             ),
             Falhas.encerramentos(contexto), Falhas.ultima(contexto),
-        )
+        ) + guardado.medicao.let { if (it.isEmpty()) "" else "\n\nMedições\n$it" }
     }
 
     fun texto(linhas: List<Pair<String, String>>, encerramentos: List<String>, falha: String?) = buildString {

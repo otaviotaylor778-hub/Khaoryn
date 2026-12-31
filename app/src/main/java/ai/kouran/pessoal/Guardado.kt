@@ -14,6 +14,11 @@ class Guardado(contexto: Context) {
         get() = dados.getString("anotacao", "").orEmpty()
         set(texto) = dados.edit { putString("anotacao", texto) }
 
+    /** Última medição completa deste celular. */
+    var medicao
+        get() = dados.getString("medicao", "").orEmpty()
+        set(texto) = dados.edit { putString("medicao", texto) }
+
     fun registrarAbertura(codigo: Int, nome: String) = dados.edit {
         putInt("aberturas", aberturas + 1)
         putString("versoes", comVersao(versoes, "$nome ($codigo)").joinToString("\n"))
