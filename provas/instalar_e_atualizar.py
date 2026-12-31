@@ -23,7 +23,7 @@ def tela():
 def achar(texto, rolar=True, exato=False):
     for _ in range(8):
         for no in tela():
-            if (texto == no.get("text")) if exato else texto in (no.get("text") or ""): return no
+            if texto in (no.get("text"), no.get("content-desc")) if exato else texto in (no.get("text") or ""): return no
         if rolar: adb("shell", "input", "swipe", "500", "1500", "500", "900", "300")
         time.sleep(1)
     raise SystemExit("Não apareceu na tela: " + texto + "\n" + "\n".join(n.get("text") for n in tela() if n.get("text")))
@@ -39,11 +39,17 @@ def foto(nome):
     with open(f"{FOTOS}/{nome}.png", "wb") as f: f.write(subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True).stdout)
 
 
+def aparelho(): tocar("Este aparelho")
+
+
 def abrir():
     adb("shell", "am", "force-stop", APP); adb("shell", "am", "start", "-W", "-n", APP + "/.TelaPrincipal"); time.sleep(3)
 
 
-adb("install", V1); abrir(); foto("1-primeira-abertura")
+adb("install", V1); abrir(); time.sleep(5); foto("1-primeira-abertura")
+tocar("Ensaio"); 
+for i, nome in enumerate(["Falando", "Pensando", "Ouvindo", "Erro"]): tocar(nome); time.sleep(3); foto(f"nucleo-{i}-{nome}")
+abrir(); aparelho()
 tocar("Sua anotação"); adb("shell", "input", "text", "nada%sse%sperde")
 # O emulador pode demorar a entregar as letras. Se alguma se perder de vez, a prova falha aqui.
 achar("nada se perde", rolar=False)
@@ -51,13 +57,13 @@ adb("shell", "input", "keyevent", "111"); time.sleep(1)
 tocar("Guardar anotação"); time.sleep(1)
 
 # O Android derruba o app de propósito. O diagnóstico precisa contar depois.
-adb("shell", "am", "crash", APP); time.sleep(3); abrir()
+adb("shell", "am", "crash", APP); time.sleep(3); abrir(); aparelho()
 tocar("Copiar diagnóstico"); achar("Última falha"); foto("2-diagnostico-com-falha")
 
 # A medição inteira, no Android emulado. Os números daqui não valem; vale chegar ao fim sem cair.
 adb("shell", "pm", "grant", APP, "android.permission.RECORD_AUDIO")
 for _ in range(20): adb("shell", "input", "keyevent", "24")
-abrir(); tocar("Começar medição"); time.sleep(4); foto("4-medindo-animacao"); time.sleep(16); foto("5-medindo-microfone")
+abrir(); aparelho(); tocar("Começar medição"); time.sleep(4); foto("4-medindo-animacao"); time.sleep(16); foto("5-medindo-microfone")
 for _ in range(60):
     textos = [n.get("text") or "" for n in tela()]
     if "Não ouvi" in textos: tocar("Não ouvi")
@@ -69,6 +75,6 @@ foto("6-medicao-pronta")
 
 recusa = adb("install", "-r", OUTRA, ok=False)
 assert "INSTALL_FAILED_UPDATE_INCOMPATIBLE" in recusa, "uma chave diferente deveria ser recusada: " + recusa
-adb("install", "-r", V2); abrir()
+adb("install", "-r", V2); abrir(); aparelho()
 achar("nada se perde"); achar("Este app já foi atualizado"); foto("3-depois-de-atualizar")
 print("::notice title=Prova no Android::Instalou, guardou, registrou a queda, recusou outra chave, atualizou por cima e manteve tudo.")

@@ -7,6 +7,7 @@ import android.os.PowerManager
 import android.os.StatFs
 import android.provider.Settings
 import android.view.Display
+import ai.kouran.pessoal.nucleo.NucleoView
 
 /** Um texto que o dono copia e manda. Só dados do aparelho e do app: nada do que ele escreveu entra aqui. */
 object Diagnostico {
@@ -31,6 +32,7 @@ object Diagnostico {
                 "Tela" to (tela?.mode?.let { "${it.physicalWidth}×${it.physicalHeight}, ${Math.round(it.refreshRate)} Hz agora, aceita ${modos.joinToString("/")}" } ?: "desconhecida"),
                 "Animações do Android" to if (animacao == 0f) "DESLIGADAS" else "ligadas (${animacao}×)",
                 "Economia de bateria" to if (economia) "LIGADA" else "desligada",
+                "Núcleo" to NucleoView.ultimaMedicao.ifEmpty { "ainda não desenhado" },
             ),
             Falhas.encerramentos(contexto), Falhas.ultima(contexto),
         ) + guardado.medicao.let { if (it.isEmpty()) "" else "\n\nMedições\n$it" }
