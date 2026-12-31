@@ -15,7 +15,7 @@ object Documento {
     fun texto(entrada: InputStream): String {
         val bytes = entrada.readNBytes(4 * MAXIMO)
         val utf = String(bytes, Charsets.UTF_8)
-        val certo = if (utf.count { it == '\uFFFD' } > utf.length / 200 + 2) String(bytes, Charsets.ISO_8859_1) else utf
+        val certo = if (utf.dropLast(1).count { it == '\uFFFD' } > utf.length / 500) String(bytes, Charsets.ISO_8859_1) else utf
         return certo.removePrefix("\uFEFF").take(MAXIMO)
     }
 
