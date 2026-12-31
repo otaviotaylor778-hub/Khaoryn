@@ -14,7 +14,7 @@ s = trazer("servico"); pedidos, vozes, desenhos, modo = s.pedidos, s.vozes, s.de
 def perguntar(texto): a.tocar("Mensagem"); time.sleep(1); a.escrever(texto, "Mensagem"); a.tocar("Enviar")
 
 
-a.adb("install", sys.argv[1]); a.abrir(); time.sleep(4); a.foto("a-inicio")
+a.adb("install", sys.argv[1]); a.sem_teclado_da_tela(); a.abrir(); time.sleep(4); a.foto("a-inicio")
 a.abrir_ate("Adicionar uma chave grátis para conversar", "Adicionar e testar")
 
 for _ in range(3):

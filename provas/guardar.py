@@ -22,7 +22,7 @@ def botao_do_android(*nomes, espera=25):
     raise SystemExit(f"o Android não mostrou {nomes}: " + ", ".join(n.get("text") for n in a.tela() if n.get("text")))
 
 
-a.adb("install", sys.argv[1]); a.abrir(); time.sleep(3)
+a.adb("install", sys.argv[1]); a.sem_teclado_da_tela(); a.abrir(); time.sleep(3)
 a.abrir_ate("Adicionar uma chave grátis para conversar", "Adicionar e testar")
 for _ in range(3):
     a.senha("Chave de API", "prova-abc"); a.tocar("Adicionar e testar"); time.sleep(6)
