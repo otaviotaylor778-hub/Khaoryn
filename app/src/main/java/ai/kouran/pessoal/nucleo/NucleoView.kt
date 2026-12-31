@@ -116,7 +116,9 @@ class NucleoView(contexto: Context, private val compacto: Boolean) : TextureView
 
         override fun doFrame(agora: Long) {
             if (!ligada) return
-            Choreographer.getInstance().postFrameCallback(this)
+            // Sem placa gráfica que aguente, descansa entre um quadro e outro em vez de travar o celular.
+            val descanso = nitidez.descanso()
+            if (descanso > 0) Choreographer.getInstance().postFrameCallbackDelayed(this, descanso) else Choreographer.getInstance().postFrameCallback(this)
             val passou = if (antes == 0L) 16_666_667L else agora - antes
             // Em tela de 90 ou 120 Hz, o repouso desenha um quadro sim, um não. O olho não percebe e a bateria agradece.
             val calmo = compacto || animacao.estado == Estado.REPOUSO && animacao.gesto == null
@@ -157,14 +159,16 @@ class Nitidez(private val compacto: Boolean) {
 
     /** Tempo entre quadros e tempo gasto desenhando, em nanossegundos. Devolve true quando a resolução mudou. */
     fun medir(intervalo: Long, desenho: Long): Boolean {
-        if (intervalo > 400_000_000L) return false
-        media += (intervalo / 1e6f - media) * .08f
+        // Um quadro sozinho muito atrasado costuma ser o app voltando, não falta de força.
+        media += (minOf(intervalo / 1e6f, 400f) - media) * .08f
         if (++quadros < 40) return false
         if (media > 21f && nivel > 0) { nivel--; quadros = 0; bons = 0; return true }
         if (media < 17.6f && desenho < 7_000_000L) bons++ else bons = 0
         if (bons > 600 && nivel < 3 && !compacto) { nivel++; quadros = 0; bons = 0; return true }
         return false
     }
+
+    fun descanso() = if (nivel == 0 && media > 90f) 700L else 0L
 
     fun resumo() = "${(1000 / media).roundToInt()} quadros/s, nitidez ${nivel + 1} de 4" + if (compacto) " (pequeno)" else ""
 

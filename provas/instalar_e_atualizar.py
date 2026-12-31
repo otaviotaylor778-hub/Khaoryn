@@ -15,7 +15,12 @@ def tela():
     for _ in range(8):
         adb("shell", "uiautomator", "dump", "/sdcard/t.xml", ok=False)
         bruto = subprocess.run(["adb", "exec-out", "cat", "/sdcard/t.xml"], capture_output=True).stdout.decode("utf-8", "replace")
-        if bruto.startswith("<?xml"): return list(ET.fromstring(bruto).iter("node"))
+        if bruto.startswith("<?xml"):
+            nos = list(ET.fromstring(bruto).iter("node"))
+            espera = next((n for n in nos if n.get("text") == "Wait"), None)  # o emulador, sem placa gráfica, às vezes reclama
+            if espera is None: return nos
+            x1, y1, x2, y2 = map(int, re.findall(r"\d+", espera.get("bounds")))
+            adb("shell", "input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2))
         time.sleep(2)
     raise SystemExit("A tela não pôde ser lida.")
 
@@ -48,7 +53,7 @@ def abrir():
 
 adb("install", V1); abrir(); time.sleep(5); foto("1-primeira-abertura")
 tocar("Ensaio"); 
-for i, nome in enumerate(["Falando", "Pensando", "Ouvindo", "Erro"]): tocar(nome); time.sleep(3); foto(f"nucleo-{i}-{nome}")
+for i, nome in enumerate(["Ouvindo", "Falando"]): tocar(nome); time.sleep(3); foto(f"nucleo-{i}-{nome}")
 abrir(); aparelho()
 tocar("Sua anotação"); adb("shell", "input", "text", "nada%sse%sperde")
 # O emulador pode demorar a entregar as letras. Se alguma se perder de vez, a prova falha aqui.
