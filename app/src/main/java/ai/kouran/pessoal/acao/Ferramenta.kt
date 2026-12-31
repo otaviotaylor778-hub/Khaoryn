@@ -1,0 +1,65 @@
+package ai.kouran.pessoal.acao
+
+import ai.kouran.pessoal.anexo.Anexo
+import java.math.BigDecimal
+import java.math.MathContext
+import java.util.Locale
+
+data class Feito(val texto: String, val fontes: List<Anexo> = emptyList())
+
+/** Algo que o modelo pode pedir para o app fazer. {@code confirmar} devolve a pergunta quando a ação precisa do sim do dono. */
+class Ferramenta(val nome: String, val uso: String, val etapa: String, val confirmar: (String) -> String? = { null }, val usar: suspend (String) -> Feito)
+
+/** O modelo pede uma ferramenta escrevendo uma linha marcada. Funciona com qualquer modelo, inclusive o do celular. */
+object Ferramentas {
+    private val PEDIDO = Regex("\\[\\[\\s*usar\\s*:\\s*([\\p{L}_]+)\\s*(?:\\|\\s*(.*?))?\\s*]]", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
+
+    fun pedida(resposta: String): Pair<String, String>? = PEDIDO.find(resposta)?.let { it.groupValues[1].lowercase() to it.groupValues[2].trim().take(2_000) }
+
+    fun explicar(quais: List<Ferramenta>) = if (quais.isEmpty()) "" else "Ferramentas do app. Quando uma delas for necessária, responda SÓ com a linha [[usar: nome | dados]], sem mais nada, e espere o resultado. " +
+        "Use uma por vez, só quando o pedido precisar, e nunca diga que fez algo sem o resultado confirmar.\n" + quais.joinToString("\n") { "- ${it.nome}: ${it.uso}" }
+
+    val calcular = Ferramenta("calcular", "contas exatas. Ex.: [[usar: calcular | 15% de 230 + 12^2]]", "Calculando…") { conta -> Feito(try { "$conta = ${Calculadora.contar(conta)}" } catch (erro: IllegalArgumentException) { "Não consegui fazer esta conta: ${erro.message}" }) }
+}
+
+/** Contas com números decimais exatos. Aceita vírgula ou ponto, parênteses, porcentagem, potência e raiz. */
+object Calculadora {
+    fun contar(conta: String): String {
+        val limpa = conta.lowercase().replace("r$", "").replace(Regex("(\\d)\\.(?=\\d{3}(?:\\D|$))"), "$1").replace(',', '.').replace("×", "*").replace("x", "*").replace("÷", "/").replace("−", "-").replace("**", "^").replace("√", "raiz")
+            .replace(Regex("(\\d+(?:\\.\\d+)?)\\s*%\\s*d[aeo]\\s*"), "($1/100)*")
+        val leitor = Leitor(limpa.filterNot { it.isWhitespace() })
+        val valor = leitor.soma()
+        require(leitor.acabou()) { "não entendi “${leitor.resto()}”" }
+        return valor.round(MathContext(15)).stripTrailingZeros().toPlainString().replace('.', ',')
+    }
+
+    private class Leitor(val t: String) {
+        var i = 0
+        fun acabou() = i >= t.length
+        fun resto() = t.drop(i).take(20)
+        fun tem(c: Char) = (i < t.length && t[i] == c).also { if (it) i++ }
+        fun soma(): BigDecimal { var v = vezes(); while (true) v = if (tem('+')) v.add(vezes()) else if (tem('-')) v.subtract(vezes()) else return v }
+        fun vezes(): BigDecimal {
+            var v = potencia()
+            while (true) v = if (tem('*')) v.multiply(potencia()) else if (tem('/')) { val d = potencia(); require(d.signum() != 0) { "divisão por zero" }; v.divide(d, MathContext.DECIMAL128) } else return v
+        }
+        fun potencia(): BigDecimal {
+            if (tem('-')) return potencia().negate()
+            var v = numero()
+            while (tem('%')) v = v.divide(BigDecimal(100))
+            if (!tem('^')) return v
+            val e = potencia()
+            return if (e.stripTrailingZeros().scale() <= 0 && e.abs() <= BigDecimal(9_999)) { val p = v.pow(e.abs().toInt(), MathContext.DECIMAL128); if (e.signum() >= 0) p else { require(p.signum() != 0) { "divisão por zero" }; BigDecimal.ONE.divide(p, MathContext.DECIMAL128) } }
+            else real(Math.pow(v.toDouble(), e.toDouble()))
+        }
+        fun numero(): BigDecimal {
+            if (t.startsWith("raiz", i)) { i += 4; val v = numero(); require(v.signum() >= 0) { "raiz de número negativo" }; return v.sqrt(MathContext.DECIMAL128) }
+            if (tem('(')) { val v = soma(); require(tem(')')) { "falta fechar parênteses" }; return v }
+            val de = i
+            while (i < t.length && (t[i].isDigit() || t[i] == '.')) i++
+            require(i > de) { if (acabou()) "a conta está incompleta" else "não entendi “${resto()}”" }
+            return t.substring(de, i).toBigDecimalOrNull() ?: throw IllegalArgumentException("número estranho")
+        }
+        fun real(d: Double): BigDecimal { require(d.isFinite()) { "resultado grande demais" }; return BigDecimal(String.format(Locale.US, "%.15g", d)) }
+    }
+}

@@ -48,6 +48,8 @@ import ai.kouran.pessoal.tela.Cores
 import ai.kouran.pessoal.tela.Menu
 import ai.kouran.pessoal.tela.ModelosNoCelular
 import ai.kouran.pessoal.tela.Origem
+import ai.kouran.pessoal.tela.Confirmacao
+import ai.kouran.pessoal.tela.TelaAgentes
 import ai.kouran.pessoal.tela.TelaAjustes
 import ai.kouran.pessoal.tela.TelaAparelho
 import ai.kouran.pessoal.tela.TelaChamada
@@ -64,7 +66,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.IOException
 
-enum class Destino { INICIO, MODELOS, AJUSTES, APARELHO, MEDICAO, CHAMADA, MEMORIA }
+enum class Destino { INICIO, MODELOS, AJUSTES, APARELHO, MEDICAO, CHAMADA, MEMORIA, AGENTES }
 
 class TelaPrincipal : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -83,6 +85,7 @@ class TelaPrincipal : ComponentActivity() {
         val rascunho = rememberTextFieldState()
         val tela by app.cerebro.tela.collectAsState()
         val conversas by app.cerebro.conversas.collectAsState()
+        val ajudantes by app.cerebro.ajudantes.collectAsState()
         val lembrancas by app.cerebro.lembrancas.collectAsState()
         val contas by app.modelos.contas.collectAsState()
         val fixado by app.modelos.fixado.collectAsState()
@@ -118,12 +121,13 @@ class TelaPrincipal : ComponentActivity() {
         BackHandler(destino != Destino.INICIO && destino != Destino.MEDICAO) { if (destino == Destino.CHAMADA) app.chamada.desligar(); destino = if (destino == Destino.APARELHO) Destino.AJUSTES else Destino.INICIO }
         BackHandler(menu.isOpen) { fecharMenu() }
         Box(Modifier.fillMaxSize().background(Cores.ambiente)) {
+            tela.pergunta?.let { p -> Confirmacao(p.texto) { p.resposta.complete(it) } }
             when (destino) {
                 Destino.INICIO -> ModalNavigationDrawer({
                     Menu(nome, conversas, tela.conversa, AcoesDoMenu(::fecharMenu, { app.cerebro.nova(); fecharMenu() }, { app.cerebro.abrir(it); fecharMenu() }, app.cerebro::atualizarLista, { app.cerebro.fixar(it.id, !it.fixada) },
                         { c, titulo -> app.cerebro.renomear(c.id, titulo) }, { app.cerebro.apagar(it.id) }, { destino = it; fecharMenu() }))
                 }, drawerState = menu, scrimColor = Cores.fundo.copy(alpha = .7f)) {
-                    TelaInicio(tela.copy(estado = voz.nucleo ?: tela.estado), anexos, rascunho, modelo, temQuem, voz, lendo, AcoesDaConversa(imagem,
+                    TelaInicio(tela.copy(estado = voz.nucleo ?: tela.estado), anexos, rascunho, ajudantes.firstOrNull { it.id == tela.agente }?.let { "${it.nome} · $modelo" } ?: modelo, temQuem, voz, lendo, AcoesDaConversa(imagem,
                         { if (!temQuem) { rascunho.edit { append(it) }; destino = Destino.MODELOS } else { app.voz.calar(); app.cerebro.enviar(it, anexos.toList()); anexos.clear(); if (app.guardado.leitura == Leitura.SEMPRE) app.voz.acompanhar() } }, { app.voz.calar(); app.cerebro.parar() }, app.cerebro::refazer, app.cerebro::corrigir, { app.cerebro.renomear(tela.conversa, it) },
                         app.cerebro::digitando, ::copiar, ::enviar, { linha.launch { menu.open() } }, { destino = Destino.MODELOS }, app.cerebro::nova,
                         { if (!temQuem) destino = Destino.MODELOS else if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) falar(false) else { querLigar = false; pedirMicrofone.launch(Manifest.permission.RECORD_AUDIO) } },
@@ -132,6 +136,7 @@ class TelaPrincipal : ComponentActivity() {
                 Destino.MODELOS -> Modelos(app, abriu) { destino = Destino.INICIO }
                 Destino.AJUSTES -> TelaAjustes(nome, { app.guardado.nome = it; nome = it }, modelo, app.guardado, app.voz.falante, { destino = Destino.INICIO }) { destino = it }
                 Destino.CHAMADA -> TelaChamada(chamada, frase, app.chamada, { falar(true) }) { destino = Destino.INICIO }
+                Destino.AGENTES -> TelaAgentes(ajudantes, app.cerebro, ::enviar, { destino = Destino.INICIO }) { app.cerebro.conversarCom(it); destino = Destino.INICIO }
                 Destino.MEMORIA -> TelaMemoria(lembrancas, app.guardado, app.cerebro) { destino = Destino.INICIO }
                 Destino.APARELHO -> TelaAparelho(app.guardado, { destino = Destino.AJUSTES }, { Diagnostico.montar(this@TelaPrincipal, display) }, ::copiar, ::enviar, { Som.volumeDeMidia(this@TelaPrincipal) < .4f }) { destino = Destino.MEDICAO }
                 Destino.MEDICAO -> Medicao(this@TelaPrincipal) { resultado -> resultado?.let { app.guardado.medicao = it }; destino = Destino.APARELHO }

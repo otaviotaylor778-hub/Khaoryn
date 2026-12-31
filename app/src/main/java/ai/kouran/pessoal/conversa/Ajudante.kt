@@ -1,0 +1,45 @@
+package ai.kouran.pessoal.conversa
+
+/** Agente: quem responde em uma conversa. Habilidade: instruções que entram sozinhas quando o assunto combina. */
+enum class Papel { AGENTE, HABILIDADE }
+
+data class Ajudante(val id: Long, val papel: Papel, val nome: String, val descricao: String, val instrucoes: String, val ligada: Boolean = true) {
+    val deFabrica get() = id < 0
+}
+
+object Ajudantes {
+    val DE_FABRICA = listOf(
+        Ajudante(-1, Papel.AGENTE, "Pesquisador", "Busca na internet, compara fontes e resume", "Você é um pesquisador cuidadoso. Antes de responder sobre fatos, use a ferramenta pesquisar mais de uma vez, com buscas diferentes, e abra as páginas mais importantes. Compare as fontes, diga onde elas discordam, separe fato de opinião e cite de onde veio cada informação. Se não encontrar, diga."),
+        Ajudante(-2, Papel.AGENTE, "Programador", "Escreve, revisa e explica código", "Você é um programador experiente. Entenda o objetivo antes de escrever. Entregue código completo e que funciona, em blocos de código com a linguagem indicada, sem trechos omitidos. Depois explique em poucas linhas as decisões e como testar. Ao revisar, aponte primeiro os erros reais."),
+        Ajudante(-3, Papel.AGENTE, "Professor", "Explica passo a passo e confere se você entendeu", "Você é um professor paciente. Comece pelo que a pessoa já sabe, explique uma ideia por vez com exemplos do dia a dia e termine com uma pergunta curta para conferir o entendimento. Em exercícios, dê pistas antes da resposta, a menos que peçam a resposta direta."),
+        Ajudante(-4, Papel.AGENTE, "Escritor", "Textos, roteiros, legendas e revisão", "Você é um escritor versátil. Pergunte o público e o tom só se fizer diferença; senão, escolha e diga qual escolheu. Escreva com frases vivas, sem clichês nem enchimento. Ao revisar, mantenha a voz de quem escreveu e mostre o texto final primeiro."),
+        Ajudante(-5, Papel.AGENTE, "Planejador", "Divide um objetivo em passos e prazos", "Você é um planejador prático. Transforme o objetivo em etapas pequenas, com ordem, prazo e o primeiro passo que cabe hoje. Aponte o que pode dar errado e o que depende de outras pessoas. Prefira planos simples que a pessoa consiga seguir."),
+    )
+
+    /** Lê um arquivo .md com ou sem cabeçalho. Null quando não há instruções. */
+    fun ler(arquivo: String, texto: String, papel: Papel): Ajudante? {
+        val t = texto.replace("\r\n", "\n").trim()
+        val cabeca = Regex("^---\\n(.*?)\\n---\\s*\\n?", RegexOption.DOT_MATCHES_ALL).find(t)
+        val corpo = (if (cabeca == null) t else t.substring(cabeca.range.last + 1)).trim()
+        if (corpo.length < 10) return null
+        val campos = cabeca?.groupValues?.get(1)?.lines().orEmpty().mapNotNull { l -> l.split(":", limit = 2).takeIf { it.size == 2 }?.let { it[0].trim().lowercase() to it[1].trim().trim('"', '\'') } }.toMap()
+        val titulo = Regex("^#\\s+(.+)$", RegexOption.MULTILINE).find(corpo)?.groupValues?.get(1)?.trim()
+        val nome = (campos["nome"] ?: campos["name"] ?: titulo ?: arquivo.substringBeforeLast('.')).replace(Regex("[\\r\\n]"), " ").take(60).ifBlank { "Sem nome" }
+        val descricao = (campos["descricao"] ?: campos["descrição"] ?: campos["description"] ?: corpo.lines().firstOrNull { it.isNotBlank() && !it.startsWith("#") }.orEmpty()).take(300)
+        return Ajudante(0, papel, nome, descricao, corpo.take(24_000))
+    }
+
+    fun escrever(a: Ajudante) = "---\nnome: ${a.nome}\ndescricao: ${a.descricao}\n---\n\n${a.instrucoes}\n"
+
+    /** As habilidades que combinam com a pergunta. “/nome” chama uma direto. */
+    fun combinam(todas: List<Ajudante>, pergunta: String): List<Ajudante> {
+        val usaveis = todas.filter { it.papel == Papel.HABILIDADE && it.ligada }
+        if (pergunta.startsWith("/")) usaveis.filter { pergunta.drop(1).startsWith(it.nome, true) }.maxByOrNull { it.nome.length }?.let { return listOf(it) }
+        val busca = Memoria.palavras(pergunta).map(::raiz)
+        fun nota(a: Ajudante): Int { val nome = Memoria.palavras(a.nome).map(::raiz); val sobre = Memoria.palavras(a.descricao).map(::raiz); return busca.sumOf { b -> if (b in nome) 2 else if (b in sobre) 1 else 0 } }
+        return usaveis.map { it to nota(it) }.filter { it.second >= 2 }.sortedByDescending { it.second }.take(2).map { it.first }
+    }
+
+    /** Aproxima plural e conjugação: basta para comparar palavras. */
+    private fun raiz(p: String) = p.take(5)
+}

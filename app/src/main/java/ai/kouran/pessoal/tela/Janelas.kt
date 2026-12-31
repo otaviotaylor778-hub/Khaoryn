@@ -42,6 +42,13 @@ fun Confirmar(titulo: String, texto: String, sim: String, fechar: () -> Unit, ao
     Botoes(sim, true, fechar) { fechar(); aoConfirmar() }
 }
 
+/** Uma ação pedida em conversa que só acontece com o sim do dono. */
+@Composable
+fun Confirmacao(texto: String, responder: (Boolean) -> Unit) = Janela("Posso fazer isso?", { responder(false) }) {
+    Text(texto, color = Cores.branco, fontSize = 17.sp, lineHeight = 24.sp)
+    Botoes("Pode", false, { responder(false) }) { responder(true) }
+}
+
 @Composable
 fun PedirTexto(titulo: String, inicial: String, sim: String, linhas: Int, fechar: () -> Unit, aoConfirmar: (String) -> Unit) = Janela(titulo, fechar) {
     val campo = rememberTextFieldState(inicial)

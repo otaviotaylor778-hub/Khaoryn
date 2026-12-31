@@ -41,7 +41,7 @@ class Servico(BaseHTTPRequestHandler):
         pedidos.append(p)
         if p["model"] == "melhor-70b" and modo["falha"] == "saldo": return self.fala("This request needs about $0.9251 available.", X_Pollinations_Notice="INSUFFICIENT_BALANCE")
         if modo["falha"] == "tudo": return self.manda(503, b"{}")
-        self.fala("ok" if "palavra: ok" in p["messages"][-1]["content"] else "Que nome bonito!\n\n[[lembrar: Tem uma gata chamada Lua]]" if "gata" in p["messages"][-1]["content"] else RESPOSTA if modo["falha"] != "lento" else "devagar " * 200)
+        self.fala("[[usar: calcular | 12 * 12]]" if p["messages"][-1]["content"] == "quanto da a conta" else "A conta deu " + p["messages"][-1]["content"].split("= ")[1].split()[0] if "Resultado de calcular" in p["messages"][-1]["content"] else "ok" if "palavra: ok" in p["messages"][-1]["content"] else "Que nome bonito!\n\n[[lembrar: Tem uma gata chamada Lua]]" if "gata" in p["messages"][-1]["content"] else RESPOSTA if modo["falha"] != "lento" else "devagar " * 200)
     def fala(self, texto, **cabecalhos):
         self.send_response(200); self.send_header("Content-Type", "text/event-stream"); self.send_header("Connection", "close")
         for k, v in cabecalhos.items(): self.send_header(k.replace("_", "-"), v)
@@ -95,6 +95,7 @@ perguntar("minha gata e a Lua"); a.achar("Guardar na mem", espera=15); a.foto("k
 a.tocar("Guardar"); time.sleep(1); perguntar("lembre que moro na Bahia"); time.sleep(8)
 assert all(t in pedidos[-1]["messages"][0]["content"] for t in ("gata chamada Lua", "moro na Bahia")), "a memória deve ir junto"
 
+perguntar("quanto da a conta"); a.achar("A conta deu 144", espera=20); assert not any("[[" in (n.get("text") or "") for n in a.tela())
 perguntar("ultimas noticias"); a.achar("Fontes", espera=20); a.foto("l-internet")
 assert "Manchete de prova" in pedidos[-1]["messages"][0]["content"], "o resultado da internet deve ir junto"
 perguntar("crie uma imagem de um planeta"); a.achar("Aqui est", espera=25); time.sleep(2); a.foto("m-imagem"); assert desenhos and desenhos[0]["nsfw"] is False

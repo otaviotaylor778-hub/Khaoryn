@@ -12,8 +12,8 @@ android {
         minSdk = 33
         targetSdk = 36
         // A prova de atualização compila uma segunda versão, só com número maior.
-        versionCode = 10 + (findProperty("maisUma")?.toString()?.toInt() ?: 0)
-        versionName = if (versionCode == 10) "0.9.0" else "0.9.0-prova"
+        versionCode = 11 + (findProperty("maisUma")?.toString()?.toInt() ?: 0)
+        versionName = if (versionCode == 11) "0.10.0" else "0.10.0-prova"
     }
     buildTypes {
         create("prova") {

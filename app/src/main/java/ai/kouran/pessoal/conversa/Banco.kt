@@ -6,35 +6,38 @@ import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 
-data class Conversa(val id: Long, val titulo: String, val quando: Long, val fixada: Boolean)
+data class Conversa(val id: Long, val titulo: String, val quando: Long, val fixada: Boolean, val agente: Long = 0)
 /** {@code papel}: user ou assistant. {@code modelo} é quem respondeu. {@code inteira} false quando foi parada ou caiu. */
 data class Mensagem(val id: Long, val papel: String, val texto: String, val quando: Long, val modelo: String = "", val inteira: Boolean = true, val anexos: List<Anexo> = emptyList())
 
 /** Histórico no armazenamento privado do app, fora dos backups do Android. Chame fora da linha da tela. */
-class Banco(contexto: Context, nome: String? = "conversas.db") : SQLiteOpenHelper(contexto, nome, null, 3) {
+class Banco(contexto: Context, nome: String? = "conversas.db") : SQLiteOpenHelper(contexto, nome, null, 4) {
     override fun onConfigure(db: SQLiteDatabase) { db.setForeignKeyConstraintsEnabled(true); db.enableWriteAheadLogging() }
 
     override fun onCreate(db: SQLiteDatabase) {
-        db.execSQL("CREATE TABLE conversa (id INTEGER PRIMARY KEY AUTOINCREMENT, titulo TEXT NOT NULL, quando INTEGER NOT NULL, fixada INTEGER NOT NULL DEFAULT 0)")
+        db.execSQL("CREATE TABLE conversa (id INTEGER PRIMARY KEY AUTOINCREMENT, titulo TEXT NOT NULL, quando INTEGER NOT NULL, fixada INTEGER NOT NULL DEFAULT 0, agente INTEGER NOT NULL DEFAULT 0)")
         db.execSQL("CREATE TABLE mensagem (id INTEGER PRIMARY KEY AUTOINCREMENT, conversa INTEGER NOT NULL REFERENCES conversa(id) ON DELETE CASCADE, papel TEXT NOT NULL, " +
             "texto TEXT NOT NULL, quando INTEGER NOT NULL, modelo TEXT NOT NULL DEFAULT '', inteira INTEGER NOT NULL DEFAULT 1, anexos TEXT NOT NULL DEFAULT '')")
         db.execSQL("CREATE INDEX por_conversa ON mensagem(conversa, id)")
         memoria(db)
+        ajudantes(db)
     }
 
+    private fun ajudantes(db: SQLiteDatabase) = db.execSQL("CREATE TABLE ajudante (id INTEGER PRIMARY KEY AUTOINCREMENT, papel TEXT NOT NULL, nome TEXT NOT NULL, descricao TEXT NOT NULL, instrucoes TEXT NOT NULL, ligada INTEGER NOT NULL DEFAULT 1)")
     private fun memoria(db: SQLiteDatabase) = db.execSQL("CREATE TABLE lembranca (id INTEGER PRIMARY KEY AUTOINCREMENT, texto TEXT NOT NULL, quando INTEGER NOT NULL)")
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
         if (oldVersion < 2) memoria(db)
         if (oldVersion < 3) db.execSQL("ALTER TABLE mensagem ADD COLUMN anexos TEXT NOT NULL DEFAULT ''")
+        if (oldVersion < 4) { ajudantes(db); db.execSQL("ALTER TABLE conversa ADD COLUMN agente INTEGER NOT NULL DEFAULT 0") }
     }
 
     /** Com {@code busca}, procura no título e no texto. Maiúsculas não importam. */
     fun conversas(busca: String = ""): List<Conversa> {
         val texto = "%" + busca.trim().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
         val onde = if (busca.isBlank()) "" else "WHERE titulo LIKE ? ESCAPE '\\' OR id IN (SELECT conversa FROM mensagem WHERE texto LIKE ? ESCAPE '\\') "
-        return readableDatabase.rawQuery("SELECT id, titulo, quando, fixada FROM conversa ${onde}ORDER BY fixada DESC, quando DESC LIMIT 500", if (busca.isBlank()) null else arrayOf(texto, texto)).use { c ->
-            buildList { while (c.moveToNext()) add(Conversa(c.getLong(0), c.getString(1), c.getLong(2), c.getInt(3) != 0)) }
+        return readableDatabase.rawQuery("SELECT id, titulo, quando, fixada, agente FROM conversa ${onde}ORDER BY fixada DESC, quando DESC LIMIT 500", if (busca.isBlank()) null else arrayOf(texto, texto)).use { c ->
+            buildList { while (c.moveToNext()) add(Conversa(c.getLong(0), c.getString(1), c.getLong(2), c.getInt(3) != 0, c.getLong(4))) }
         }
     }
 
@@ -63,7 +66,16 @@ class Banco(contexto: Context, nome: String? = "conversas.db") : SQLiteOpenHelpe
     /** Nomes de todos os arquivos que alguma mensagem ainda usa. */
     fun arquivos(): Set<String> = readableDatabase.rawQuery("SELECT anexos FROM mensagem WHERE anexos <> ''", null).use { c -> buildSet { while (c.moveToNext()) Anexo.ler(c.getString(0)).forEach { add(it.onde) } } }
 
-    fun criar(titulo: String, quando: Long): Long = writableDatabase.insertOrThrow("conversa", null, ContentValues().apply { put("titulo", titulo); put("quando", quando) })
+    fun criar(titulo: String, quando: Long, agente: Long = 0): Long = writableDatabase.insertOrThrow("conversa", null, ContentValues().apply { put("titulo", titulo); put("quando", quando); put("agente", agente) })
+
+    fun ajudantes(): List<Ajudante> = readableDatabase.rawQuery("SELECT id, papel, nome, descricao, instrucoes, ligada FROM ajudante ORDER BY nome COLLATE NOCASE", null).use { c ->
+        buildList { while (c.moveToNext()) add(Ajudante(c.getLong(0), Papel.valueOf(c.getString(1)), c.getString(2), c.getString(3), c.getString(4), c.getInt(5) != 0)) }
+    }
+    fun guardarAjudante(a: Ajudante) {
+        val v = ContentValues().apply { put("papel", a.papel.name); put("nome", a.nome); put("descricao", a.descricao); put("instrucoes", a.instrucoes); put("ligada", if (a.ligada) 1 else 0) }
+        if (a.id > 0) writableDatabase.update("ajudante", v, "id = ?", arrayOf(a.id.toString())) else writableDatabase.insertOrThrow("ajudante", null, v)
+    }
+    fun apagarAjudante(id: Long) { writableDatabase.delete("ajudante", "id = ?", arrayOf(id.toString())) }
 
     fun guardar(conversa: Long, m: Mensagem): Mensagem {
         val db = writableDatabase
