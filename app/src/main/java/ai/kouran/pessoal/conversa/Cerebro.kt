@@ -208,6 +208,20 @@ class Cerebro(private val banco: Banco, private val modelos: Modelos, private va
         }
     }
 
+    /** Uma pergunta feita por rotina, com o app fechado. Fica em uma conversa própria. */
+    suspend fun rotina(pedido: String): Pair<Long, String> {
+        val dono = sobre(); val quando = System.currentTimeMillis()
+        val lembrancas = fora { banco.lembrancas() }
+        val precisa = Internet.precisa(pedido)
+        val achados = if (precisa) internet.procurar(pedido, Internet.mora(lembrancas.map { it.texto })) else null
+        val falas = contexto(listOf(Mensagem(0, "user", pedido, quando)), dono.copy(memoria = false, lembrancas = if (dono.memoria) Memoria.escolher(lembrancas, pedido) else emptyList(), internet = if (achados != null) Pesquisa.ACHOU else if (precisa) Pesquisa.FALHOU else Pesquisa.NAO_PRECISOU, achados = achados?.texto.orEmpty()))
+        val r = modelos.responder(falas, Escolha.tipo(pedido), trocou = {}) {}
+        val texto = Memoria.separar(r.texto).first
+        val id = fora { banco.criar("Rotina: " + pedido.take(40), quando).also { banco.guardar(it, Mensagem(0, "user", pedido, quando)); banco.guardar(it, Mensagem(0, "assistant", texto, System.currentTimeMillis(), r.modelo, r.inteira, achados?.fontes.orEmpty())) } }
+        atualizarLista()
+        return id to texto
+    }
+
     private suspend fun perguntar(texto: String): Boolean {
         val resposta = CompletableDeferred<Boolean>()
         agora.update { it.copy(pergunta = Consulta(texto, resposta), estado = Estado.REPOUSO) }
@@ -264,11 +278,11 @@ class Cerebro(private val banco: Banco, private val modelos: Modelos, private va
         }
 
         fun identidade(sobre: Sobre) = "Você é o KouranAI, o assistente pessoal" + (if (sobre.nome.isBlank()) "" else " de ${sobre.nome}") + ". Responda em português do Brasil, a menos que peçam outra língua. " +
-            "Seja direto, claro e simpático, com respostas do tamanho que a pergunta pede. Quando não souber ou não tiver certeza, diga. Não invente fatos, fontes nem ações: você ainda não controla o celular. " +
+            "Seja direto, claro e simpático, com respostas do tamanho que a pergunta pede. Quando não souber ou não tiver certeza, diga. Não invente fatos, fontes nem ações: no celular, você só faz o que as ferramentas abaixo permitem. " +
             when (sobre.internet) {
                 Pesquisa.ACHOU -> "O app pesquisou agora na internet para esta pergunta, e o resultado está no fim destas instruções. "
                 Pesquisa.FALHOU -> "O app tentou pesquisar na internet para esta pergunta e não conseguiu: diga isso e não apresente dados antigos como atuais. "
-                Pesquisa.NAO_PRECISOU -> "Nada foi pesquisado na internet para esta pergunta. Se ela depender de algo recente, use a ferramenta pesquisar. "
+                Pesquisa.NAO_PRECISOU -> "Nada foi pesquisado na internet para esta pergunta. Se ela depender de algo recente, pesquise ou diga que seu dado pode estar velho. "
             } + "O app cria imagens quando ele pede “crie uma imagem de…”. " +
             "Se perguntarem quem você é, você é o KouranAI. Hoje é " + java.time.format.DateTimeFormatter.ofPattern("EEEE, d 'de' MMMM 'de' yyyy, HH:mm", java.util.Locale.forLanguageTag("pt-BR")).format(java.time.LocalDateTime.now()) + "." +
             (if (sobre.agente.isBlank()) "" else "\n\nSeu papel nesta conversa: ${sobre.agente.take(8_000)}") +

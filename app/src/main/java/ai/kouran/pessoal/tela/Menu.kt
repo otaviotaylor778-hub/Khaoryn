@@ -80,6 +80,7 @@ fun Menu(nome: String, conversas: List<Conversa>, atual: Long, acoes: AcoesDoMen
         }
         item { LinhaDeMenu(Icones.modelo, "Modelos de IA") { acoes.ir(Destino.MODELOS) } }
         item { LinhaDeMenu(Icones.brilho, "Agentes e habilidades") { acoes.ir(Destino.AGENTES) } }
+        item { LinhaDeMenu(Icones.sino, "Lembretes e rotinas") { acoes.ir(Destino.AGENDA) } }
         item { LinhaDeMenu(Icones.memoria, "Memória") { acoes.ir(Destino.MEMORIA) } }
         item { LinhaDeMenu(Icones.ajustes, "Configurações") { acoes.ir(Destino.AJUSTES) } }
         item { OutlinedTextField(busca, Modifier.fillMaxWidth().padding(vertical = 10.dp), placeholder = { Text("Buscar conversas…", color = Cores.suave) }, leadingIcon = { Icon(Icones.busca, null, Modifier.size(20.dp), Cores.suave) },

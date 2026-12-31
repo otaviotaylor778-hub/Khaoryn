@@ -1,5 +1,5 @@
 """Conversa de ponta a ponta em um Android emulado, com um serviço de mentira nesta máquina."""
-import base64, json, os, struct, sys, zlib, threading, time
+import base64, datetime, json, os, struct, sys, zlib, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 sys.argv = [sys.argv[0], *sys.argv[1:3]]
@@ -41,7 +41,7 @@ class Servico(BaseHTTPRequestHandler):
         pedidos.append(p)
         if p["model"] == "melhor-70b" and modo["falha"] == "saldo": return self.fala("This request needs about $0.9251 available.", X_Pollinations_Notice="INSUFFICIENT_BALANCE")
         if modo["falha"] == "tudo": return self.manda(503, b"{}")
-        self.fala("[[usar: calcular | 12 * 12]]" if p["messages"][-1]["content"] == "quanto da a conta" else "A conta deu " + p["messages"][-1]["content"].split("= ")[1].split()[0] if "Resultado de calcular" in p["messages"][-1]["content"] else "ok" if "palavra: ok" in p["messages"][-1]["content"] else "Que nome bonito!\n\n[[lembrar: Tem uma gata chamada Lua]]" if "gata" in p["messages"][-1]["content"] else RESPOSTA if modo["falha"] != "lento" else "devagar " * 200)
+        self.fala("[[usar: lembrete | " + (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(minutes=2)).strftime("%Y-%m-%d %H:%M") + " | beber agua]]" if p["messages"][-1]["content"] == "me lembre de beber agua" else "Pronto, marquei." if "Resultado de lembrete" in p["messages"][-1]["content"] else "[[usar: calcular | 12 * 12]]" if p["messages"][-1]["content"] == "quanto da a conta" else "A conta deu " + p["messages"][-1]["content"].split("= ")[1].split()[0] if "Resultado de calcular" in p["messages"][-1]["content"] else "ok" if "palavra: ok" in p["messages"][-1]["content"] else "Que nome bonito!\n\n[[lembrar: Tem uma gata chamada Lua]]" if "gata" in p["messages"][-1]["content"] else RESPOSTA if modo["falha"] != "lento" else "devagar " * 200)
     def fala(self, texto, **cabecalhos):
         self.send_response(200); self.send_header("Content-Type", "text/event-stream"); self.send_header("Connection", "close")
         for k, v in cabecalhos.items(): self.send_header(k.replace("_", "-"), v)
@@ -96,6 +96,12 @@ a.tocar("Guardar"); time.sleep(1); perguntar("lembre que moro na Bahia"); time.s
 assert all(t in pedidos[-1]["messages"][0]["content"] for t in ("gata chamada Lua", "moro na Bahia")), "a memória deve ir junto"
 
 perguntar("quanto da a conta"); a.achar("A conta deu 144", espera=20); assert not any("[[" in (n.get("text") or "") for n in a.tela())
+a.adb("shell", "pm", "grant", a.APP, "android.permission.POST_NOTIFICATIONS"); perguntar("me lembre de beber agua"); a.achar("Pronto, marquei", espera=20)
+assert "Lembrete marcado" in pedidos[-1]["messages"][-1]["content"], pedidos[-1]["messages"][-1]["content"]
+for _ in range(20):
+    if "beber agua" in a.adb("shell", "dumpsys", "notification", "--noredact"): break
+    time.sleep(10)
+else: raise SystemExit("o lembrete não avisou")
 perguntar("ultimas noticias"); a.achar("Fontes", espera=20); a.foto("l-internet")
 assert "Manchete de prova" in pedidos[-1]["messages"][0]["content"], "o resultado da internet deve ir junto"
 perguntar("crie uma imagem de um planeta"); a.achar("Aqui est", espera=25); time.sleep(2); a.foto("m-imagem"); assert desenhos and desenhos[0]["nsfw"] is False

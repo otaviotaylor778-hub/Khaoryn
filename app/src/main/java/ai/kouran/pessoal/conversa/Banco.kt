@@ -1,5 +1,7 @@
 package ai.kouran.pessoal.conversa
 
+import ai.kouran.pessoal.acao.Marcado
+import ai.kouran.pessoal.acao.Quando
 import ai.kouran.pessoal.anexo.Anexo
 import android.content.ContentValues
 import android.content.Context
@@ -11,7 +13,7 @@ data class Conversa(val id: Long, val titulo: String, val quando: Long, val fixa
 data class Mensagem(val id: Long, val papel: String, val texto: String, val quando: Long, val modelo: String = "", val inteira: Boolean = true, val anexos: List<Anexo> = emptyList())
 
 /** Histórico no armazenamento privado do app, fora dos backups do Android. Chame fora da linha da tela. */
-class Banco(contexto: Context, nome: String? = "conversas.db") : SQLiteOpenHelper(contexto, nome, null, 4) {
+class Banco(contexto: Context, nome: String? = "conversas.db") : SQLiteOpenHelper(contexto, nome, null, 5) {
     override fun onConfigure(db: SQLiteDatabase) { db.setForeignKeyConstraintsEnabled(true); db.enableWriteAheadLogging() }
 
     override fun onCreate(db: SQLiteDatabase) {
@@ -21,7 +23,10 @@ class Banco(contexto: Context, nome: String? = "conversas.db") : SQLiteOpenHelpe
         db.execSQL("CREATE INDEX por_conversa ON mensagem(conversa, id)")
         memoria(db)
         ajudantes(db)
+        marcados(db)
     }
+
+    private fun marcados(db: SQLiteDatabase) = db.execSQL("CREATE TABLE marcado (id INTEGER PRIMARY KEY AUTOINCREMENT, rotina INTEGER NOT NULL, texto TEXT NOT NULL, quando TEXT NOT NULL, ligado INTEGER NOT NULL)")
 
     private fun ajudantes(db: SQLiteDatabase) = db.execSQL("CREATE TABLE ajudante (id INTEGER PRIMARY KEY AUTOINCREMENT, papel TEXT NOT NULL, nome TEXT NOT NULL, descricao TEXT NOT NULL, instrucoes TEXT NOT NULL, ligada INTEGER NOT NULL DEFAULT 1)")
     private fun memoria(db: SQLiteDatabase) = db.execSQL("CREATE TABLE lembranca (id INTEGER PRIMARY KEY AUTOINCREMENT, texto TEXT NOT NULL, quando INTEGER NOT NULL)")
@@ -30,6 +35,7 @@ class Banco(contexto: Context, nome: String? = "conversas.db") : SQLiteOpenHelpe
         if (oldVersion < 2) memoria(db)
         if (oldVersion < 3) db.execSQL("ALTER TABLE mensagem ADD COLUMN anexos TEXT NOT NULL DEFAULT ''")
         if (oldVersion < 4) { ajudantes(db); db.execSQL("ALTER TABLE conversa ADD COLUMN agente INTEGER NOT NULL DEFAULT 0") }
+        if (oldVersion < 5) marcados(db)
     }
 
     /** Com {@code busca}, procura no título e no texto. Maiúsculas não importam. */
@@ -75,6 +81,12 @@ class Banco(contexto: Context, nome: String? = "conversas.db") : SQLiteOpenHelpe
         val v = ContentValues().apply { put("papel", a.papel.name); put("nome", a.nome); put("descricao", a.descricao); put("instrucoes", a.instrucoes); put("ligada", if (a.ligada) 1 else 0) }
         if (a.id > 0) writableDatabase.update("ajudante", v, "id = ?", arrayOf(a.id.toString())) else writableDatabase.insertOrThrow("ajudante", null, v)
     }
+    fun marcados(): List<Marcado> = readableDatabase.rawQuery("SELECT id, rotina, texto, quando, ligado FROM marcado ORDER BY ligado DESC, id DESC", null).use { c -> buildList { while (c.moveToNext()) add(Marcado(c.getLong(0), c.getInt(1) != 0, c.getString(2), Quando.abrir(c.getString(3)), c.getInt(4) != 0)) } }
+    fun marcar(m: Marcado): Marcado {
+        val v = ContentValues().apply { put("rotina", if (m.rotina) 1 else 0); put("texto", m.texto); put("quando", m.quando.escrever()); put("ligado", if (m.ligado) 1 else 0) }
+        return if (m.id > 0) m.also { writableDatabase.update("marcado", v, "id = ?", arrayOf(m.id.toString())) } else m.copy(id = writableDatabase.insertOrThrow("marcado", null, v))
+    }
+    fun desmarcar(id: Long) { writableDatabase.delete("marcado", "id = ?", arrayOf(id.toString())) }
     fun apagarAjudante(id: Long) { writableDatabase.delete("ajudante", "id = ?", arrayOf(id.toString())) }
 
     fun guardar(conversa: Long, m: Mensagem): Mensagem {

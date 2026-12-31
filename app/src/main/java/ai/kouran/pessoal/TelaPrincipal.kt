@@ -49,6 +49,7 @@ import ai.kouran.pessoal.tela.Menu
 import ai.kouran.pessoal.tela.ModelosNoCelular
 import ai.kouran.pessoal.tela.Origem
 import ai.kouran.pessoal.tela.Confirmacao
+import ai.kouran.pessoal.tela.TelaAgenda
 import ai.kouran.pessoal.tela.TelaAgentes
 import ai.kouran.pessoal.tela.TelaAjustes
 import ai.kouran.pessoal.tela.TelaAparelho
@@ -66,14 +67,20 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.IOException
 
-enum class Destino { INICIO, MODELOS, AJUSTES, APARELHO, MEDICAO, CHAMADA, MEMORIA, AGENTES }
+enum class Destino { INICIO, MODELOS, AJUSTES, APARELHO, MEDICAO, CHAMADA, MEMORIA, AGENTES, AGENDA }
 
 class TelaPrincipal : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(SystemBarStyle.dark(android.graphics.Color.TRANSPARENT), SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
         super.onCreate(savedInstanceState)
+        receber(intent)
         setContent { TemaKouran { App(application as Kouran) } }
     }
+
+    /** Conversa pedida por uma notificação. */
+    private var pedidoDeFora by mutableStateOf<Long?>(null)
+    private fun receber(i: Intent?) { i?.getLongExtra("conversa", 0)?.takeIf { it > 0 }?.let { pedidoDeFora = it }; i?.removeExtra("conversa") }
+    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); receber(intent) }
 
     @Composable
     private fun App(app: Kouran) {
@@ -86,6 +93,8 @@ class TelaPrincipal : ComponentActivity() {
         val tela by app.cerebro.tela.collectAsState()
         val conversas by app.cerebro.conversas.collectAsState()
         val ajudantes by app.cerebro.ajudantes.collectAsState()
+        val marcados by app.agenda.marcados.collectAsState()
+        LaunchedEffect(pedidoDeFora) { pedidoDeFora?.let { app.cerebro.abrir(it); destino = Destino.INICIO; pedidoDeFora = null } }
         val lembrancas by app.cerebro.lembrancas.collectAsState()
         val contas by app.modelos.contas.collectAsState()
         val fixado by app.modelos.fixado.collectAsState()
@@ -137,6 +146,7 @@ class TelaPrincipal : ComponentActivity() {
                 Destino.AJUSTES -> TelaAjustes(nome, { app.guardado.nome = it; nome = it }, modelo, app.guardado, app.voz.falante, { destino = Destino.INICIO }) { destino = it }
                 Destino.CHAMADA -> TelaChamada(chamada, frase, app.chamada, { falar(true) }) { destino = Destino.INICIO }
                 Destino.AGENTES -> TelaAgentes(ajudantes, app.cerebro, ::enviar, { destino = Destino.INICIO }) { app.cerebro.conversarCom(it); destino = Destino.INICIO }
+                Destino.AGENDA -> TelaAgenda(marcados, app.agenda) { destino = Destino.INICIO }
                 Destino.MEMORIA -> TelaMemoria(lembrancas, app.guardado, app.cerebro) { destino = Destino.INICIO }
                 Destino.APARELHO -> TelaAparelho(app.guardado, { destino = Destino.AJUSTES }, { Diagnostico.montar(this@TelaPrincipal, display) }, ::copiar, ::enviar, { Som.volumeDeMidia(this@TelaPrincipal) < .4f }) { destino = Destino.MEDICAO }
                 Destino.MEDICAO -> Medicao(this@TelaPrincipal) { resultado -> resultado?.let { app.guardado.medicao = it }; destino = Destino.APARELHO }
