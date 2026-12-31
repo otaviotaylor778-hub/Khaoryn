@@ -53,6 +53,8 @@ jobs:
       - uses: actions/download-artifact@v4
         with: {name: saida, path: saida}
       - run: echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules && sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm; mkdir -p fotos
+      # A máquina de prova vem quase cheia. Tira o que esta prova não usa, para caber o Android emulado.
+      - run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/share/boost /opt/hostedtoolcache/CodeQL /usr/share/swift; df -h / | tail -1
       - name: Modelo pequeno para a prova sem internet
         if: matrix.roteiro == 'conversar'
         run: curl -sfL --retry 3 -o qwen.litertlm https://huggingface.co/litert-community/Qwen3-0.6B/resolve/main/Qwen3-0.6B.litertlm && echo "c5f39b4191926786c3e6668b62af4d6eb15248dfc7a5348252a9b406f33f2108  qwen.litertlm" | sha256sum -c
@@ -63,7 +65,7 @@ jobs:
           target: google_apis
           profile: pixel_7
           ram-size: ${{ matrix.memoria }}
-          disk-size: 7G
+          disk-size: 6G
           disable-animations: false
           script: python3 -I provas/${{ matrix.comando }}
       - name: Guardar as capturas em um ramo à parte

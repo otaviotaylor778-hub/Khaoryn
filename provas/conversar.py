@@ -61,7 +61,8 @@ def perguntar(texto): a.tocar("Mensagem"); time.sleep(1); a.escrever(texto, "Men
 
 
 a.adb("install", sys.argv[1]); a.abrir(); time.sleep(4); a.foto("a-inicio")
-a.tocar("Adicionar uma chave grátis para conversar"); 
+a.abrir_ate("Adicionar uma chave grátis para conversar", "Adicionar e testar")
+
 for _ in range(3):
     a.tocar("Chave de API"); time.sleep(2); a.adb("shell", "input", "text", "prova-abc"); time.sleep(2); a.tocar("Adicionar e testar"); time.sleep(6)
     if pedidos: break
@@ -83,7 +84,7 @@ assert vozes and vozes[0] > 30_000, f"a gravação deveria chegar ao serviço: {
 time.sleep(6); a.foto("h-respondendo-em-voz"); time.sleep(6)
 
 a.adb("shell", "input", "keyevent", "111"); antes = len(vozes)
-a.tocar("Ligar para o KouranAI"); time.sleep(3); a.foto("i-chamada-ouvindo")
+a.abrir_ate("Ligar para o KouranAI", "Encerrar"); time.sleep(1); a.foto("i-chamada-ouvindo")
 for _ in range(20):
     if len(vozes) > antes and "ligação" in pedidos[-1]["messages"][0]["content"] and pedidos[-1]["messages"][-1]["content"] == "pergunta falada": break
     time.sleep(1)
