@@ -77,7 +77,7 @@ class MotorLocal(private val contexto: Context) {
             val tudo = StringBuilder()
             val inicio = System.nanoTime(); var primeira = 0L; var pedacos = 0
             try {
-                conversa.sendMessageAsync(falas.last().texto + if (pensa) " /no_think" else "").collect { m ->
+                conversa.sendMessageStream(falas.last().texto + if (pensa) " /no_think" else "").collect { m ->
                     if (primeira == 0L) primeira = System.nanoTime()
                     pedacos++
                     tudo.append(m.toString())
