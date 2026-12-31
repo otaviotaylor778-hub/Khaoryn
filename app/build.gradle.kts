@@ -1,3 +1,6 @@
+import java.net.URI
+import java.security.MessageDigest
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -9,12 +12,12 @@ val voz: File = layout.buildDirectory.dir("voz").get().asFile
 val baixarVoz by tasks.registering {
     outputs.dir(voz)
     doLast {
-        fun soma(a: File) = java.security.MessageDigest.getInstance("SHA-256").digest(a.readBytes()).joinToString("") { "%02x".format(it) }
+        fun soma(a: File) = MessageDigest.getInstance("SHA-256").digest(a.readBytes()).joinToString("") { "%02x".format(it) }
         fun pegar(caminho: String, sha: String): File {
             val a = File(voz, "baixados/" + caminho.substringAfterLast('/'))
             if (!a.exists() || soma(a) != sha) {
                 a.parentFile.mkdirs()
-                java.net.URI("https://github.com/k2-fsa/sherpa-onnx/releases/download/$caminho").toURL().openStream().use { e -> a.outputStream().use { e.copyTo(it) } }
+                URI("https://github.com/k2-fsa/sherpa-onnx/releases/download/$caminho").toURL().openStream().use { e -> a.outputStream().use { e.copyTo(it) } }
                 if (soma(a) != sha) { a.delete(); throw GradleException("Arquivo de voz diferente do esperado: $caminho") }
             }
             return a
