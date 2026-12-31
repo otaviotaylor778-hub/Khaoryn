@@ -46,6 +46,7 @@ import ai.kouran.pessoal.tela.AcoesDaImagem
 import ai.kouran.pessoal.tela.AcoesDoMenu
 import ai.kouran.pessoal.tela.Cores
 import ai.kouran.pessoal.tela.Menu
+import ai.kouran.pessoal.tela.ModelosNoCelular
 import ai.kouran.pessoal.tela.Origem
 import ai.kouran.pessoal.tela.TelaAjustes
 import ai.kouran.pessoal.tela.TelaAparelho
@@ -110,6 +111,8 @@ class TelaPrincipal : ComponentActivity() {
                 Origem.CAMERA -> camera.launch(app.gaveta.paraCamera())
                 Origem.ARQUIVO -> arquivo.launch(arrayOf("*/*"))
             } } catch (_: ActivityNotFoundException) { dizer("Este celular não tem um app para isso.") } }, { anexos -= it })
+        val doCelular by app.locais.andamento.collectAsState()
+        val temQuem = contas.isNotEmpty() || doCelular.values.any { it.pronto }
         val modelo = fixado.substringAfter('\n', "").substringAfterLast('/').ifEmpty { "Automático" }
         fun fecharMenu() { linha.launch { menu.close() } }
         BackHandler(destino != Destino.INICIO && destino != Destino.MEDICAO) { if (destino == Destino.CHAMADA) app.chamada.desligar(); destino = if (destino == Destino.APARELHO) Destino.AJUSTES else Destino.INICIO }
@@ -120,11 +123,11 @@ class TelaPrincipal : ComponentActivity() {
                     Menu(nome, conversas, tela.conversa, AcoesDoMenu(::fecharMenu, { app.cerebro.nova(); fecharMenu() }, { app.cerebro.abrir(it); fecharMenu() }, app.cerebro::atualizarLista, { app.cerebro.fixar(it.id, !it.fixada) },
                         { c, titulo -> app.cerebro.renomear(c.id, titulo) }, { app.cerebro.apagar(it.id) }, { destino = it; fecharMenu() }))
                 }, drawerState = menu, scrimColor = Cores.fundo.copy(alpha = .7f)) {
-                    TelaInicio(tela.copy(estado = voz.nucleo ?: tela.estado), anexos, rascunho, modelo, contas.isNotEmpty(), voz, lendo, AcoesDaConversa(imagem,
-                        { if (contas.isEmpty()) { rascunho.edit { append(it) }; destino = Destino.MODELOS } else { app.voz.calar(); app.cerebro.enviar(it, anexos.toList()); anexos.clear(); if (app.guardado.leitura == Leitura.SEMPRE) app.voz.acompanhar() } }, { app.voz.calar(); app.cerebro.parar() }, app.cerebro::refazer, app.cerebro::corrigir, { app.cerebro.renomear(tela.conversa, it) },
+                    TelaInicio(tela.copy(estado = voz.nucleo ?: tela.estado), anexos, rascunho, modelo, temQuem, voz, lendo, AcoesDaConversa(imagem,
+                        { if (!temQuem) { rascunho.edit { append(it) }; destino = Destino.MODELOS } else { app.voz.calar(); app.cerebro.enviar(it, anexos.toList()); anexos.clear(); if (app.guardado.leitura == Leitura.SEMPRE) app.voz.acompanhar() } }, { app.voz.calar(); app.cerebro.parar() }, app.cerebro::refazer, app.cerebro::corrigir, { app.cerebro.renomear(tela.conversa, it) },
                         app.cerebro::digitando, ::copiar, ::enviar, { linha.launch { menu.open() } }, { destino = Destino.MODELOS }, app.cerebro::nova,
-                        { if (contas.isEmpty()) destino = Destino.MODELOS else if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) falar(false) else { querLigar = false; pedirMicrofone.launch(Manifest.permission.RECORD_AUDIO) } },
-                        { if (contas.isEmpty()) destino = Destino.MODELOS else if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) falar(true) else { querLigar = true; pedirMicrofone.launch(Manifest.permission.RECORD_AUDIO) } }, app.voz, app.cerebro::responderSugestao, { destino = Destino.MEMORIA }))
+                        { if (!temQuem) destino = Destino.MODELOS else if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) falar(false) else { querLigar = false; pedirMicrofone.launch(Manifest.permission.RECORD_AUDIO) } },
+                        { if (!temQuem) destino = Destino.MODELOS else if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) falar(true) else { querLigar = true; pedirMicrofone.launch(Manifest.permission.RECORD_AUDIO) } }, app.voz, app.cerebro::responderSugestao, { destino = Destino.MEMORIA }))
                 }
                 Destino.MODELOS -> Modelos(app, abriu) { destino = Destino.INICIO }
                 Destino.AJUSTES -> TelaAjustes(nome, { app.guardado.nome = it; nome = it }, modelo, app.guardado, app.voz.falante, { destino = Destino.INICIO }) { destino = it }
@@ -163,7 +166,8 @@ class TelaPrincipal : ComponentActivity() {
                 verificacao = Verificacao(texto = texto)
             }
         }
-        TelaModelos(contas, fixado, verificacao, abriu, voltar, { chave ->
+        val doCelular by app.locais.andamento.collectAsState()
+        TelaModelos(contas, fixado, verificacao, abriu, { ModelosNoCelular(doCelular, fixado, app.locais, app.modelos) }, voltar, { chave ->
             val servico = Servico.pela(chave)
             if (servico == null) verificacao = Verificacao(texto = "Não reconheci esta chave. Aceito: " + Servico.TODOS.joinToString { it.nome } + ".") else ligar(servico, chave)
         }, { conta -> Servico.de(conta.servico)?.let { ligar(it, conta.chave) } }, { app.modelos.remover(it) }) { conta, m -> app.modelos.fixar(conta, m) }

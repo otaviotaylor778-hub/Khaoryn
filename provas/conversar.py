@@ -1,5 +1,5 @@
 """Conversa de ponta a ponta em um Android emulado, com um serviço de mentira nesta máquina."""
-import base64, json, struct, sys, zlib, threading, time
+import base64, json, os, struct, sys, zlib, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 sys.argv = [sys.argv[0], *sys.argv[1:3]]
@@ -104,4 +104,15 @@ a.tempo_passa()
 a.abrir(); a.tocar("Abrir menu"); time.sleep(1.5); a.foto("e-menu"); a.tocar("oi kouran"); time.sleep(2)
 a.achar("oi kouran"); a.tocar("Abrir menu"); time.sleep(1); a.tocar("Opções de oi kouran"); a.tocar("Apagar"); time.sleep(1); a.foto("f-confirmar"); a.tocar("Apagar"); time.sleep(1)
 a.achar("Suas conversas aparecem aqui.")
+
+# Sem internet de verdade: um modelo dentro do Android emulado, no modo avião.
+if len(sys.argv) > 3 or os.path.exists("qwen.litertlm"):
+    casa = f"/sdcard/Android/data/{a.APP}/files/modelos"
+    a.adb("shell", "am", "force-stop", a.APP); a.adb("shell", "mkdir", "-p", casa); a.adb("push", "qwen.litertlm", casa + "/qwen3-0.6b.litertlm"); a.adb("shell", "chmod", "-R", "777", casa, ok=False)
+    modo["falha"] = None; a.adb("shell", "cmd", "connectivity", "airplane-mode", "enable"); time.sleep(3); antes = len(pedidos)
+    a.abrir(); perguntar("oi, tudo bem?")
+    a.achar("no celular", espera=150); time.sleep(1); a.foto("n-sem-internet")
+    assert len(pedidos) == antes, "no modo avião nada deveria sair"
+    print("\n".join(n.get("text") for n in a.tela() if n.get("text")))
+    a.adb("shell", "cmd", "connectivity", "airplane-mode", "disable")
 print("::notice title=Prova da conversa::Chave, teste dos modelos, resposta, troca após aviso de saldo, falha geral, histórico, exclusão com a janela do app.")

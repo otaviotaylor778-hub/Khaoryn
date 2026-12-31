@@ -52,7 +52,7 @@ import ai.kouran.pessoal.conversa.Situacao
 data class Verificacao(val nome: String = "", val feitos: Int = 0, val total: Int = 0, val rodando: Boolean = false, val texto: String = "")
 
 @Composable
-fun TelaModelos(contas: List<Conta>, fixado: String, verificacao: Verificacao, abriu: Boolean, voltar: () -> Unit, ligar: (String) -> Unit, verificar: (Conta) -> Unit, remover: (Conta) -> Unit, fixar: (Conta?, Modelo?) -> Unit) {
+fun TelaModelos(contas: List<Conta>, fixado: String, verificacao: Verificacao, abriu: Boolean, noCelular: @Composable () -> Unit, voltar: () -> Unit, ligar: (String) -> Unit, verificar: (Conta) -> Unit, remover: (Conta) -> Unit, fixar: (Conta?, Modelo?) -> Unit) {
     val chave = rememberTextFieldState()
     var removendo by remember { mutableStateOf<Conta?>(null) }
     Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding()) {
@@ -73,6 +73,7 @@ fun TelaModelos(contas: List<Conta>, fixado: String, verificacao: Verificacao, a
                 if (verificacao.texto.isNotEmpty()) Text(verificacao.texto, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, Cores.branco, fontSize = 15.sp, lineHeight = 21.sp)
                 Text("Onde criar uma chave: " + Servico.TODOS.take(4).joinToString { "${it.nome} (${it.pegarEm})" } + ". No Gemini, use um projeto sem cobrança ativada.", color = Cores.suave, fontSize = 13.sp, lineHeight = 18.sp)
             }
+            noCelular()
             for (conta in contas) key(conta, fixado, verificacao.rodando, verificar, { removendo = conta }, fixar)
         }
     }

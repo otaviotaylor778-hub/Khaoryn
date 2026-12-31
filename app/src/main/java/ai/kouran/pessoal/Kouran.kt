@@ -10,6 +10,7 @@ import ai.kouran.pessoal.conversa.Cliente
 import ai.kouran.pessoal.conversa.Cofre
 import ai.kouran.pessoal.conversa.Modelos
 import ai.kouran.pessoal.conversa.Sobre
+import ai.kouran.pessoal.local.ModelosDoCelular
 import ai.kouran.pessoal.voz.Chamada
 import ai.kouran.pessoal.voz.Falante
 import ai.kouran.pessoal.voz.Voz
@@ -18,7 +19,8 @@ class Kouran : Application() {
     lateinit var guardado: Guardado
         private set
 
-    val modelos by lazy { Modelos(Cofre(this, "chaves"), Cliente()) }
+    val locais by lazy { ModelosDoCelular(this) }
+    val modelos by lazy { Modelos(Cofre(this, "chaves"), Cliente(), locais) }
     val gaveta by lazy { Gaveta(this) }
     private val internet by lazy { if (BuildConfig.SERVIDOR_DE_PROVA.isEmpty()) Internet(modelos::pesquisar) else BuildConfig.SERVIDOR_DE_PROVA.let { Internet(modelos::pesquisar, it, it, it, it, it) } }
     private val desenhista by lazy { if (BuildConfig.SERVIDOR_DE_PROVA.isEmpty()) Desenhista() else Desenhista(BuildConfig.SERVIDOR_DE_PROVA, passo = 1_000) }
@@ -26,6 +28,8 @@ class Kouran : Application() {
     val falante by lazy { Falante(this, { guardado.voz }, { guardado.velocidade }) }
     val voz by lazy { Voz(this, cerebro, modelos, falante) { guardado.leitura } }
     val chamada by lazy { Chamada(this, cerebro, modelos, falante) }
+
+    override fun onTrimMemory(level: Int) { super.onTrimMemory(level); if (level >= TRIM_MEMORY_UI_HIDDEN) locais.soltarMemoria() }
 
     override fun onCreate() {
         super.onCreate()

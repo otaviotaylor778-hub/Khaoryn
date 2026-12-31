@@ -26,6 +26,8 @@
         android:supportsRtl="false"
         android:theme="@style/Tema"
         android:usesCleartextTraffic="${semCifra}">
+        <uses-native-library android:name="libvndksupport.so" android:required="false" />
+        <uses-native-library android:name="libOpenCL.so" android:required="false" />
         <activity
             android:name=".TelaPrincipal"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode"

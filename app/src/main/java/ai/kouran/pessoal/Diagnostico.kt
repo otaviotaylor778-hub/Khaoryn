@@ -33,6 +33,7 @@ object Diagnostico {
                 "Animações do Android" to if (animacao == 0f) "DESLIGADAS" else "ligadas (${animacao}×)",
                 "Economia de bateria" to if (economia) "LIGADA" else "desligada",
                 "Núcleo" to NucleoView.ultimaMedicao.ifEmpty { "ainda não desenhado" },
+                "Modelo do celular" to (contexto.applicationContext as Kouran).locais.resumo(),
             ),
             Falhas.encerramentos(contexto), Falhas.ultima(contexto),
         ) + guardado.medicao.let { if (it.isEmpty()) "" else "\n\nMedições\n$it" }

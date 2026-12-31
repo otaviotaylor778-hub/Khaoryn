@@ -120,8 +120,15 @@ object Escolha {
     }
 }
 
+/** Modelos que rodam dentro do celular, sem internet. */
+interface Local {
+    fun prontos(): List<String>
+    fun nome(id: String): String
+    suspend fun conversar(id: String, falas: List<Fala>, aoReceber: suspend (String) -> Unit): String
+}
+
 /** As chaves do dono, o que cada modelo respondeu quando foi testado e a ordem de quem responde. */
-class Modelos(private val cofre: Guarda, private val cliente: Cliente, private val relogio: () -> Long = System::currentTimeMillis) {
+class Modelos(private val cofre: Guarda, private val cliente: Cliente, private val local: Local? = null, private val relogio: () -> Long = System::currentTimeMillis) {
     private val guardadas = MutableStateFlow<List<Conta>>(emptyList())
     val contas: StateFlow<List<Conta>> = guardadas.asStateFlow()
     /** "servico\nmodelo" fixado pelo dono, ou vazio para o automático. */
@@ -153,6 +160,16 @@ class Modelos(private val cofre: Guarda, private val cliente: Cliente, private v
         cofre.guardar(JSONObject().put("versao", 1).put("contas", linhas).put("fixado", fixado).toString())
         guardadas.value = contas
         fixo.value = fixado
+    }
+
+    fun fixarLocal(id: String) = guardar(guardadas.value, CELULAR + "\n" + id)
+    fun soltarLocal(id: String) { if (fixo.value == CELULAR + "\n" + id) guardar(guardadas.value, "") }
+    /** Há pelo menos uma chave ou um modelo no celular. */
+    fun temQuemResponda() = guardadas.value.isNotEmpty() || local?.prontos()?.isNotEmpty() == true
+
+    private suspend fun doCelular(falas: List<Fala>, aoReceber: suspend (String) -> Unit): Resposta? {
+        val id = fixo.value.split("\n").takeIf { it.size == 2 && it[0] == CELULAR && it[1] in local?.prontos().orEmpty() }?.get(1) ?: local?.prontos()?.firstOrNull() ?: return null
+        return Resposta(local!!.conversar(id, falas, aoReceber), local.nome(id) + ", no celular", true)
     }
 
     fun fixar(conta: Conta?, modelo: Modelo?) = guardar(guardadas.value, if (conta == null || modelo == null) "" else conta.servico + "\n" + modelo.id)
@@ -201,7 +218,7 @@ class Modelos(private val cofre: Guarda, private val cliente: Cliente, private v
         val ordem = guardadas.value.flatMap { c -> c.modelos.filter { it.situacao != Situacao.PAGO && it.situacao != Situacao.DESLIGADO }.map { c to it } }
             .filter { (c, m) -> (pausas[c.servico + "\n" + m.id] ?: 0) < agora && (!comImagem || m.ve) }
             .sortedWith(compareBy<Pair<Conta, Modelo>> { it.second.situacao.ordinal }.thenByDescending { Escolha.nota(tipo, it.second) })
-        val escolhido = fixo.value.split("\n").takeIf { it.size == 2 } ?: return ordem
+        val escolhido = fixo.value.split("\n").takeIf { it.size == 2 && it[0] != CELULAR } ?: return ordem
         return guardadas.value.filter { it.servico == escolhido[0] }.flatMap { c -> c.modelos.filter { it.id == escolhido[1] }.map { c to it } }
     }
 
@@ -221,6 +238,8 @@ class Modelos(private val cofre: Guarda, private val cliente: Cliente, private v
     suspend fun responder(falas: List<Fala>, tipo: Pedido, trocou: (String) -> Unit, comImagem: Boolean = false, aoReceber: suspend (String) -> Unit): Resposta {
         var ultima: Falha? = null
         val semChave = HashSet<String>()
+        val dentro = !comImagem && fixo.value.startsWith(CELULAR + "\n")
+        if (dentro) doCelular(falas, aoReceber)?.let { return it }
         var tentativas = 0
         for ((conta, modelo) in fila(tipo, comImagem)) {
             if (conta.servico in semChave) continue
@@ -233,9 +252,13 @@ class Modelos(private val cofre: Guarda, private val cliente: Cliente, private v
                 ultima = falha
                 anotar(conta, modelo, falha.motivo)
                 if (falha.motivo == Motivo.CHAVE) semChave += conta.servico
-                if (!falha.motivo.outroPodeTentar) throw falha
+                if (!falha.motivo.outroPodeTentar) break
             }
         }
+        // Sem internet, ou com todos os grátis esgotados, o modelo do celular assume.
+        if (!comImagem && fixo.value.isEmpty()) local?.prontos()?.firstOrNull()?.let { trocou(local.nome(it)) }
+        if (!comImagem && fixo.value.isEmpty()) doCelular(falas, aoReceber)?.let { return it }
+        if (ultima != null && !ultima.motivo.outroPodeTentar) throw ultima
         if (comImagem && tentativas == 0) throw Falha(Motivo.SEM_VISAO)
         throw if (fixo.value.isNotEmpty() && ultima != null) ultima else Falha(Motivo.NENHUM, ultima?.motivo?.name.orEmpty())
     }
@@ -290,6 +313,7 @@ class Modelos(private val cofre: Guarda, private val cliente: Cliente, private v
 
     private companion object {
         const val MAXIMO = 24
+        const val CELULAR = "celular"
         val OUVINTES = mapOf("prova" to listOf("ouvinte"), "groq" to listOf("whisper-large-v3-turbo", "whisper-large-v3"), "gemini" to emptyList(), "mistral" to listOf("voxtral-mini-latest"))
     }
 }
