@@ -1,0 +1,8 @@
+.gradle/
+build/
+local.properties
+*.apk
+*.p12
+*.jks
+*.pk8
+*chave*.txt

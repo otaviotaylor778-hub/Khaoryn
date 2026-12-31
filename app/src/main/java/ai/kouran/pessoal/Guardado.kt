@@ -1,0 +1,25 @@
+package ai.kouran.pessoal
+
+import android.content.Context
+import androidx.core.content.edit
+
+/** O que precisa sobreviver a uma atualização. Nesta etapa é pouco, de propósito: serve para provar que nada se perde. */
+class Guardado(contexto: Context) {
+    private val dados = contexto.getSharedPreferences("guardado", Context.MODE_PRIVATE)
+
+    val aberturas get() = dados.getInt("aberturas", 0)
+    /** Versões instaladas neste aparelho, da primeira à atual. */
+    val versoes get() = dados.getString("versoes", "").orEmpty().split('\n').filter { it.isNotEmpty() }
+    var anotacao
+        get() = dados.getString("anotacao", "").orEmpty()
+        set(texto) = dados.edit { putString("anotacao", texto) }
+
+    fun registrarAbertura(codigo: Int, nome: String) = dados.edit {
+        putInt("aberturas", aberturas + 1)
+        putString("versoes", comVersao(versoes, "$nome ($codigo)").joinToString("\n"))
+    }
+
+    companion object {
+        fun comVersao(antes: List<String>, atual: String) = if (antes.lastOrNull() == atual) antes else (antes + atual).takeLast(20)
+    }
+}
