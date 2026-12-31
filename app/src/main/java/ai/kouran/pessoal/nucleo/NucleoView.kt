@@ -92,6 +92,8 @@ class NucleoView(contexto: Context, private val compacto: Boolean) : TextureView
 
         fun parar() { mao.post { ligada = false; Choreographer.getInstance().removeFrameCallback(this); fechar(); quitSafely() } }
 
+        private var semPlaca = false
+
         private fun abrir() {
             val versao = IntArray(2)
             check(E.eglInitialize(monitor, versao, 0, versao, 1)) { "sem placa gráfica" }
@@ -102,6 +104,7 @@ class NucleoView(contexto: Context, private val compacto: Boolean) : TextureView
             ajustarTampao()
             tela = E.eglCreateWindowSurface(monitor, achadas[0], superficie, intArrayOf(E.EGL_NONE), 0)
             check(E.eglMakeCurrent(monitor, tela, tela, ambiente)) { "OpenGL não abriu" }
+            semPlaca = GLES30.glGetString(GLES30.GL_RENDERER).orEmpty().contains(Regex("swiftshader|llvmpipe|softpipe", RegexOption.IGNORE_CASE))
             pintor = Pintor(context, if (compacto) 0 else 2)
         }
 
@@ -116,10 +119,8 @@ class NucleoView(contexto: Context, private val compacto: Boolean) : TextureView
 
         override fun doFrame(agora: Long) {
             if (!ligada) return
-            // Sem placa gráfica que aguente, descansa entre um quadro e outro em vez de travar o celular.
-            // Na versão de prova, sem placa gráfica, o núcleo desenha pouco para não travar o Android emulado.
-            val descanso = if (ai.kouran.pessoal.BuildConfig.SERVIDOR_DE_PROVA.isNotEmpty()) 2_500L else nitidez.descanso()
-            if (descanso > 0) Choreographer.getInstance().postFrameCallbackDelayed(this, descanso) else Choreographer.getInstance().postFrameCallback(this)
+            // Só no Android emulado, que não tem placa gráfica. Em um celular de verdade o núcleo nunca descansa.
+            if (semPlaca) Choreographer.getInstance().postFrameCallbackDelayed(this, 2_500) else Choreographer.getInstance().postFrameCallback(this)
             val passou = if (antes == 0L) 16_666_667L else agora - antes
             // Em tela de 90 ou 120 Hz, o repouso desenha um quadro sim, um não. O olho não percebe e a bateria agradece.
             val calmo = compacto || animacao.estado == Estado.REPOUSO && animacao.gesto == null
@@ -168,8 +169,6 @@ class Nitidez(private val compacto: Boolean) {
         if (bons > 600 && nivel < 3 && !compacto) { nivel++; quadros = 0; bons = 0; return true }
         return false
     }
-
-    fun descanso() = if (nivel == 0 && media > 90f) 700L else 0L
 
     fun resumo() = "${(1000 / media).roundToInt()} quadros/s, nitidez ${nivel + 1} de 4" + if (compacto) " (pequeno)" else ""
 
