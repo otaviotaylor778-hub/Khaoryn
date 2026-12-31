@@ -22,6 +22,12 @@ def tela():
             x1, y1, x2, y2 = map(int, re.findall(r"\d+", espera.get("bounds")))
             adb("shell", "input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2))
         time.sleep(2)
+    foto("falha-tela")
+    print(adb("shell", "uiautomator", "dump", "/sdcard/t.xml", ok=False)[-500:])
+    print("\n".join(l for l in adb("logcat", "-d", "-t", "4000", ok=False).splitlines() if re.search(r"AndroidRuntime|ANR|kouran|Kouran|Skipped|DEBUG", l))[-7000:])
+    print(adb("shell", "top", "-b", "-n", "1", "-H", "-m", "12", ok=False)[-1800:])
+    pid = adb("shell", "pidof", APP, ok=False).strip()
+    if pid: adb("root", ok=False); time.sleep(3); print(adb("shell", "debuggerd", "-j", pid, ok=False)[:6000])
     raise SystemExit("A tela não pôde ser lida.")
 
 
