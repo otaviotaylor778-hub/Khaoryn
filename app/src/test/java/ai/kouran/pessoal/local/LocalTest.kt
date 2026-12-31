@@ -59,7 +59,7 @@ class LocalTest {
     }
 
     @Test fun arquivoDiferenteERecusado() {
-        val a = File.createTempFile("m", ".x").apply { writeText("abc") }
+        val a = File.createTempFile("modelo", ".x").apply { writeText("abc") }
         val p = Pacote("x", "x", "", "", 3, "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
         assertTrue(ModelosDoCelular.confere(a, p)); assertFalse(ModelosDoCelular.confere(a, p.copy(tamanho = 4))); assertFalse(ModelosDoCelular.confere(a, p.copy(sha256 = "00"))); a.delete()
     }
