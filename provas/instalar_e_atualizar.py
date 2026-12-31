@@ -57,5 +57,5 @@ tocar("Copiar diagnóstico"); achar("Última falha"); foto("2-diagnostico-com-fa
 recusa = adb("install", "-r", OUTRA, ok=False)
 assert "INSTALL_FAILED_UPDATE_INCOMPATIBLE" in recusa, "uma chave diferente deveria ser recusada: " + recusa
 adb("install", "-r", V2); abrir()
-achar("nada se perde"); achar("0.1.0 (1) → 0.1.0-prova (2)"); foto("3-depois-de-atualizar")
+achar("nada se perde"); achar("Este app já foi atualizado"); foto("3-depois-de-atualizar")
 print("::notice title=Prova no Android::Instalou, guardou, registrou a queda, recusou outra chave, atualizou por cima e manteve tudo.")

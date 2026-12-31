@@ -22,6 +22,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.maxLength
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
@@ -87,7 +90,8 @@ class TelaPrincipal : ComponentActivity() {
 
 @Composable
 private fun Fundacao(guardado: Guardado, montar: () -> String, copiar: (String) -> Unit, enviar: (String) -> Unit) {
-    var anotacao by rememberSaveable { mutableStateOf(guardado.anotacao) }
+    // Este tipo de campo aplica cada letra na hora. O outro podia perder letras em digitação rápida.
+    val anotacao = rememberTextFieldState(guardado.anotacao)
     var aviso by rememberSaveable { mutableStateOf("") }
     var diagnostico by rememberSaveable { mutableStateOf("") }
     val versoes = remember { guardado.versoes }
@@ -107,8 +111,8 @@ private fun Fundacao(guardado: Guardado, montar: () -> String, copiar: (String) 
                 else "Escreva algo e guarde. Depois da próxima versão, o texto precisa continuar aqui.",
                 color = Cores.lavanda,
             )
-            OutlinedTextField(anotacao, { anotacao = it.take(500) }, Modifier.fillMaxWidth(), label = { Text("Sua anotação") })
-            Button({ guardado.anotacao = anotacao; aviso = "Anotação guardada." }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Guardar anotação") }
+            OutlinedTextField(anotacao, Modifier.fillMaxWidth(), label = { Text("Sua anotação") }, inputTransformation = InputTransformation.maxLength(500))
+            Button({ guardado.anotacao = anotacao.text.toString(); aviso = "Anotação guardada." }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Guardar anotação") }
         }
         Cartao("Diagnóstico") {
             Text("Dados do celular e do app, para o Claude entender um problema. Não inclui o que você escreve.", color = Cores.lavanda)
