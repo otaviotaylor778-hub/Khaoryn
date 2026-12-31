@@ -79,6 +79,12 @@ class ConversaTest {
         try { cliente.conversar(url, "k", "cai", oi); fail() } catch (caiu: Cliente.Interrompida) { assertEquals("Metade da", caiu.parte) }
     }
 
+    @Test fun quedaRapidaTentaDeNovo() = runBlocking {
+        var vezes = 0
+        respostas["volta"] = { if (++vezes == 1) MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AFTER_REQUEST) else fala("voltei") }
+        assertEquals("voltei", cliente.conversar(url, "k", "volta", oi)); assertEquals(2, vezes)
+    }
+
     @Test fun pararCancelaNaHora() = runBlocking {
         respostas["lento"] = { fala("a", "b", "c").throttleBody(20, 300, TimeUnit.MILLISECONDS) }
         val inicio = System.nanoTime()

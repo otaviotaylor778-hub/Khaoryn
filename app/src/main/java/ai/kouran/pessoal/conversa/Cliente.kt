@@ -3,6 +3,7 @@ package ai.kouran.pessoal.conversa
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -114,10 +115,10 @@ class Cliente(base: OkHttpClient = padrao, private val primeiraPalavra: Long = 2
     }
 
     private suspend fun <T> chamar(pedido: Request, ler: suspend (Response) -> T): T = withContext(Dispatchers.IO) {
-        val chamada = rede.newCall(pedido)
+        var chamada = rede.newCall(pedido)
         val vigia = launch(start = CoroutineStart.UNDISPATCHED) { try { awaitCancellation() } finally { chamada.cancel() } }
         try {
-            responder(chamada).use { resposta ->
+            responder(chamada) { rede.newCall(pedido).also { chamada = it } }.use { resposta ->
                 if (!resposta.isSuccessful) {
                     val texto = runCatching { corpo(resposta, 40_000) }.getOrDefault("")
                     throw Falha(motivo(resposta.code, texto), "HTTP ${resposta.code} ${texto.take(200)}")
@@ -131,9 +132,17 @@ class Cliente(base: OkHttpClient = padrao, private val primeiraPalavra: Long = 2
         }
     }
 
-    private suspend fun responder(chamada: Call): Response = try { chamada.execute() } catch (erro: IOException) {
-        coroutineContext.ensureActive()
-        throw Falha(if (erro is java.net.SocketTimeoutException) Motivo.DEMOROU else Motivo.SEM_INTERNET, erro.javaClass.simpleName)
+    /** Uma conexão que caiu antes de qualquer resposta (troca de antena, Wi-Fi piscando) merece outra chance antes de dizer "sem internet". */
+    private suspend fun responder(primeira: Call, nova: () -> Call): Response {
+        try { return primeira.execute() } catch (erro: IOException) {
+            coroutineContext.ensureActive()
+            if (erro is java.net.SocketTimeoutException) throw Falha(Motivo.DEMOROU, erro.javaClass.simpleName)
+        }
+        delay(900)
+        return try { nova().execute() } catch (erro: IOException) {
+            coroutineContext.ensureActive()
+            throw Falha(if (erro is java.net.SocketTimeoutException) Motivo.DEMOROU else Motivo.SEM_INTERNET, erro.javaClass.simpleName + " " + erro.message.orEmpty().take(120))
+        }
     }
 
     private fun corpo(resposta: Response, maximo: Long): String {
