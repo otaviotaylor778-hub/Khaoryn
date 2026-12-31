@@ -2,8 +2,20 @@
 <resources>
     <!-- "Novo" sai do nome quando o app antigo for apagado. -->
     <string name="nome">KouranAI Novo</string>
+    <string name="widget_descricao">Perguntar, falar ou ligar para o KouranAI</string>
+    <string name="widget_abrir">Abrir o KouranAI</string>
+    <string name="widget_pergunte">Pergunte ao KouranAI…</string>
+    <string name="widget_falar">Perguntar por voz</string>
+    <string name="widget_ligar">Ligar para o KouranAI</string>
+    <string name="olho_descricao">Permite que o KouranAI leia o app aberto e toque nele quando você pedir em uma conversa. Ele não lê apps de banco nem telas com senha, não acompanha o que você faz e pergunta antes de enviar, comprar ou apagar.</string>
     <color name="fundo">#0B0714</color>
     <style name="Tema" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/fundo</item>
+    </style>
+    <style name="Tema.Folha" parent="Tema">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:backgroundDimEnabled">true</item>
+        <item name="android:backgroundDimAmount">0.45</item>
     </style>
 </resources>

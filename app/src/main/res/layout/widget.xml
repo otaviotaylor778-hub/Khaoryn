@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/fundo_widget"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:padding="8dp">
+    <ImageView android:id="@+id/widget_nucleo" android:layout_width="48dp" android:layout_height="48dp" android:contentDescription="@string/widget_abrir" android:src="@drawable/singularidade" />
+    <TextView android:id="@+id/widget_perguntar" android:layout_width="0dp" android:layout_height="48dp" android:layout_marginStart="10dp" android:layout_weight="1" android:ellipsize="end" android:gravity="center_vertical" android:maxLines="1" android:text="@string/widget_pergunte" android:textColor="#C9B8E8" android:textSize="15sp" />
+    <ImageView android:id="@+id/widget_falar" android:layout_width="48dp" android:layout_height="48dp" android:contentDescription="@string/widget_falar" android:padding="12dp" android:src="@drawable/ic_microfone" />
+    <ImageView android:id="@+id/widget_ligar" android:layout_width="48dp" android:layout_height="48dp" android:contentDescription="@string/widget_ligar" android:padding="12dp" android:src="@drawable/ic_telefone" />
+</LinearLayout>

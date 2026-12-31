@@ -28,6 +28,16 @@ class Guardado(contexto: Context) {
         get() = dados.getBoolean("memoria", true)
         set(sim) = dados.edit { putBoolean("memoria", sim) }
 
+    var flutuante
+        get() = dados.getBoolean("flutuante", false)
+        set(sim) = dados.edit { putBoolean("flutuante", sim) }
+    var flutuanteX
+        get() = dados.getInt("flutuanteX", 0)
+        set(v) = dados.edit { putInt("flutuanteX", v) }
+    var flutuanteY
+        get() = dados.getInt("flutuanteY", 500)
+        set(v) = dados.edit { putInt("flutuanteY", v) }
+
     var voz
         get() = dados.getString("voz", "").orEmpty()
         set(texto) = dados.edit { putString("voz", texto) }

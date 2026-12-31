@@ -27,14 +27,14 @@ object Sinais {
 }
 
 @Composable
-fun NucleoVivo(estado: Estado, modifier: Modifier = Modifier, compacto: Boolean = false, cumprimentar: Boolean = false) {
+fun NucleoVivo(estado: Estado, modifier: Modifier = Modifier, compacto: Boolean = false, cumprimentar: Boolean = false, aoTocar: () -> Unit = {}) {
     var falhou by remember { mutableStateOf(false) }
     val nome = if (compacto) "" else "Núcleo do KouranAI"
     if (falhou) { Image(painterResource(R.drawable.singularidade), nome.ifEmpty { null }, modifier); return }
     var visto by remember { mutableStateOf<NucleoView?>(null) }
     AndroidView(
         { contexto -> NucleoView(contexto, compacto).also { v -> v.aoFalhar = { falhou = true }; if (cumprimentar) v.pedir { it.gesticular(Gesto.CUMPRIMENTAR) }; visto = v } },
-        modifier.semantics { if (!compacto) contentDescription = nome }, update = { it.mudar(estado) },
+        modifier.semantics { if (!compacto) contentDescription = nome }, update = { it.mudar(estado); it.aoTocar = aoTocar },
     )
     DisposableEffect(visto) {
         val atual = visto

@@ -3,7 +3,6 @@ package ai.kouran.pessoal.tela
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -36,6 +35,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
@@ -65,7 +65,7 @@ fun TelaChamada(estado: EstadoDaChamada, frase: String, chamada: Chamada, ligarD
         Text(marca(), Modifier.padding(top = 18.dp).semantics { heading() }, Cores.branco, fontSize = 32.sp, fontWeight = FontWeight.SemiBold)
         Text(if (estado.fase == Fase.LIGANDO) estado.fase.nome else "%02d:%02d".format(segundos / 60, segundos % 60), Modifier.padding(top = 4.dp), Cores.suave, fontSize = 17.sp)
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), Alignment.Center) {
-            NucleoVivo(estado.fase.nucleo, Modifier.size(min(min(maxWidth, maxHeight), 460.dp)).clip(CircleShape).clickable(remember { MutableInteractionSource() }, null, estado.fase == Fase.FALANDO || estado.fase == Fase.PENSANDO, "Interromper", Role.Button) { chamada.interromper() }, cumprimentar = true)
+            NucleoVivo(estado.fase.nucleo, Modifier.size(min(min(maxWidth, maxHeight), 460.dp)).semantics { onClick("Interromper") { chamada.interromper(); true } }, cumprimentar = true, aoTocar = chamada::interromper)
         }
         Text(if (estado.mudo && estado.fase == Fase.OUVINDO) "Seu microfone está desligado" else estado.fase.nome, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, Cores.lavanda, fontSize = 17.sp, fontWeight = FontWeight.Medium)
         Box(Modifier.fillMaxWidth().heightIn(min = 92.dp).padding(vertical = 10.dp), Alignment.TopCenter) {

@@ -19,6 +19,12 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.text.input.rememberTextFieldState
@@ -35,10 +41,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.unit.dp
+import androidx.core.content.IntentCompat
 import ai.kouran.pessoal.anexo.Anexo
 import ai.kouran.pessoal.anexo.NaoAbriu
 import ai.kouran.pessoal.conversa.Falha
+import ai.kouran.pessoal.fora.NucleoFlutuante
 import ai.kouran.pessoal.conversa.Servico
 import ai.kouran.pessoal.conversa.Situacao
 import ai.kouran.pessoal.tela.AcoesDaConversa
@@ -54,6 +65,7 @@ import ai.kouran.pessoal.tela.TelaAgentes
 import ai.kouran.pessoal.tela.TelaAjustes
 import ai.kouran.pessoal.tela.TelaAparelho
 import ai.kouran.pessoal.tela.TelaChamada
+import ai.kouran.pessoal.tela.TelaFora
 import ai.kouran.pessoal.tela.TelaInicio
 import ai.kouran.pessoal.tela.TelaMemoria
 import ai.kouran.pessoal.tela.TelaModelos
@@ -67,19 +79,40 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.IOException
 
-enum class Destino { INICIO, MODELOS, AJUSTES, APARELHO, MEDICAO, CHAMADA, MEMORIA, AGENTES, AGENDA }
+enum class Destino { INICIO, MODELOS, AJUSTES, APARELHO, MEDICAO, CHAMADA, MEMORIA, AGENTES, AGENDA, FORA }
 
-class TelaPrincipal : ComponentActivity() {
+open class TelaPrincipal : ComponentActivity() {
+    /** Verdadeiro quando o app aparece como uma folha por cima de outro. */
+    protected open val folha get() = false
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(SystemBarStyle.dark(android.graphics.Color.TRANSPARENT), SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
         super.onCreate(savedInstanceState)
         receber(intent)
-        setContent { TemaKouran { App(application as Kouran) } }
+        setContent {
+            TemaKouran {
+                if (!folha) App(application as Kouran) else Box(Modifier.fillMaxSize()) {
+                    Box(Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, null, onClickLabel = "Fechar") { finish() })
+                    Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(.78f).clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).border(1.dp, Cores.roxo, RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))) { App(application as Kouran) }
+                }
+            }
+        }
+        NucleoFlutuante.ligar(this)
     }
 
     /** Conversa pedida por uma notificação. */
     private var pedidoDeFora by mutableStateOf<Long?>(null)
-    private fun receber(i: Intent?) { i?.getLongExtra("conversa", 0)?.takeIf { it > 0 }?.let { pedidoDeFora = it }; i?.removeExtra("conversa") }
+    private fun receber(i: Intent?) { i?.getLongExtra("conversa", 0)?.takeIf { it > 0 }?.let { pedidoDeFora = it }; i?.removeExtra("conversa")
+        i?.getStringExtra("acao")?.takeIf { it.isNotEmpty() }?.let { acaoDeFora = it }; i?.removeExtra("acao")
+        // Texto ou arquivo compartilhado por outro app.
+        if (i?.action == Intent.ACTION_SEND || i?.action == Intent.ACTION_SEND_MULTIPLE || i?.action == Intent.ACTION_PROCESS_TEXT) {
+            textoDeFora = (i.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT) ?: i.getCharSequenceExtra(Intent.EXTRA_TEXT))?.toString()?.take(20_000)
+            arquivosDeFora = if (i.action == Intent.ACTION_SEND_MULTIPLE) IntentCompat.getParcelableArrayListExtra(i, Intent.EXTRA_STREAM, Uri::class.java).orEmpty().take(6) else listOfNotNull(IntentCompat.getParcelableExtra(i, Intent.EXTRA_STREAM, Uri::class.java))
+            i.action = null
+        }
+    }
+    private var acaoDeFora by mutableStateOf("")
+    private var textoDeFora by mutableStateOf<String?>(null)
+    private var arquivosDeFora by mutableStateOf<List<Uri>>(emptyList())
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); receber(intent) }
 
     @Composable
@@ -125,9 +158,15 @@ class TelaPrincipal : ComponentActivity() {
             } } catch (_: ActivityNotFoundException) { dizer("Este celular não tem um app para isso.") } }, { anexos -= it })
         val doCelular by app.locais.andamento.collectAsState()
         val temQuem = contas.isNotEmpty() || doCelular.values.any { it.pronto }
+        LaunchedEffect(textoDeFora) { textoDeFora?.let { t -> rascunho.edit { append(t) }; textoDeFora = null; destino = Destino.INICIO } }
+        LaunchedEffect(arquivosDeFora) { if (arquivosDeFora.isNotEmpty()) { juntar(arquivosDeFora); arquivosDeFora = emptyList(); destino = Destino.INICIO } }
         val modelo = fixado.substringAfter('\n', "").substringAfterLast('/').ifEmpty { "Automático" }
+        LaunchedEffect(acaoDeFora) {
+            val acao = acaoDeFora; acaoDeFora = ""
+            if (acao == "falar" || acao == "ligar") { if (!temQuem) destino = Destino.MODELOS else if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) falar(acao == "ligar") else { querLigar = acao == "ligar"; pedirMicrofone.launch(Manifest.permission.RECORD_AUDIO) } }
+        }
         fun fecharMenu() { linha.launch { menu.close() } }
-        BackHandler(destino != Destino.INICIO && destino != Destino.MEDICAO) { if (destino == Destino.CHAMADA) app.chamada.desligar(); destino = if (destino == Destino.APARELHO) Destino.AJUSTES else Destino.INICIO }
+        BackHandler(destino != Destino.INICIO && destino != Destino.MEDICAO) { if (destino == Destino.CHAMADA) app.chamada.desligar(); destino = if (destino == Destino.APARELHO || destino == Destino.FORA) Destino.AJUSTES else Destino.INICIO }
         BackHandler(menu.isOpen) { fecharMenu() }
         Box(Modifier.fillMaxSize().background(Cores.ambiente)) {
             tela.pergunta?.let { p -> Confirmacao(p.texto) { p.resposta.complete(it) } }
@@ -143,6 +182,7 @@ class TelaPrincipal : ComponentActivity() {
                         { if (!temQuem) destino = Destino.MODELOS else if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) falar(true) else { querLigar = true; pedirMicrofone.launch(Manifest.permission.RECORD_AUDIO) } }, app.voz, app.cerebro::responderSugestao, { destino = Destino.MEMORIA }))
                 }
                 Destino.MODELOS -> Modelos(app, abriu) { destino = Destino.INICIO }
+                Destino.FORA -> TelaFora(app.guardado) { destino = Destino.AJUSTES }
                 Destino.AJUSTES -> TelaAjustes(nome, { app.guardado.nome = it; nome = it }, modelo, app.guardado, app.voz.falante, { destino = Destino.INICIO }) { destino = it }
                 Destino.CHAMADA -> TelaChamada(chamada, frase, app.chamada, { falar(true) }) { destino = Destino.INICIO }
                 Destino.AGENTES -> TelaAgentes(ajudantes, app.cerebro, ::enviar, { destino = Destino.INICIO }) { app.cerebro.conversarCom(it); destino = Destino.INICIO }

@@ -12,6 +12,7 @@ import ai.kouran.pessoal.conversa.Cliente
 import ai.kouran.pessoal.conversa.Cofre
 import ai.kouran.pessoal.conversa.Modelos
 import ai.kouran.pessoal.conversa.Sobre
+import ai.kouran.pessoal.fora.Olho
 import ai.kouran.pessoal.local.ModelosDoCelular
 import ai.kouran.pessoal.voz.Chamada
 import ai.kouran.pessoal.voz.Falante
@@ -28,7 +29,7 @@ class Kouran : Application() {
     val gaveta by lazy { Gaveta(this) }
     private val internet by lazy { if (BuildConfig.SERVIDOR_DE_PROVA.isEmpty()) Internet(modelos::pesquisar) else BuildConfig.SERVIDOR_DE_PROVA.let { Internet(modelos::pesquisar, it, it, it, it, it) } }
     private val desenhista by lazy { if (BuildConfig.SERVIDOR_DE_PROVA.isEmpty()) Desenhista() else Desenhista(BuildConfig.SERVIDOR_DE_PROVA, passo = 1_000) }
-    val cerebro by lazy { Cerebro(banco, modelos, gaveta, internet, desenhista, Celular(this) { agenda }.ferramentas) { Sobre(guardado.nome, guardado.jeito, guardado.memoria) } }
+    val cerebro by lazy { Cerebro(banco, modelos, gaveta, internet, desenhista, Celular(this) { agenda }.ferramentas + Olho.ferramentas(this)) { Sobre(guardado.nome, guardado.jeito, guardado.memoria) } }
     val falante by lazy { Falante(this, { guardado.voz }, { guardado.velocidade }) }
     val voz by lazy { Voz(this, cerebro, modelos, falante) { guardado.leitura } }
     val chamada by lazy { Chamada(this, cerebro, modelos, falante) }

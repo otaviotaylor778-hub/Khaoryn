@@ -25,6 +25,7 @@ class NucleoView(contexto: Context, private val compacto: Boolean) : TextureView
     private var linha: Linha? = null
     private var estado = Estado.REPOUSO
     var aoFalhar: (String) -> Unit = {}
+    var aoTocar: () -> Unit = {}
 
     init {
         isOpaque = false
@@ -35,6 +36,7 @@ class NucleoView(contexto: Context, private val compacto: Boolean) : TextureView
                 val x = (toque.x - width / 2f) / meio
                 val y = -(toque.y - height / 2f) / meio
                 pedir { it.tocar(x, y) }
+                aoTocar()
                 performClick()
             }
             toque.actionMasked == MotionEvent.ACTION_DOWN

@@ -55,6 +55,7 @@ fun TelaAjustes(nome: String, guardarNome: (String) -> Unit, modelo: String, gua
             CartaoDaVoz(guardado, falante)
             Cartao {
                 LinhaDeMenu(Icones.modelo, "Modelos de IA", modelo) { ir(Destino.MODELOS) }
+                LinhaDeMenu(Icones.camadas, "Fora do app", "Núcleo flutuante, widget e leitura de tela") { ir(Destino.FORA) }
                 LinhaDeMenu(Icones.celular, "Este aparelho", "Medições e diagnóstico") { ir(Destino.APARELHO) }
             }
             Text("KouranAI ${BuildConfig.VERSION_NAME}. Conversas e chaves ficam só neste celular.", color = Cores.suave, fontSize = 13.sp)
