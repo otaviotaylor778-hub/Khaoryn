@@ -3,10 +3,13 @@ on:
   push:
     branches: [principal]
   workflow_dispatch:
+    inputs:
+      saida_de: {description: 'Prova de novo os APKs desta execução, sem compilar', required: false, type: string}
 permissions: {contents: read}
 concurrency: {group: "${{ github.workflow }}-${{ github.ref }}", cancel-in-progress: true}
 jobs:
   compilar:
+    if: ${{ !inputs.saida_de }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -38,6 +41,7 @@ jobs:
 
   prova:
     needs: compilar
+    if: ${{ always() && (needs.compilar.result == 'success' || inputs.saida_de) }}
     strategy:
       fail-fast: false
       matrix:
@@ -48,11 +52,11 @@ jobs:
           - {roteiro: guardar, comando: guardar.py saida/prova.apk fotos, memoria: 3072M}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
-    permissions: {contents: write}
+    permissions: {contents: write, actions: read}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
-        with: {name: saida, path: saida}
+        with: {name: saida, path: saida, run-id: "${{ inputs.saida_de || github.run_id }}", github-token: "${{ github.token }}"}
       - run: echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules && sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm; mkdir -p fotos
       # A máquina de prova vem quase cheia. Tira o que esta prova não usa, para caber o Android emulado.
       - run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/share/boost /opt/hostedtoolcache/CodeQL /usr/share/swift; df -h / | tail -1

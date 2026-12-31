@@ -31,12 +31,12 @@ a.achar("2 modelos grátis funcionam", espera=20); a.tocar("Voltar"); time.sleep
 perguntar("lembre que moro na Bahia"); a.achar("Fim da resposta", espera=25)
 
 # Cópia com senha, em um arquivo do Android.
-a.abrir(); a.abrir_ate("Abrir menu", "Configurações"); a.abrir_ate("Configurações", "Seu perfil"); a.achar("Proteção e cópia"); a.abrir_ate("Proteção e cópia", "Fazer cópia"); a.foto("p-guarda")
+a.abrir(); a.abrir_ate("Abrir menu", "Configurações"); a.abrir_ate("Configurações", "Guardar nome"); a.achar("Proteção e cópia"); a.abrir_ate("Proteção e cópia", "Fazer cópia"); a.foto("p-guarda")
 a.senha("Senha da cópia (8 letras ou mais)", "segredo123"); a.senha("Repita a senha", "segredo123"); a.tocar("Fazer cópia"); botao_do_android("save", "salvar"); a.achar("Cópia pronta", espera=40)
 
 # Começa do zero e traz tudo de volta.
 a.adb("shell", "pm", "clear", a.APP); a.abrir(); a.achar("Adicionar uma chave grátis")
-a.abrir_ate("Abrir menu", "Configurações"); a.achar("Suas conversas aparecem aqui."); a.abrir_ate("Configurações", "Seu perfil"); a.achar("Proteção e cópia"); a.abrir_ate("Proteção e cópia", "Fazer cópia")
+a.abrir_ate("Abrir menu", "Configurações"); a.achar("Suas conversas aparecem aqui."); a.abrir_ate("Configurações", "Guardar nome"); a.achar("Proteção e cópia"); a.abrir_ate("Proteção e cópia", "Fazer cópia")
 a.tocar("Trazer uma cópia"); time.sleep(3)
 copia = next((n.get("text") for n in a.tela() if (n.get("text") or "").startswith("KouranAI-")), None)
 if copia is None:
@@ -48,7 +48,7 @@ a.abrir(); a.abrir_ate("Abrir menu", "Memória"); a.achar("lembre que moro na Ba
 antes = len(pedidos); perguntar("oi"); time.sleep(8); assert len(pedidos) > antes, "a chave deveria voltar junto"
 
 # Uma voz natural de verdade, baixada e falada dentro do Android emulado.
-a.abrir(); a.abrir_ate("Abrir menu", "Configurações"); a.abrir_ate("Configurações", "Seu perfil"); a.achar("Vozes naturais e escuta"); a.abrir_ate("Vozes naturais e escuta", "Vozes naturais"); a.foto("w-vozes")
+a.abrir(); a.abrir_ate("Abrir menu", "Configurações"); a.abrir_ate("Configurações", "Guardar nome"); a.achar("Vozes naturais e escuta"); a.abrir_ate("Vozes naturais e escuta", "Vozes naturais"); a.foto("w-vozes")
 a.tocar("Baixar Faber, 63 MB"); fim = time.time() + 240
 while time.time() < fim and a.tem("Baixar Faber, 63 MB") or a.tem("Cancelar"): time.sleep(3)
 a.tocar("Faber"); time.sleep(12); a.tocar("Voltar"); a.achar("Este aparelho"); a.abrir_ate("Este aparelho", "Copiar diagnóstico"); a.tocar("Copiar diagnóstico"); medida = a.achar("ms de som em").get("text"); print(next(l for l in medida.splitlines() if "ms de som em" in l))
@@ -61,7 +61,7 @@ a.achar("compartilhado", rolar=False); a.foto("r-painel"); a.adb("shell", "input
 # O núcleo flutuante por cima dos ajustes do Android, e a leitura da tela de baixo.
 a.adb("shell", "appops", "set", a.APP, "SYSTEM_ALERT_WINDOW", "allow")
 a.adb("shell", "settings", "put", "secure", "enabled_accessibility_services", a.APP + "/ai.kouran.pessoal.fora.Olho"); a.adb("shell", "settings", "put", "secure", "accessibility_enabled", "1")
-a.abrir(); a.abrir_ate("Abrir menu", "Configurações"); a.abrir_ate("Configurações", "Seu perfil"); a.achar("Fora do app"); a.abrir_ate("Fora do app", "Widget"); a.tocar_chave("Núcleo flutuante"); time.sleep(4); a.foto("s-fora")
+a.abrir(); a.abrir_ate("Abrir menu", "Configurações"); a.abrir_ate("Configurações", "Guardar nome"); a.achar("Fora do app"); a.abrir_ate("Fora do app", "Widget"); a.tocar_chave("Núcleo flutuante"); time.sleep(4); a.foto("s-fora")
 a.adb("shell", "am", "start", "-W", "-a", "android.settings.SETTINGS"); time.sleep(4); a.foto("t-flutuante")
 assert "NucleoFlutuante" in a.adb("shell", "dumpsys", "activity", "services", a.APP), "o núcleo flutuante deveria estar ligado"
 janela = a.adb("shell", "dumpsys", "window", "windows"); print("\n".join(l.strip() for l in janela.splitlines() if a.APP in l)[:1500]); assert "APPLICATION_OVERLAY" in janela.upper(), "o núcleo flutuante deveria estar na tela"

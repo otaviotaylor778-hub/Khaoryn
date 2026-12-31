@@ -92,7 +92,7 @@ def foto(nome):
 
 
 def abrir():
-    adb("shell", "am", "force-stop", APP); adb("shell", "am", "start", "-W", "-n", APP + "/ai.kouran.pessoal.TelaPrincipal")
+    adb("shell", "am", "force-stop", APP); adb("shell", "am", "start", "-W", "-f", "0x10008000", "-n", APP + "/ai.kouran.pessoal.TelaPrincipal")  # do zero, sem menu lembrado
     for _ in range(20):
         time.sleep(2)
         if APP in adb("shell", "dumpsys", "window", "displays", ok=False) and any(n.get("package") == APP and (n.get("text") or n.get("content-desc")) for n in tela()):
