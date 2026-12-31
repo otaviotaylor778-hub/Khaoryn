@@ -10,7 +10,7 @@ data class Conversa(val id: Long, val titulo: String, val quando: Long, val fixa
 data class Mensagem(val id: Long, val papel: String, val texto: String, val quando: Long, val modelo: String = "", val inteira: Boolean = true)
 
 /** Histórico no armazenamento privado do app, fora dos backups do Android. Chame fora da linha da tela. */
-class Banco(contexto: Context, nome: String? = "conversas.db") : SQLiteOpenHelper(contexto, nome, null, 1) {
+class Banco(contexto: Context, nome: String? = "conversas.db") : SQLiteOpenHelper(contexto, nome, null, 2) {
     override fun onConfigure(db: SQLiteDatabase) { db.setForeignKeyConstraintsEnabled(true); db.enableWriteAheadLogging() }
 
     override fun onCreate(db: SQLiteDatabase) {
@@ -18,9 +18,12 @@ class Banco(contexto: Context, nome: String? = "conversas.db") : SQLiteOpenHelpe
         db.execSQL("CREATE TABLE mensagem (id INTEGER PRIMARY KEY AUTOINCREMENT, conversa INTEGER NOT NULL REFERENCES conversa(id) ON DELETE CASCADE, papel TEXT NOT NULL, " +
             "texto TEXT NOT NULL, quando INTEGER NOT NULL, modelo TEXT NOT NULL DEFAULT '', inteira INTEGER NOT NULL DEFAULT 1)")
         db.execSQL("CREATE INDEX por_conversa ON mensagem(conversa, id)")
+        memoria(db)
     }
 
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+    private fun memoria(db: SQLiteDatabase) = db.execSQL("CREATE TABLE lembranca (id INTEGER PRIMARY KEY AUTOINCREMENT, texto TEXT NOT NULL, quando INTEGER NOT NULL)")
+
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) { if (oldVersion < 2) memoria(db) }
 
     /** Com {@code busca}, procura no título e no texto. Maiúsculas não importam. */
     fun conversas(busca: String = ""): List<Conversa> {
@@ -35,6 +38,23 @@ class Banco(contexto: Context, nome: String? = "conversas.db") : SQLiteOpenHelpe
         readableDatabase.rawQuery("SELECT id, papel, texto, quando, modelo, inteira FROM mensagem WHERE conversa = ? ORDER BY id", arrayOf(conversa.toString())).use { c ->
             buildList { while (c.moveToNext()) add(Mensagem(c.getLong(0), c.getString(1), c.getString(2), c.getLong(3), c.getString(4), c.getInt(5) != 0)) }
         }
+
+    fun lembrancas(): List<Lembranca> = readableDatabase.rawQuery("SELECT id, texto, quando FROM lembranca ORDER BY quando DESC, id DESC", null).use { c -> buildList { while (c.moveToNext()) add(Lembranca(c.getLong(0), c.getString(1), c.getLong(2))) } }
+    fun lembrar(texto: String, quando: Long) {
+        if (lembrancas().none { it.texto.equals(texto, true) }) writableDatabase.insertOrThrow("lembranca", null, ContentValues().apply { put("texto", texto); put("quando", quando) })
+    }
+    fun mudarLembranca(id: Long, texto: String) { writableDatabase.execSQL("UPDATE lembranca SET texto = ? WHERE id = ?", arrayOf<Any>(texto, id)) }
+    /** Sem número, apaga todas. */
+    fun esquecer(id: Long?) { if (id == null) writableDatabase.delete("lembranca", null, null) else writableDatabase.delete("lembranca", "id = ?", arrayOf(id.toString())) }
+
+    /** Mensagens de outras conversas que falam destes assuntos, as mais parecidas primeiro. */
+    fun trechos(palavras: List<String>, menos: Long, quantos: Int = 6): List<Mensagem> {
+        val usar = palavras.take(6).ifEmpty { return emptyList() }
+        val onde = usar.joinToString(" OR ") { "texto LIKE ?" }
+        return readableDatabase.rawQuery("SELECT id, papel, texto, quando FROM mensagem WHERE conversa <> ? AND ($onde) ORDER BY id DESC LIMIT 200", (listOf(menos.toString()) + usar.map { "%$it%" }).toTypedArray()).use { c ->
+            buildList { while (c.moveToNext()) add(Mensagem(c.getLong(0), c.getString(1), c.getString(2), c.getLong(3))) }
+        }.sortedByDescending { m -> usar.count { it in m.texto.lowercase() } }.take(quantos).sortedBy { it.id }
+    }
 
     fun criar(titulo: String, quando: Long): Long = writableDatabase.insertOrThrow("conversa", null, ContentValues().apply { put("titulo", titulo); put("quando", quando) })
 

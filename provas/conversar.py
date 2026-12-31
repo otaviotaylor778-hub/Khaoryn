@@ -24,7 +24,7 @@ class Servico(BaseHTTPRequestHandler):
         p = json.loads(corpo); pedidos.append(p)
         if p["model"] == "melhor-70b" and modo["falha"] == "saldo": return self.fala("This request needs about $0.9251 available.", X_Pollinations_Notice="INSUFFICIENT_BALANCE")
         if modo["falha"] == "tudo": return self.manda(503, b"{}")
-        self.fala("ok" if "palavra: ok" in p["messages"][-1]["content"] else RESPOSTA if modo["falha"] != "lento" else "devagar " * 200)
+        self.fala("ok" if "palavra: ok" in p["messages"][-1]["content"] else "Que nome bonito!\n\n[[lembrar: Tem uma gata chamada Lua]]" if "gata" in p["messages"][-1]["content"] else RESPOSTA if modo["falha"] != "lento" else "devagar " * 200)
     def fala(self, texto, **cabecalhos):
         self.send_response(200); self.send_header("Content-Type", "text/event-stream"); self.send_header("Connection", "close")
         for k, v in cabecalhos.items(): self.send_header(k.replace("_", "-"), v)
@@ -71,6 +71,10 @@ for _ in range(20):
 else: raise SystemExit("a ligação não mandou a voz")
 assert "ligação" in pedidos[-1]["messages"][0]["content"], "em ligação a resposta deve ser falada"
 time.sleep(5); a.foto("j-chamada-falando"); a.tocar("Encerrar"); time.sleep(3)
+
+perguntar("minha gata e a Lua"); a.achar("Guardar na mem", espera=15); a.foto("k-sugestao"); assert not any("[[" in (n.get("text") or "") for n in a.tela())
+a.tocar("Guardar"); time.sleep(1); perguntar("lembre que moro na Bahia"); time.sleep(8)
+assert all(t in pedidos[-1]["messages"][0]["content"] for t in ("gata chamada Lua", "moro na Bahia")), "a memória deve ir junto"
 
 modo["falha"] = "tudo"; perguntar("falha geral"); a.achar("Tentar de novo", espera=20); a.foto("d-falha")
 a.tempo_passa()

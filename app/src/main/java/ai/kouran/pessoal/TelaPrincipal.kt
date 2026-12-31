@@ -44,6 +44,7 @@ import ai.kouran.pessoal.tela.TelaAjustes
 import ai.kouran.pessoal.tela.TelaAparelho
 import ai.kouran.pessoal.tela.TelaChamada
 import ai.kouran.pessoal.tela.TelaInicio
+import ai.kouran.pessoal.tela.TelaMemoria
 import ai.kouran.pessoal.tela.TelaModelos
 import ai.kouran.pessoal.tela.TemaKouran
 import ai.kouran.pessoal.tela.Verificacao
@@ -52,7 +53,7 @@ import ai.kouran.pessoal.voz.Leitura
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
-enum class Destino { INICIO, MODELOS, AJUSTES, APARELHO, MEDICAO, CHAMADA }
+enum class Destino { INICIO, MODELOS, AJUSTES, APARELHO, MEDICAO, CHAMADA, MEMORIA }
 
 class TelaPrincipal : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -71,6 +72,7 @@ class TelaPrincipal : ComponentActivity() {
         val rascunho = rememberTextFieldState()
         val tela by app.cerebro.tela.collectAsState()
         val conversas by app.cerebro.conversas.collectAsState()
+        val lembrancas by app.cerebro.lembrancas.collectAsState()
         val contas by app.modelos.contas.collectAsState()
         val fixado by app.modelos.fixado.collectAsState()
         val voz by app.voz.estado.collectAsState()
@@ -98,11 +100,12 @@ class TelaPrincipal : ComponentActivity() {
                         { if (contas.isEmpty()) { rascunho.edit { append(it) }; destino = Destino.MODELOS } else { app.voz.calar(); app.cerebro.enviar(it); if (app.guardado.leitura == Leitura.SEMPRE) app.voz.acompanhar() } }, { app.voz.calar(); app.cerebro.parar() }, app.cerebro::refazer, app.cerebro::corrigir, { app.cerebro.renomear(tela.conversa, it) },
                         app.cerebro::digitando, ::copiar, ::enviar, { linha.launch { menu.open() } }, { destino = Destino.MODELOS }, app.cerebro::nova,
                         { if (contas.isEmpty()) destino = Destino.MODELOS else if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) falar(false) else { querLigar = false; pedirMicrofone.launch(Manifest.permission.RECORD_AUDIO) } },
-                        { if (contas.isEmpty()) destino = Destino.MODELOS else if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) falar(true) else { querLigar = true; pedirMicrofone.launch(Manifest.permission.RECORD_AUDIO) } }, app.voz))
+                        { if (contas.isEmpty()) destino = Destino.MODELOS else if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) falar(true) else { querLigar = true; pedirMicrofone.launch(Manifest.permission.RECORD_AUDIO) } }, app.voz, app.cerebro::responderSugestao, { destino = Destino.MEMORIA }))
                 }
                 Destino.MODELOS -> Modelos(app, abriu) { destino = Destino.INICIO }
                 Destino.AJUSTES -> TelaAjustes(nome, { app.guardado.nome = it; nome = it }, modelo, app.guardado, app.voz.falante, { destino = Destino.INICIO }) { destino = it }
                 Destino.CHAMADA -> TelaChamada(chamada, frase, app.chamada, { falar(true) }) { destino = Destino.INICIO }
+                Destino.MEMORIA -> TelaMemoria(lembrancas, app.guardado, app.cerebro) { destino = Destino.INICIO }
                 Destino.APARELHO -> TelaAparelho(app.guardado, { destino = Destino.AJUSTES }, { Diagnostico.montar(this@TelaPrincipal, display) }, ::copiar, ::enviar, { Som.volumeDeMidia(this@TelaPrincipal) < .4f }) { destino = Destino.MEDICAO }
                 Destino.MEDICAO -> Medicao(this@TelaPrincipal) { resultado -> resultado?.let { app.guardado.medicao = it }; destino = Destino.APARELHO }
             }

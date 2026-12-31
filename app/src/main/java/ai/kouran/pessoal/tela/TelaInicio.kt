@@ -83,7 +83,7 @@ import kotlinx.coroutines.flow.drop
 
 class AcoesDaConversa(
     val enviar: (String) -> Unit, val parar: () -> Unit, val refazer: () -> Unit, val corrigir: (Mensagem, String) -> Unit, val renomear: (String) -> Unit, val digitando: (Boolean) -> Unit,
-    val copiar: (String) -> Unit, val compartilhar: (String) -> Unit, val abrirMenu: () -> Unit, val abrirModelos: () -> Unit, val nova: () -> Unit, val ouvir: () -> Unit, val ligar: () -> Unit, val voz: Voz,
+    val copiar: (String) -> Unit, val compartilhar: (String) -> Unit, val abrirMenu: () -> Unit, val abrirModelos: () -> Unit, val nova: () -> Unit, val ouvir: () -> Unit, val ligar: () -> Unit, val voz: Voz, val guardarSugestao: (Boolean) -> Unit, val abrirMemoria: () -> Unit,
 )
 
 private class Atalho(val icone: ImageVector, val titulo: String, val texto: String, val comeco: String)
@@ -157,7 +157,7 @@ private fun Pontinhos() = Row(horizontalArrangement = Arrangement.spacedBy(9.dp)
 private fun Conversa(tela: Tela, lendo: Long, acoes: AcoesDaConversa) {
     val lista = rememberLazyListState()
     var corrigindo by remember { mutableStateOf<Mensagem?>(null) }
-    val total = tela.mensagens.size + if (tela.ocupado || tela.aviso != null) 1 else 0
+    val total = tela.mensagens.size + (if (tela.ocupado || tela.aviso != null) 1 else 0) + if (!tela.ocupado && tela.sugestao != null || tela.guardou != null) 1 else 0
     val noFim = !lista.canScrollForward
     LaunchedEffect(total) { if (total > 0) lista.animateScrollToItem(total - 1, 100_000) }
     // Acompanha a resposta só se a pessoa já estava no fim. Quem subiu para ler não é puxado de volta.
@@ -181,6 +181,12 @@ private fun Conversa(tela: Tela, lendo: Long, acoes: AcoesDaConversa) {
                 }
             }
         }
+        if (!tela.ocupado && tela.sugestao != null) item("sugestao") {
+            Cartao {
+                Text("Guardar na memória?", color = Cores.lavanda, fontSize = 14.sp); Text("“${tela.sugestao}”", color = Cores.branco, fontSize = 16.sp, lineHeight = 22.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { TextButton({ acoes.guardarSugestao(true) }) { Text("Guardar", color = Cores.lavanda, fontSize = 15.sp) }; TextButton({ acoes.guardarSugestao(false) }) { Text("Agora não", color = Cores.suave, fontSize = 15.sp) } }
+            }
+        } else if (tela.guardou != null) item("guardou") { TextButton(acoes.abrirMemoria) { Icon(Icones.memoria, null, Modifier.size(18.dp), Cores.lavanda); Text("  Guardado na memória", color = Cores.lavanda, fontSize = 14.sp) } }
         item("folga") { Box(Modifier.size(4.dp)) }
     }
     corrigindo?.let { m -> PedirTexto("Editar mensagem", m.texto, "Enviar", 10, { corrigindo = null }) { acoes.corrigir(m, it) } }

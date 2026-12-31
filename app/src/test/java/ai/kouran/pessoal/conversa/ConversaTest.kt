@@ -148,10 +148,10 @@ class ConversaTest {
 
     @Test fun contextoComecaPorPerguntaECabe() {
         val longa = (1..60).map { Mensagem(it.toLong(), if (it % 2 == 1) "user" else "assistant", "m$it " + "x".repeat(3_000), 0) } + Mensagem(61, "user", "agora", 0)
-        val falas = Cerebro.contexto(longa, "Otávio")
-        assertEquals("system", falas[0].papel); assertTrue("Otávio" in falas[0].texto)
+        val falas = Cerebro.contexto(longa, Sobre("Otávio", jeito = "bem direto", lembrancas = listOf(Lembranca(1, "gosta de café", 0))))
+        assertEquals("system", falas[0].papel); assertTrue(listOf("Otávio", "bem direto", "gosta de café").all { it in falas[0].texto })
         assertEquals("user", falas[1].papel); assertEquals("agora", falas.last().texto)
-        assertTrue(falas.sumOf { it.texto.length } < 52_000)
-        assertEquals(2, Cerebro.contexto(listOf(Mensagem(1, "user", "y".repeat(200_000), 0)), "").size)
+        assertTrue(falas.sumOf { it.texto.length } < 53_000)
+        assertEquals(2, Cerebro.contexto(listOf(Mensagem(1, "user", "y".repeat(200_000), 0)), Sobre()).size)
     }
 }

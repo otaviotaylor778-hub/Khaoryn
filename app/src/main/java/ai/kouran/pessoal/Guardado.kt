@@ -20,6 +20,14 @@ class Guardado(contexto: Context) {
         get() = dados.getString("nome", "").orEmpty()
         set(texto) = dados.edit { putString("nome", texto) }
 
+    /** Como o KouranAI deve falar, nas palavras do dono. */
+    var jeito
+        get() = dados.getString("jeito", "").orEmpty()
+        set(texto) = dados.edit { putString("jeito", texto) }
+    var memoria
+        get() = dados.getBoolean("memoria", true)
+        set(sim) = dados.edit { putBoolean("memoria", sim) }
+
     var voz
         get() = dados.getString("voz", "").orEmpty()
         set(texto) = dados.edit { putString("voz", texto) }

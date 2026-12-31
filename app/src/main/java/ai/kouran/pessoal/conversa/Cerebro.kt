@@ -21,10 +21,14 @@ data class Aviso(val texto: String, val pergunta: Long)
 data class Tela(
     val conversa: Long = 0, val titulo: String = "", val mensagens: List<Mensagem> = emptyList(), val escrevendo: String? = null, val etapa: String = "",
     val aviso: Aviso? = null, val estado: Estado = Estado.REPOUSO, val ocupado: Boolean = false,
+    val sugestao: String? = null, val guardou: String? = null,
 )
 
+/** O que vai junto da conversa para o modelo conhecer o dono. */
+data class Sobre(val nome: String = "", val jeito: String = "", val memoria: Boolean = false, val lembrancas: List<Lembranca> = emptyList(), val trechos: List<Mensagem> = emptyList(), val porTelefone: Boolean = false)
+
 /** Conduz a conversa: guarda, pede resposta, para, refaz e corrige. Vive enquanto o app vive, então girar a tela não interrompe nada. */
-class Cerebro(private val banco: Banco, private val modelos: Modelos, private val nome: () -> String) {
+class Cerebro(private val banco: Banco, private val modelos: Modelos, private val sobre: () -> Sobre) {
     private val linha = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val agora = MutableStateFlow(Tela())
     val tela: StateFlow<Tela> = agora.asStateFlow()
@@ -34,10 +38,21 @@ class Cerebro(private val banco: Banco, private val modelos: Modelos, private va
     /** Em ligação, as respostas são curtas e boas de ouvir. */
     @Volatile var porTelefone = false
 
-    init { atualizarLista() }
+    private val memoria = MutableStateFlow<List<Lembranca>>(emptyList())
+    val lembrancas: StateFlow<List<Lembranca>> = memoria.asStateFlow()
+
+    init { atualizarLista(); mexerNaMemoria {} }
+
+    private fun mexerNaMemoria(acao: () -> Unit) { linha.launch { memoria.value = fora { acao(); banco.lembrancas() } } }
+    fun lembrar(texto: String) { val limpo = texto.trim(); if (limpo.isNotEmpty()) mexerNaMemoria { banco.lembrar(limpo, System.currentTimeMillis()) } }
+    fun mudarLembranca(id: Long, texto: String) { if (texto.isNotBlank()) mexerNaMemoria { banco.mudarLembranca(id, texto.trim()) } }
+    fun esquecer(id: Long?) = mexerNaMemoria { banco.esquecer(id) }
+    fun responderSugestao(guardar: Boolean) { val s = agora.value.sugestao ?: return; if (guardar) lembrar(s); agora.update { it.copy(sugestao = null, guardou = if (guardar) s else null) } }
 
     private suspend fun <T> fora(acao: () -> T) = withContext(Dispatchers.IO) { acao() }
     fun atualizarLista(busca: String = "") { linha.launch { lista.value = fora { banco.conversas(busca) } } }
+
+    private fun quandoAgora() = System.currentTimeMillis()
 
     fun nova() { parar(); agora.value = Tela() }
 
@@ -55,8 +70,10 @@ class Cerebro(private val banco: Banco, private val modelos: Modelos, private va
     fun enviar(texto: String) {
         val limpo = texto.trim()
         if (limpo.isEmpty() || agora.value.ocupado) return
-        agora.update { it.copy(ocupado = true, aviso = null, estado = Estado.ENVIANDO, escrevendo = "", etapa = "Pensando…") }
+        val pedido = if (sobre().memoria) Memoria.pedido(limpo) else null
+        agora.update { it.copy(ocupado = true, aviso = null, estado = Estado.ENVIANDO, escrevendo = "", etapa = "Pensando…", sugestao = null, guardou = pedido) }
         trabalho = linha.launch {
+            if (pedido != null) memoria.value = fora { banco.lembrar(pedido, quandoAgora()); banco.lembrancas() }
             var id = agora.value.conversa
             val quando = System.currentTimeMillis()
             if (id == 0L) {
@@ -96,8 +113,12 @@ class Cerebro(private val banco: Banco, private val modelos: Modelos, private va
     }
 
     private suspend fun responder(conversa: Long) {
-        val falas = contexto(agora.value.mensagens, nome(), porTelefone)
         val pergunta = agora.value.mensagens.last()
+        val falas = pergunta.let { p ->
+            val dono = sobre()
+            val passado = if (dono.memoria && Memoria.falaDoPassado(p.texto)) fora { banco.trechos(Memoria.palavras(p.texto), conversa) } else emptyList()
+            contexto(agora.value.mensagens, dono.copy(lembrancas = if (dono.memoria) Memoria.escolher(memoria.value, p.texto) else emptyList(), trechos = passado, porTelefone = porTelefone))
+        }
         var escrito = ""
         try {
             var mostrado = 0L
@@ -107,12 +128,15 @@ class Cerebro(private val banco: Banco, private val modelos: Modelos, private va
                     escrito = parte
                     val hora = System.nanoTime()
                     // A tela acompanha 20 vezes por segundo. Mais que isso só gastaria bateria.
-                    if (hora - mostrado > 50_000_000) { mostrado = hora; agora.update { it.copy(escrevendo = parte, estado = if (parte.length > 400) Estado.EXPLICANDO else Estado.CONVERSANDO, etapa = "") } }
+                    if (hora - mostrado > 50_000_000) { mostrado = hora; agora.update { it.copy(escrevendo = Memoria.esconder(parte), estado = if (parte.length > 400) Estado.EXPLICANDO else Estado.CONVERSANDO, etapa = "") } }
                 }
             }
-            guardar(conversa, resposta.texto, resposta.modelo, resposta.inteira, Estado.FELIZ)
+            val (texto, sugestao) = Memoria.separar(resposta.texto)
+            if (texto.isEmpty()) throw Falha(Motivo.VAZIO)
+            guardar(conversa, texto, resposta.modelo, resposta.inteira, Estado.FELIZ)
+            if (sugestao != null && sobre().memoria && memoria.value.none { it.texto.equals(sugestao, true) }) agora.update { if (it.conversa == conversa) it.copy(sugestao = sugestao) else it }
         } catch (parou: CancellationException) {
-            if (escrito.isNotBlank()) guardar(conversa, escrito, "", false, Estado.CANCELADO) else agora.update { if (it.conversa == conversa) it.copy(ocupado = false, escrevendo = null, etapa = "", estado = Estado.CANCELADO) else it }
+            if (escrito.isNotBlank()) guardar(conversa, Memoria.esconder(Memoria.separar(escrito).first), "", false, Estado.CANCELADO) else agora.update { if (it.conversa == conversa) it.copy(ocupado = false, escrevendo = null, etapa = "", estado = Estado.CANCELADO) else it }
             throw parou
         } catch (falha: Falha) {
             agora.update { if (it.conversa == conversa) it.copy(ocupado = false, escrevendo = null, etapa = "", estado = Estado.ERRO, aviso = Aviso(falha.motivo.explicacao, pergunta.id)) else it }
@@ -138,15 +162,19 @@ class Cerebro(private val banco: Banco, private val modelos: Modelos, private va
         private const val LETRAS = 48_000
 
         /** As mensagens mais recentes que cabem, sempre começando por uma pergunta, com a identidade na frente. */
-        fun contexto(mensagens: List<Mensagem>, nome: String, porTelefone: Boolean = false): List<Fala> {
+        fun contexto(mensagens: List<Mensagem>, sobre: Sobre): List<Fala> {
             var sobra = LETRAS
             val cabem = mensagens.takeLast(40).takeLastWhile { sobra -= it.texto.length; sobra >= 0 }.ifEmpty { mensagens.takeLast(1).map { it.copy(texto = it.texto.take(LETRAS)) } }
             val falas = cabem.dropWhile { it.papel != "user" }.map { Fala(it.papel, it.texto) }
-            return listOf(Fala("system", identidade(nome) + if (porTelefone) " Vocês estão em uma ligação: fale como em uma conversa, em uma a três frases curtas, sem listas, títulos, código, links nem emojis. Se o assunto for longo, diga o principal e pergunte se quer mais." else "")) + falas
+            return listOf(Fala("system", identidade(sobre) + if (sobre.porTelefone) " Vocês estão em uma ligação: fale como em uma conversa, em uma a três frases curtas, sem listas, títulos, código, links nem emojis. Se o assunto for longo, diga o principal e pergunte se quer mais." else "")) + falas
         }
 
-        fun identidade(nome: String) = "Você é o KouranAI, o assistente pessoal" + (if (nome.isBlank()) "" else " de $nome") + ". Responda em português do Brasil, a menos que peçam outra língua. " +
+        fun identidade(sobre: Sobre) = "Você é o KouranAI, o assistente pessoal" + (if (sobre.nome.isBlank()) "" else " de ${sobre.nome}") + ". Responda em português do Brasil, a menos que peçam outra língua. " +
             "Seja direto, claro e simpático, com respostas do tamanho que a pergunta pede. Quando não souber ou não tiver certeza, diga. Não invente fatos, fontes nem ações: você ainda não acessa a internet nem controla o celular. " +
-            "Se perguntarem quem você é, você é o KouranAI."
+            "Se perguntarem quem você é, você é o KouranAI. Hoje é " + java.time.format.DateTimeFormatter.ofPattern("EEEE, d 'de' MMMM 'de' yyyy, HH:mm", java.util.Locale.forLanguageTag("pt-BR")).format(java.time.LocalDateTime.now()) + "." +
+            (if (sobre.jeito.isBlank()) "" else "\n\nJeito de falar que o dono escolheu: ${sobre.jeito}") +
+            (if (sobre.lembrancas.isEmpty()) "" else "\n\nO que o dono autorizou você a lembrar (use só quando ajudar, sem ficar repetindo):\n" + sobre.lembrancas.joinToString("\n") { "- ${it.texto}" }) +
+            (if (sobre.trechos.isEmpty()) "" else "\n\nTrechos de conversas antigas que podem ter relação com a pergunta:\n" + sobre.trechos.joinToString("\n") { m -> "- " + java.time.Instant.ofEpochMilli(m.quando).atZone(java.time.ZoneId.systemDefault()).toLocalDate() + ", " + (if (m.papel == "user") "dono" else "você") + ": " + m.texto.replace('\n', ' ').take(500) }) +
+            (if (!sobre.memoria) "" else "\n\nSe nesta mensagem o dono contar algo novo e duradouro sobre ele (gosto, família, trabalho, rotina, projeto), termine com uma última linha exatamente assim: [[lembrar: fato curto]]. No máximo uma, nunca com senha, documento, saúde ou dinheiro, e só quando valer a pena. O app pergunta a ele se pode guardar, então não diga que guardou.")
     }
 }
