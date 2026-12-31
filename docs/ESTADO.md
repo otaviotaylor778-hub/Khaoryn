@@ -16,8 +16,9 @@
 | 0.11.0 | 12: lembretes, rotinas, ações | Se a HyperOS deixa os avisos tocarem |
 | 0.12.0 | 13: núcleo flutuante, painel, widget, leitura de tela | Permissões da HyperOS |
 | 0.13.0 | 14: tranca, cópia de segurança | Digital do aparelho |
+| 0.14.0 | 6 e 10: vozes naturais (Piper, Kokoro) e escuta no celular (Parakeet, Whisper) | Velocidade e qualidade da voz e da escuta |
 
-A 0.7.0 juntou da 0.4.0 em diante. A 0.13.0 junta da 0.9.0 em diante. **A 1.0 só sai depois da aprovação do dono no POCO.**
+A 0.7.0 juntou da 0.4.0 em diante. A 0.14.0 junta da 0.9.0 em diante. **A 1.0 só sai depois da aprovação do dono no POCO.**
 
 **POCO X6 Pro medido** (HyperOS OS3.0.10, Android 16): 7,7 GB de memória com 2,4 livres, tela de até 120 Hz, animações do Android **desligadas** e economia de bateria **ligada**. Por isso o movimento usa o relógio de quadros, nunca as animações do sistema.
 

@@ -13,8 +13,10 @@ s = trazer("servico"); pedidos, vozes, desenhos, modo = s.pedidos, s.vozes, s.de
 
 def perguntar(texto): a.tocar("Mensagem"); time.sleep(1); a.escrever(texto, "Mensagem"); a.tocar("Enviar")
 def senha(campo, texto):
-    for _ in range(4):
-        a.esconder_teclado(); a.tocar(campo); time.sleep(1.5); a.adb("shell", "input", "keyevent", "123", *["67"] * 14); a.adb("shell", "input", "text", texto); time.sleep(1.5)
+    for vez in range(6):
+        a.esconder_teclado(); a.tocar(campo); time.sleep(2.5)
+        if vez: a.adb("shell", "input", "keyevent", "123"); a.adb("shell", "input", "keyevent", *["67"] * 14); time.sleep(3)
+        a.adb("shell", "input", "text", texto); time.sleep(3)
         cheio = [len(n.get("text") or "") for n in a.tela() if n.get("password") == "true"]
         if len(texto) in cheio and (campo != "Repita a senha" or cheio.count(len(texto)) == 2): a.esconder_teclado(); return
     a.foto("falha-senha"); raise SystemExit(f"a senha não entrou em {campo}: {cheio}")
