@@ -44,7 +44,10 @@ def abrir():
 
 
 adb("install", V1); abrir(); foto("1-primeira-abertura")
-tocar("Sua anotação"); adb("shell", "input", "text", "nada%sse%sperde"); adb("shell", "input", "keyevent", "111"); time.sleep(1)
+tocar("Sua anotação"); adb("shell", "input", "text", "nada%sse%sperde")
+# O emulador pode demorar a entregar as letras. Se alguma se perder de vez, a prova falha aqui.
+achar("nada se perde", rolar=False)
+adb("shell", "input", "keyevent", "111"); time.sleep(1)
 tocar("Guardar anotação"); achar("Anotação guardada")
 
 # O Android derruba o app de propósito. O diagnóstico precisa contar depois.
