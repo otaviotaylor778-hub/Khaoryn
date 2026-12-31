@@ -1,6 +1,7 @@
 package ai.kouran.pessoal
 
 import android.Manifest
+import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
@@ -15,6 +16,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -27,19 +29,24 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import ai.kouran.pessoal.anexo.Anexo
+import ai.kouran.pessoal.anexo.NaoAbriu
 import ai.kouran.pessoal.conversa.Falha
 import ai.kouran.pessoal.conversa.Servico
 import ai.kouran.pessoal.conversa.Situacao
 import ai.kouran.pessoal.tela.AcoesDaConversa
+import ai.kouran.pessoal.tela.AcoesDaImagem
 import ai.kouran.pessoal.tela.AcoesDoMenu
 import ai.kouran.pessoal.tela.Cores
 import ai.kouran.pessoal.tela.Menu
+import ai.kouran.pessoal.tela.Origem
 import ai.kouran.pessoal.tela.TelaAjustes
 import ai.kouran.pessoal.tela.TelaAparelho
 import ai.kouran.pessoal.tela.TelaChamada
@@ -51,7 +58,10 @@ import ai.kouran.pessoal.tela.Verificacao
 import ai.kouran.pessoal.voz.Fase
 import ai.kouran.pessoal.voz.Leitura
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.IOException
 
 enum class Destino { INICIO, MODELOS, AJUSTES, APARELHO, MEDICAO, CHAMADA, MEMORIA }
 
@@ -86,6 +96,20 @@ class TelaPrincipal : ComponentActivity() {
             if (deu) falar(querLigar) else startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
         }
         LaunchedEffect(avisoDaFala) { if (avisoDaFala.isNotEmpty()) Toast.makeText(this@TelaPrincipal, avisoDaFala, Toast.LENGTH_LONG).show() }
+        val anexos = remember { mutableStateListOf<Anexo>() }
+        fun dizer(texto: String) = Toast.makeText(this@TelaPrincipal, texto, Toast.LENGTH_LONG).show()
+        fun juntar(uris: List<Uri>) { linha.launch { for (uri in uris) try { anexos += app.cerebro.anexar(uri) } catch (falha: IOException) { dizer((falha as? NaoAbriu)?.message ?: "Não consegui abrir o arquivo.") } catch (_: SecurityException) { dizer("O Android não deixou abrir este arquivo.") } } }
+        val fotos = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(4)) { juntar(it) }
+        val arquivo = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let { uri -> juntar(listOf(uri)) } }
+        val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { tirou -> if (tirou) juntar(listOf(app.gaveta.daCamera())) }
+        val imagem = AcoesDaImagem(app.gaveta, { a -> linha.launch { dizer(withContext(Dispatchers.IO) { try { app.gaveta.salvarNaGaleria(a); "Salva na galeria, na pasta KouranAI." } catch (_: IOException) { "Não consegui salvar a imagem." } }) } },
+            { a -> startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("image/jpeg").putExtra(Intent.EXTRA_STREAM, app.gaveta.endereco(a)).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), null)) },
+            { link -> try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link))) } catch (_: ActivityNotFoundException) { dizer("Nenhum navegador instalado.") } },
+            { origem -> try { when (origem) {
+                Origem.FOTOS -> fotos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                Origem.CAMERA -> camera.launch(app.gaveta.paraCamera())
+                Origem.ARQUIVO -> arquivo.launch(arrayOf("*/*"))
+            } } catch (_: ActivityNotFoundException) { dizer("Este celular não tem um app para isso.") } }, { anexos -= it })
         val modelo = fixado.substringAfter('\n', "").substringAfterLast('/').ifEmpty { "Automático" }
         fun fecharMenu() { linha.launch { menu.close() } }
         BackHandler(destino != Destino.INICIO && destino != Destino.MEDICAO) { if (destino == Destino.CHAMADA) app.chamada.desligar(); destino = if (destino == Destino.APARELHO) Destino.AJUSTES else Destino.INICIO }
@@ -96,8 +120,8 @@ class TelaPrincipal : ComponentActivity() {
                     Menu(nome, conversas, tela.conversa, AcoesDoMenu(::fecharMenu, { app.cerebro.nova(); fecharMenu() }, { app.cerebro.abrir(it); fecharMenu() }, app.cerebro::atualizarLista, { app.cerebro.fixar(it.id, !it.fixada) },
                         { c, titulo -> app.cerebro.renomear(c.id, titulo) }, { app.cerebro.apagar(it.id) }, { destino = it; fecharMenu() }))
                 }, drawerState = menu, scrimColor = Cores.fundo.copy(alpha = .7f)) {
-                    TelaInicio(tela.copy(estado = voz.nucleo ?: tela.estado), rascunho, modelo, contas.isNotEmpty(), voz, lendo, AcoesDaConversa(
-                        { if (contas.isEmpty()) { rascunho.edit { append(it) }; destino = Destino.MODELOS } else { app.voz.calar(); app.cerebro.enviar(it); if (app.guardado.leitura == Leitura.SEMPRE) app.voz.acompanhar() } }, { app.voz.calar(); app.cerebro.parar() }, app.cerebro::refazer, app.cerebro::corrigir, { app.cerebro.renomear(tela.conversa, it) },
+                    TelaInicio(tela.copy(estado = voz.nucleo ?: tela.estado), anexos, rascunho, modelo, contas.isNotEmpty(), voz, lendo, AcoesDaConversa(imagem,
+                        { if (contas.isEmpty()) { rascunho.edit { append(it) }; destino = Destino.MODELOS } else { app.voz.calar(); app.cerebro.enviar(it, anexos.toList()); anexos.clear(); if (app.guardado.leitura == Leitura.SEMPRE) app.voz.acompanhar() } }, { app.voz.calar(); app.cerebro.parar() }, app.cerebro::refazer, app.cerebro::corrigir, { app.cerebro.renomear(tela.conversa, it) },
                         app.cerebro::digitando, ::copiar, ::enviar, { linha.launch { menu.open() } }, { destino = Destino.MODELOS }, app.cerebro::nova,
                         { if (contas.isEmpty()) destino = Destino.MODELOS else if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) falar(false) else { querLigar = false; pedirMicrofone.launch(Manifest.permission.RECORD_AUDIO) } },
                         { if (contas.isEmpty()) destino = Destino.MODELOS else if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) falar(true) else { querLigar = true; pedirMicrofone.launch(Manifest.permission.RECORD_AUDIO) } }, app.voz, app.cerebro::responderSugestao, { destino = Destino.MEMORIA }))

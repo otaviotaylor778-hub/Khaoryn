@@ -34,6 +34,17 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.runtime.produceState
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.Image
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.CornerRadius
@@ -67,6 +78,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
+import ai.kouran.pessoal.anexo.Anexo
+import ai.kouran.pessoal.anexo.Gaveta
+import ai.kouran.pessoal.anexo.Tipo
 import ai.kouran.pessoal.conversa.Mensagem
 import ai.kouran.pessoal.conversa.Tela
 import ai.kouran.pessoal.nucleo.Estado
@@ -81,8 +95,12 @@ import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.drop
 
+enum class Origem { FOTOS, CAMERA, ARQUIVO }
+
+class AcoesDaImagem(val gaveta: Gaveta, val salvar: (Anexo) -> Unit, val compartilhar: (Anexo) -> Unit, val abrirLink: (String) -> Unit, val anexar: (Origem) -> Unit, val tirar: (Anexo) -> Unit)
+
 class AcoesDaConversa(
-    val enviar: (String) -> Unit, val parar: () -> Unit, val refazer: () -> Unit, val corrigir: (Mensagem, String) -> Unit, val renomear: (String) -> Unit, val digitando: (Boolean) -> Unit,
+    val imagem: AcoesDaImagem, val enviar: (String) -> Unit, val parar: () -> Unit, val refazer: () -> Unit, val corrigir: (Mensagem, String) -> Unit, val renomear: (String) -> Unit, val digitando: (Boolean) -> Unit,
     val copiar: (String) -> Unit, val compartilhar: (String) -> Unit, val abrirMenu: () -> Unit, val abrirModelos: () -> Unit, val nova: () -> Unit, val ouvir: () -> Unit, val ligar: () -> Unit, val voz: Voz, val guardarSugestao: (Boolean) -> Unit, val abrirMemoria: () -> Unit,
 )
 
@@ -93,7 +111,7 @@ private val atalhos = listOf(
 )
 
 @Composable
-fun TelaInicio(tela: Tela, rascunho: TextFieldState, modelo: String, temChave: Boolean, voz: EstadoDaVoz, lendo: Long, acoes: AcoesDaConversa) {
+fun TelaInicio(tela: Tela, anexos: List<Anexo>, rascunho: TextFieldState, modelo: String, temChave: Boolean, voz: EstadoDaVoz, lendo: Long, acoes: AcoesDaConversa) {
     val foco = remember { FocusRequester() }
     var renomeando by remember { mutableStateOf(false) }
     LaunchedEffect(rascunho) { snapshotFlow { rascunho.text.toString() }.drop(1).collectLatest { acoes.digitando(it.isNotEmpty()); kotlinx.coroutines.delay(1_200); acoes.digitando(false) } }
@@ -117,7 +135,7 @@ fun TelaInicio(tela: Tela, rascunho: TextFieldState, modelo: String, temChave: B
             if (comecou) Conversa(tela, lendo, acoes) else Boasvindas(tela.estado, temChave, acoes) { rascunho.setTextAndPlaceCursorAtEnd(it); foco.requestFocus() }
         }
         if (voz.aviso.isNotEmpty()) AvisoDaVoz(voz, acoes.voz)
-        if (voz.etapa == Etapa.PARADA) Escrita(rascunho, tela.ocupado, foco, acoes) else Ouvindo(voz, acoes.voz)
+        if (voz.etapa == Etapa.PARADA) Escrita(rascunho, anexos, tela.ocupado, foco, acoes) else Ouvindo(voz, acoes.voz)
     }
     if (renomeando) PedirTexto("Renomear conversa", tela.titulo, "Salvar", 1, { renomeando = false }, acoes.renomear)
 }
@@ -164,7 +182,7 @@ private fun Conversa(tela: Tela, lendo: Long, acoes: AcoesDaConversa) {
     LaunchedEffect(tela.escrevendo) { if (noFim && total > 0) lista.scrollToItem(total - 1, 100_000) }
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 14.dp), lista, verticalArrangement = Arrangement.spacedBy(16.dp)) {
         itemsIndexed(tela.mensagens, key = { _, m -> m.id }) { i, m ->
-            if (m.papel == "user") MinhaFala(m, !tela.ocupado, { corrigindo = m }) { acoes.copiar(m.texto) }
+            if (m.papel == "user") MinhaFala(m, !tela.ocupado, acoes, { corrigindo = m }) { acoes.copiar(m.texto) }
             else Resposta(m, i == tela.mensagens.lastIndex && !tela.ocupado, tela.estado, lendo == m.id || lendo == Voz.AGORA && i == tela.mensagens.lastIndex, acoes)
         }
         if (tela.ocupado) item("escrevendo") {
@@ -195,8 +213,9 @@ private fun Conversa(tela: Tela, lendo: Long, acoes: AcoesDaConversa) {
 private fun hora(quando: Long) = SimpleDateFormat("HH:mm", Locale.forLanguageTag("pt-BR")).format(Date(quando))
 
 @Composable
-private fun MinhaFala(m: Mensagem, podeEditar: Boolean, editar: () -> Unit, copiar: () -> Unit) = Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End) {
+private fun MinhaFala(m: Mensagem, podeEditar: Boolean, acoes: AcoesDaConversa, editar: () -> Unit, copiar: () -> Unit) = Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End) {
     val forma = RoundedCornerShape(20.dp, 6.dp, 20.dp, 20.dp)
+    m.anexos.forEach { a -> if (a.tipo == Tipo.IMAGEM) Imagem(a, acoes.imagem.gaveta, Modifier.padding(bottom = 6.dp).widthIn(max = 220.dp)) else Arquivo(a) }
     Column(Modifier.widthIn(max = 480.dp).padding(start = 48.dp).clip(forma).background(Cores.aceso).padding(15.dp, 11.dp), horizontalAlignment = Alignment.End) {
         SelectionContainer { Text(m.texto, color = Cores.branco, fontSize = 16.sp, lineHeight = 23.sp) }
         Text(hora(m.quando), color = Cores.lavanda, fontSize = 12.sp)
@@ -207,6 +226,14 @@ private fun MinhaFala(m: Mensagem, podeEditar: Boolean, editar: () -> Unit, copi
 @Composable
 private fun Resposta(m: Mensagem, ultima: Boolean, estado: Estado, lendo: Boolean, acoes: AcoesDaConversa) = Balao(ultima, estado) {
     SelectionContainer { TextoRico(m.texto, acoes.copiar) }
+    m.anexos.filter { it.tipo == Tipo.IMAGEM }.forEach { a ->
+        Imagem(a, acoes.imagem.gaveta, Modifier.fillMaxWidth())
+        Row { BotaoSolto(Icones.baixar, "Salvar na galeria") { acoes.imagem.salvar(a) }; BotaoSolto(Icones.compartilhar, "Compartilhar imagem") { acoes.imagem.compartilhar(a) } }
+    }
+    m.anexos.filter { it.tipo == Tipo.FONTE }.takeIf { it.isNotEmpty() }?.let { fontes ->
+        Text("Fontes", color = Cores.suave, fontSize = 13.sp)
+        fontes.forEach { f -> Text(f.nome, Modifier.clickable(role = Role.Button) { acoes.imagem.abrirLink(f.onde) }.padding(vertical = 5.dp), Cores.lavanda, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, textDecoration = TextDecoration.Underline) }
+    }
     if (!m.inteira) Text("Resposta incompleta", color = Cores.suave, fontSize = 13.sp)
     Row(verticalAlignment = Alignment.CenterVertically) {
         BotaoSolto(if (lendo) Icones.parar else Icones.som, if (lendo) "Parar de ler" else "Ouvir resposta") { if (lendo) acoes.voz.calar() else acoes.voz.ler(m.id, m.texto) }
@@ -226,16 +253,31 @@ private fun Balao(vivo: Boolean, estado: Estado, conteudo: @Composable () -> Uni
 }
 
 @Composable
-private fun Escrita(rascunho: TextFieldState, ocupado: Boolean, foco: FocusRequester, acoes: AcoesDaConversa) {
+private fun Escrita(rascunho: TextFieldState, anexos: List<Anexo>, ocupado: Boolean, foco: FocusRequester, acoes: AcoesDaConversa) {
     val forma = RoundedCornerShape(28.dp)
-    Row(Modifier.fillMaxWidth().padding(12.dp, 8.dp).clip(forma).background(Cores.vidro).border(1.dp, Cores.borda, forma).padding(18.dp, 5.dp, 5.dp, 5.dp), Arrangement.spacedBy(8.dp), Alignment.Bottom) {
+    var escolhendo by remember { mutableStateOf(false) }
+    if (anexos.isNotEmpty()) LazyRow(Modifier.fillMaxWidth().padding(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        items(anexos) { a -> Row(verticalAlignment = Alignment.CenterVertically) { if (a.tipo == Tipo.IMAGEM) Imagem(a, acoes.imagem.gaveta, Modifier.size(64.dp)) else Arquivo(a); BotaoSolto(Icones.fechar, "Tirar ${a.nome}") { acoes.imagem.tirar(a) } } }
+    }
+    Row(Modifier.fillMaxWidth().padding(12.dp, 8.dp).clip(forma).background(Cores.vidro).border(1.dp, Cores.borda, forma).padding(5.dp), Arrangement.spacedBy(8.dp), Alignment.Bottom) {
+        Box {
+            BotaoSolto(Icones.mais, "Anexar", !ocupado) { escolhendo = true }
+            DropdownMenu(escolhendo, { escolhendo = false }, containerColor = Cores.cartaoAlto) {
+                @Composable fun opcao(nome: String, icone: ImageVector, acao: () -> Unit) = DropdownMenuItem({ Text(nome, color = Cores.branco, fontSize = 16.sp) }, { escolhendo = false; acao() }, leadingIcon = { Icon(icone, null, Modifier.size(20.dp), Cores.lavanda) })
+                opcao("Fotos", Icones.imagem) { acoes.imagem.anexar(Origem.FOTOS) }
+                opcao("Câmera", Icones.camera) { acoes.imagem.anexar(Origem.CAMERA) }
+                opcao("Arquivo", Icones.arquivo) { acoes.imagem.anexar(Origem.ARQUIVO) }
+                opcao("Criar imagem", Icones.brilho) { rascunho.setTextAndPlaceCursorAtEnd("Crie uma imagem de "); foco.requestFocus() }
+                opcao("Pesquisar na internet", Icones.globo) { rascunho.setTextAndPlaceCursorAtEnd("Pesquise na internet: "); foco.requestFocus() }
+            }
+        }
         BasicTextField(
             rascunho, Modifier.weight(1f).heightIn(min = 48.dp).padding(vertical = 13.dp).focusRequester(foco).semantics { contentDescription = "Mensagem" }, textStyle = TextStyle(Cores.branco, 16.sp, lineHeight = 22.sp),
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences), lineLimits = TextFieldLineLimits.MultiLine(1, 6), cursorBrush = SolidColor(Cores.violeta),
             decorator = { campo -> Box { if (rascunho.text.isEmpty()) Text("Pergunte ao KouranAI…", color = Cores.suave, fontSize = 16.sp); campo() } },
         )
         if (ocupado) BotaoRedondo(Icones.parar, "Parar resposta", aceso = true, aoTocar = acoes.parar)
-        else if (rascunho.text.isBlank()) BotaoRedondo(Icones.microfone, "Perguntar por voz", aceso = true, aoTocar = acoes.ouvir)
+        else if (rascunho.text.isBlank() && anexos.isEmpty()) BotaoRedondo(Icones.microfone, "Perguntar por voz", aceso = true, aoTocar = acoes.ouvir)
         else BotaoRedondo(Icones.enviar, "Enviar", aceso = true) { val texto = rascunho.text.toString(); rascunho.clearText(); acoes.enviar(texto) }
     }
 }
@@ -264,4 +306,15 @@ private fun AvisoDaVoz(voz: EstadoDaVoz, acoes: Voz) = Row(Modifier.fillMaxWidth
     Text(voz.aviso, Modifier.weight(1f).padding(vertical = 10.dp).semantics { liveRegion = LiveRegionMode.Assertive }, Cores.branco, fontSize = 15.sp, lineHeight = 20.sp)
     if (voz.temGravacao) TextButton(acoes::tentarDeNovo) { Text("Tentar de novo", color = Cores.lavanda) }
     BotaoSolto(Icones.fechar, "Fechar aviso", aoTocar = acoes::esquecerAviso)
+}
+
+@Composable
+private fun Imagem(a: Anexo, gaveta: Gaveta, modifier: Modifier) {
+    val foto by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, a) { value = withContext(Dispatchers.IO) { gaveta.miniatura(a, 1_024)?.asImageBitmap() } }
+    foto?.let { Image(it, a.nome, modifier.clip(RoundedCornerShape(16.dp)), contentScale = ContentScale.FillWidth) }
+}
+
+@Composable
+private fun Arquivo(a: Anexo) = Row(Modifier.padding(bottom = 6.dp).widthIn(max = 260.dp).clip(RoundedCornerShape(14.dp)).background(Cores.cartaoAlto).padding(12.dp, 10.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+    Icon(Icones.arquivo, null, Modifier.size(20.dp), Cores.lavanda); Text(a.nome, color = Cores.branco, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
 }

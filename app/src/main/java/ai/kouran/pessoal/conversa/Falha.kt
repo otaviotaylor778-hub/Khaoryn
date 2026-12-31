@@ -14,6 +14,7 @@ enum class Motivo(val explicacao: String, val outroPodeTentar: Boolean = true) {
     VAZIO("O modelo não escreveu nada."),
     DEMOROU("O modelo demorou demais para começar."),
     CAIU("A conexão caiu no meio da resposta."),
+    SEM_VISAO("Nenhum dos seus modelos grátis enxerga imagens agora. Uma chave do Gemini resolve.", false),
     NENHUM("Nenhum modelo grátis disponível agora.", false),
 }
 

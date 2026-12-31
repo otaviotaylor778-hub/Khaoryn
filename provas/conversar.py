@@ -1,5 +1,5 @@
 """Conversa de ponta a ponta em um Android emulado, com um serviço de mentira nesta máquina."""
-import json, sys, threading, time
+import base64, json, struct, sys, zlib, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 sys.argv = [sys.argv[0], *sys.argv[1:3]]
@@ -7,7 +7,16 @@ import importlib.util
 base = importlib.util.spec_from_file_location("apoio", __file__.replace("conversar", "apoio")); a = importlib.util.module_from_spec(base); base.loader.exec_module(a)
 a.APP, a.FOTOS = "ai.kouran.pessoal.prova", sys.argv[2]
 RESPOSTA = "## Pronto\n\nIsto é uma **resposta** com lista:\n\n- primeiro item\n- segundo item\n\n```python\nprint('oi')\n```\n\nFim da resposta."
-pedidos, vozes, modo = [], [], {"falha": None}
+pedidos, vozes, desenhos, modo = [], [], [], {"falha": None}
+
+
+def png(lado=256):
+    linhas = b"".join(b"\0" + b"".join(bytes((x, 40, y)) for x in range(lado)) for y in range(lado))
+    def parte(n, d): return struct.pack(">I", len(d)) + n + d + struct.pack(">I", zlib.crc32(n + d))
+    return b"\x89PNG\r\n\x1a\n" + parte(b"IHDR", struct.pack(">IIBBBBB", lado, lado, 8, 2, 0, 0, 0)) + parte(b"IDAT", zlib.compress(linhas)) + parte(b"IEND", b"")
+
+
+DESENHO = png()
 
 
 class Servico(BaseHTTPRequestHandler):
@@ -17,11 +26,19 @@ class Servico(BaseHTTPRequestHandler):
         self.send_response(codigo)
         for k, v in {"Content-Type": "application/json", "Content-Length": str(len(corpo)), **{k.replace("_", "-"): v for k, v in cabecalhos.items()}}.items(): self.send_header(k, v)
         self.end_headers(); self.wfile.write(corpo)
-    def do_GET(self): self.manda(200, json.dumps({"data": [{"id": "melhor-70b"}, {"id": "reserva-8b"}, {"id": "caro", "pricing": {"prompt": "0.1"}}]}).encode())
+    def do_GET(self):
+        if "/rss/" in self.path: return self.manda(200, "<rss><item><title>Manchete de prova</title><link>https://exemplo.com/n</link><pubDate>hoje</pubDate></item></rss>".encode(), Content_Type="application/xml")
+        if "/generate/check" in self.path: return self.manda(200, b'{"done": true, "is_possible": true}')
+        if "/generate/status" in self.path: return self.manda(200, json.dumps({"generations": [{"img": base64.b64encode(DESENHO).decode(), "censored": False}]}).encode())
+        if not self.path.endswith("/models"): return self.manda(404, b"{}")
+        self.manda(200, json.dumps({"data": [{"id": "melhor-70b"}, {"id": "reserva-8b"}, {"id": "caro", "pricing": {"prompt": "0.1"}}]}).encode())
     def do_POST(self):
         corpo = self.rfile.read(int(self.headers["Content-Length"]))
         if self.path.endswith("/audio/transcriptions"): vozes.append(len(corpo)); return self.manda(200, '{"text": "pergunta falada"}'.encode())
-        p = json.loads(corpo); pedidos.append(p)
+        if "/generate/async" in self.path: desenhos.append(json.loads(corpo)); return self.manda(202, b'{"id": "abc"}')
+        p = json.loads(corpo)
+        if p["model"] == "groq/compound-mini": return self.manda(429, b"{}")
+        pedidos.append(p)
         if p["model"] == "melhor-70b" and modo["falha"] == "saldo": return self.fala("This request needs about $0.9251 available.", X_Pollinations_Notice="INSUFFICIENT_BALANCE")
         if modo["falha"] == "tudo": return self.manda(503, b"{}")
         self.fala("ok" if "palavra: ok" in p["messages"][-1]["content"] else "Que nome bonito!\n\n[[lembrar: Tem uma gata chamada Lua]]" if "gata" in p["messages"][-1]["content"] else RESPOSTA if modo["falha"] != "lento" else "devagar " * 200)
@@ -75,6 +92,10 @@ time.sleep(5); a.foto("j-chamada-falando"); a.tocar("Encerrar"); time.sleep(3)
 perguntar("minha gata e a Lua"); a.achar("Guardar na mem", espera=15); a.foto("k-sugestao"); assert not any("[[" in (n.get("text") or "") for n in a.tela())
 a.tocar("Guardar"); time.sleep(1); perguntar("lembre que moro na Bahia"); time.sleep(8)
 assert all(t in pedidos[-1]["messages"][0]["content"] for t in ("gata chamada Lua", "moro na Bahia")), "a memória deve ir junto"
+
+perguntar("ultimas noticias"); a.achar("Fontes", espera=20); a.foto("l-internet")
+assert "Manchete de prova" in pedidos[-1]["messages"][0]["content"], "o resultado da internet deve ir junto"
+perguntar("crie uma imagem de um planeta"); a.achar("Aqui est", espera=25); time.sleep(2); a.foto("m-imagem"); assert desenhos and desenhos[0]["nsfw"] is False
 
 modo["falha"] = "tudo"; perguntar("falha geral"); a.achar("Tentar de novo", espera=20); a.foto("d-falha")
 a.tempo_passa()

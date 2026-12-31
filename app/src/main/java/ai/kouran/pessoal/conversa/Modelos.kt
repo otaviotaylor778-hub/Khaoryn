@@ -1,6 +1,9 @@
 package ai.kouran.pessoal.conversa
 
 import ai.kouran.pessoal.BuildConfig
+import ai.kouran.pessoal.anexo.Achados
+import ai.kouran.pessoal.anexo.Anexo
+import ai.kouran.pessoal.anexo.Tipo
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -38,7 +41,7 @@ class Servico(val id: String, val nome: String, val endereco: String, private va
 
 enum class Situacao(val nome: String) { FUNCIONA("Funciona"), NAO_TESTADO("Não testado"), LIMITE("Limite atingido"), FALHOU("Não respondeu"), PAGO("Pago"), DESLIGADO("Indisponível") }
 
-data class Modelo(val id: String, val situacao: Situacao, val ms: Int = 0, val contexto: Int = 0) {
+data class Modelo(val id: String, val situacao: Situacao, val ms: Int = 0, val contexto: Int = 0, val ve: Boolean = false) {
     val nome get() = id.removePrefix("models/").substringAfterLast('/')
 }
 
@@ -49,13 +52,16 @@ enum class Pedido { CONVERSA, CODIGO, RACIOCINIO, ESCRITA }
 /** Contas de escolha, sem rede: servem para testar. */
 object Escolha {
     private val FORA = Regex("(?:^|[^a-z])(?:tts|stt|asr|embed\\w*|rerank\\w*|whisper\\w*|transcri\\w*|image|imagen|images|dall|sora|veo|lyria|audio|live|realtime|robotics|computer|research|" +
-        "video|moderation\\w*|guard\\w*|safeguard|shield\\w*|ocr|orpheus|playai|banana|aqa|bert|reward|clip|voxtral|parakeet|decision|flux|musicgen)(?:[^a-z]|$)")
+        "video|moderation\\w*|guard\\w*|safeguard|shield\\w*|ocr|orpheus|playai|banana|aqa|bert|compound|reward|clip|voxtral|parakeet|decision|flux|musicgen)(?:[^a-z]|$)")
     private val FRACO = Regex("(?:lite|mini|nano|small|tiny|instant|8b|7b|4b|3b|2b|1b|e2b|e4b)(?:[^a-z0-9]|$)")
     private val PARAMETROS = Regex("(?:^|[^a-z0-9])(\\d{1,4})b(?:[^a-z0-9]|$)")
     private val GERACAO = Regex("(?:gemini|gemma|gpt|claude[a-z-]*|llama|qwen|glm|grok|kimi-k|deepseek-v|mistral[a-z-]*)-?(\\d{1,2}(?:\\.\\d{1,2})?)(?![0-9b])")
     private val CODIGO = Regex("```|\\b(?:c[oó]digo|program\\w+|script|bug|depur\\w+|compil\\w+|html|css|javascript|typescript|python|kotlin|java|sql|react|regex|algoritmo|site|aplicativo|app)\\b", RegexOption.IGNORE_CASE)
     private val RACIOCINIO = Regex("\\b(?:calcul\\w+|resolv\\w+|prove|demonstr\\w+|equa[cç]\\w+|matem[aá]tic\\w+|passo a passo|analis\\w+|compar\\w+|planej\\w+|plano|estrat[eé]g\\w+|vantagens|probabilidade)\\b", RegexOption.IGNORE_CASE)
     private val ESCRITA = Regex("\\b(?:escrev\\w+|redij\\w+|reda[cç]\\w+|reescrev\\w+|texto|carta|e-?mail|poema|hist[oó]ria|roteiro|artigo|legenda|resum\\w+|traduz\\w+|corrij\\w+|post)\\b", RegexOption.IGNORE_CASE)
+
+    private val VE = Regex("gemini|gpt-4o|gpt-4\\.1|gpt-5|llama-4|gemma-[34]|pixtral|vision|-vl|llava|claude|mistral-(?:small|medium)|qwen.*omni")
+    fun ve(id: String) = VE.containsMatchIn(id.lowercase())
 
     fun conversa(id: String) = !FORA.containsMatchIn(id.lowercase())
 
@@ -131,7 +137,7 @@ class Modelos(private val cofre: Guarda, private val cliente: Cliente, private v
             guardadas.value = (0 until linhas.length()).map { i ->
                 val c = linhas.getJSONObject(i); val m = c.getJSONArray("modelos")
                 Conta(c.getString("servico"), c.getString("nome"), c.getString("endereco"), c.getString("chave"), (0 until m.length()).map { j ->
-                    m.getJSONObject(j).let { Modelo(it.getString("id"), Situacao.valueOf(it.getString("situacao")), it.optInt("ms"), it.optInt("contexto")) }
+                    m.getJSONObject(j).let { Modelo(it.getString("id"), Situacao.valueOf(it.getString("situacao")), it.optInt("ms"), it.optInt("contexto"), it.optBoolean("ve", Escolha.ve(it.getString("id")))) }
                 })
             }
             fixo.value = tudo.optString("fixado")
@@ -142,7 +148,7 @@ class Modelos(private val cofre: Guarda, private val cliente: Cliente, private v
     private fun guardar(contas: List<Conta>, fixado: String = fixo.value) {
         val linhas = JSONArray()
         for (c in contas) linhas.put(JSONObject().put("servico", c.servico).put("nome", c.nome).put("endereco", c.endereco).put("chave", c.chave).put("modelos", JSONArray().also { m ->
-            c.modelos.forEach { m.put(JSONObject().put("id", it.id).put("situacao", it.situacao.name).put("ms", it.ms).put("contexto", it.contexto)) }
+            c.modelos.forEach { m.put(JSONObject().put("id", it.id).put("situacao", it.situacao.name).put("ms", it.ms).put("contexto", it.contexto).put("ve", it.ve)) }
         }))
         cofre.guardar(JSONObject().put("versao", 1).put("contas", linhas).put("fixado", fixado).toString())
         guardadas.value = contas
@@ -181,7 +187,7 @@ class Modelos(private val cofre: Guarda, private val cliente: Cliente, private v
         val inicio = System.nanoTime()
         return try {
             cliente.conversar(endereco, chave, oferta.id, listOf(Fala("user", "Responda só com a palavra: ok")))
-            Modelo(oferta.id, Situacao.FUNCIONA, ((System.nanoTime() - inicio) / 1_000_000).toInt(), oferta.contexto)
+            Modelo(oferta.id, Situacao.FUNCIONA, ((System.nanoTime() - inicio) / 1_000_000).toInt(), oferta.contexto, oferta.ve ?: Escolha.ve(oferta.id))
         } catch (parou: CancellationException) { throw parou
         } catch (falha: Falha) {
             if (falha.motivo == Motivo.SEM_INTERNET) throw falha
@@ -190,10 +196,10 @@ class Modelos(private val cofre: Guarda, private val cliente: Cliente, private v
     }
 
     /** Quem pode responder, do melhor para o pior. O pago nunca entra sozinho. */
-    fun fila(tipo: Pedido): List<Pair<Conta, Modelo>> {
+    fun fila(tipo: Pedido, comImagem: Boolean = false): List<Pair<Conta, Modelo>> {
         val agora = relogio()
         val ordem = guardadas.value.flatMap { c -> c.modelos.filter { it.situacao != Situacao.PAGO && it.situacao != Situacao.DESLIGADO }.map { c to it } }
-            .filter { (c, m) -> (pausas[c.servico + "\n" + m.id] ?: 0) < agora }
+            .filter { (c, m) -> (pausas[c.servico + "\n" + m.id] ?: 0) < agora && (!comImagem || m.ve) }
             .sortedWith(compareBy<Pair<Conta, Modelo>> { it.second.situacao.ordinal }.thenByDescending { Escolha.nota(tipo, it.second) })
         val escolhido = fixo.value.split("\n").takeIf { it.size == 2 } ?: return ordem
         return guardadas.value.filter { it.servico == escolhido[0] }.flatMap { c -> c.modelos.filter { it.id == escolhido[1] }.map { c to it } }
@@ -212,11 +218,11 @@ class Modelos(private val cofre: Guarda, private val cliente: Cliente, private v
      * Tenta um modelo por vez até alguém responder. Só troca quando nenhuma palavra foi escrita, para não misturar dois modelos.
      * {@code trocou} avisa quando a vez passa para outro.
      */
-    suspend fun responder(falas: List<Fala>, tipo: Pedido, trocou: (String) -> Unit, aoReceber: suspend (String) -> Unit): Resposta {
+    suspend fun responder(falas: List<Fala>, tipo: Pedido, comImagem: Boolean = false, trocou: (String) -> Unit, aoReceber: suspend (String) -> Unit): Resposta {
         var ultima: Falha? = null
         val semChave = HashSet<String>()
         var tentativas = 0
-        for ((conta, modelo) in fila(tipo)) {
+        for ((conta, modelo) in fila(tipo, comImagem)) {
             if (conta.servico in semChave) continue
             if (++tentativas > 6) break
             if (tentativas > 1) trocou(modelo.nome)
@@ -230,7 +236,25 @@ class Modelos(private val cofre: Guarda, private val cliente: Cliente, private v
                 if (!falha.motivo.outroPodeTentar) throw falha
             }
         }
+        if (comImagem && tentativas == 0) throw Falha(Motivo.SEM_VISAO)
         throw if (fixo.value.isNotEmpty() && ultima != null) ultima else Falha(Motivo.NENHUM, ultima?.motivo?.name.orEmpty())
+    }
+
+    /** Pesquisa na internet com o serviço da Groq que já faz isso sozinho. Null quando não há chave ou ele não trouxe nada. */
+    suspend fun pesquisar(busca: String): Achados? {
+        val conta = guardadas.value.firstOrNull { it.servico == "groq" || it.servico == "prova" } ?: return null
+        if ((pausas[conta.servico + "\npesquisar"] ?: 0) > relogio()) return null
+        try {
+            val r = cliente.inteiro(conta.endereco, conta.chave, JSONObject().put("model", "groq/compound-mini").put("messages", JSONArray()
+                .put(JSONObject().put("role", "user").put("content", "Pesquise na web e responda em português, com datas e números exatos: $busca"))))
+            val fala = r.optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message") ?: return null
+            val usadas = fala.optJSONArray("executed_tools") ?: return null
+            val fontes = (0 until usadas.length()).flatMap { i -> usadas.optJSONObject(i)?.optJSONObject("search_results")?.optJSONArray("results")?.let { l -> (0 until l.length()).mapNotNull { l.optJSONObject(it) } }.orEmpty() }.filter { it.optString("url").startsWith("http") }.distinctBy { it.optString("url") }
+            // Sem fonte nenhuma, ele respondeu de cabeça. Isso não é pesquisa.
+            if (fontes.isEmpty()) return null
+            return Achados("Resumo da pesquisa: " + fala.optString("content").take(6_000) + "\n\n" + fontes.take(6).joinToString("\n") { "- ${it.optString("title")} (${it.optString("url")}): ${it.optString("content").take(500)}" },
+                fontes.take(4).map { Anexo(Tipo.FONTE, it.optString("title").ifBlank { it.optString("url") }, it.optString("url")) })
+        } catch (falha: Falha) { if (falha.motivo != Motivo.SEM_INTERNET) pausas[conta.servico + "\npesquisar"] = relogio() + 5 * 60_000; return null }
     }
 
     /** Contas que transformam voz em texto de graça, da melhor para a pior. */

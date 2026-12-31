@@ -47,5 +47,9 @@ object Icones {
     val sino by lazy { traco("M6,16V11A6,6 0,0 1,18 11V16L20,18H4ZM10,21H14") }
     val pessoa by lazy { traco(bola(12.0, 8.0, 4.0), "M4,21A8,8 0,0 1,20 21") }
     val globo by lazy { traco(bola(12.0, 12.0, 9.0), "M3,12H21M12,3C15,6 16,9 16,12S15,18 12,21C9,18 8,15 8,12S9,6 12,3") }
+    val imagem by lazy { traco("M4,4H20V20H4Z", bola(9.0, 9.0, 1.6), "M4,17L10,12L14,16L17,13L20,16") }
+    val camera by lazy { traco("M4,7H8L10,4H14L16,7H20V19H4Z", bola(12.0, 13.0, 3.6)) }
+    val arquivo by lazy { traco("M6,3H14L19,8V21H6Z", "M14,3V8H19M9,13H16M9,17H14") }
+    val baixar by lazy { traco("M12,4V15M7,11L12,16L17,11M4,20H20") }
     val brilho by lazy { traco("M12,3L14,10L21,12L14,14L12,21L10,14L3,12L10,10Z") }
 }

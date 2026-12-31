@@ -79,6 +79,10 @@ class Cliente(base: OkHttpClient = padrao, private val primeiraPalavra: Long = 2
         }
     }
 
+    /** Um pedido inteiro de uma vez, para quando a resposta traz mais do que texto. */
+    suspend fun inteiro(endereco: String, chave: String, pedido: JSONObject): JSONObject =
+        chamar(Request.Builder().url("$endereco/chat/completions").header("Authorization", "Bearer $chave").post(pedido.toString().toRequestBody(JSON)).build()) { JSONObject(corpo(it, 4_000_000)) }
+
     /** Transforma uma gravação em texto, no formato de transcrição que Groq e Mistral usam. */
     suspend fun transcrever(endereco: String, chave: String, modelo: String, wav: ByteArray): String {
         val corpo = MultipartBody.Builder().setType(MultipartBody.FORM).addFormDataPart("model", modelo).addFormDataPart("language", "pt").addFormDataPart("temperature", "0")
