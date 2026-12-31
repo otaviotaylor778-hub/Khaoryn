@@ -4,4 +4,4 @@
 
 - App nativo com anotação de teste, histórico de versões, registro de quedas e "Copiar diagnóstico".
 - `provas/instalar_e_atualizar.py` roda em um Android emulado a cada mudança.
-- Uma tag `vX.Y.Z` compila, prova, assina com o segredo `KOURAN_ASSINATURA` e publica o APK. Depois da primeira, a impressão digital da chave vai para `assinatura/certificado.txt`, e outra chave passa a ser recusada.
+- Mudar o `versionName` no ramo `principal` compila, prova, assina com o segredo `KOURAN_ASSINATURA` e publica o APK. Autorizado pelo dono em 31/12/2026. Depois da primeira, a impressão digital da chave vai para `assinatura/certificado.txt`, e outra chave passa a ser recusada.
