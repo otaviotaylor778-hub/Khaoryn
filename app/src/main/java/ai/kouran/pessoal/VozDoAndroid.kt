@@ -9,6 +9,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
 /** Descobre quais vozes em português o celular já tem. Bloqueia; chame fora da tela. */
+@Suppress("OVERRIDE_DEPRECATION")
 object VozDoAndroid {
     fun medir(contexto: Context): String {
         val pronto = CountDownLatch(1)
@@ -27,7 +28,8 @@ object VozDoAndroid {
             fala.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                 override fun onStart(utteranceId: String?) = Unit
                 override fun onDone(utteranceId: String?) = fim.countDown()
-                @Deprecated("Exigido pelo Android") override fun onError(utteranceId: String?) { falhou = true; fim.countDown() }
+                @Deprecated("Deprecated in Java") @Suppress("OVERRIDE_DEPRECATION")
+                override fun onError(utteranceId: String?) { falhou = true; fim.countDown() }
             })
             val antes = System.nanoTime()
             fala.synthesizeToFile("Olá! Eu sou o KouranAI e esta é a minha voz.", Bundle(), arquivo, "teste")
