@@ -66,9 +66,11 @@ import ai.kouran.pessoal.tela.TelaAjustes
 import ai.kouran.pessoal.tela.TelaAparelho
 import ai.kouran.pessoal.tela.TelaChamada
 import ai.kouran.pessoal.tela.TelaFora
+import ai.kouran.pessoal.tela.TelaGuarda
 import ai.kouran.pessoal.tela.TelaInicio
 import ai.kouran.pessoal.tela.TelaMemoria
 import ai.kouran.pessoal.tela.TelaModelos
+import ai.kouran.pessoal.tela.TelaTrancada
 import ai.kouran.pessoal.tela.TemaKouran
 import ai.kouran.pessoal.tela.Verificacao
 import ai.kouran.pessoal.voz.Fase
@@ -79,7 +81,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.IOException
 
-enum class Destino { INICIO, MODELOS, AJUSTES, APARELHO, MEDICAO, CHAMADA, MEMORIA, AGENTES, AGENDA, FORA }
+enum class Destino { INICIO, MODELOS, AJUSTES, APARELHO, MEDICAO, CHAMADA, MEMORIA, AGENTES, AGENDA, FORA, GUARDA }
 
 open class TelaPrincipal : ComponentActivity() {
     /** Verdadeiro quando o app aparece como uma folha por cima de outro. */
@@ -90,7 +92,8 @@ open class TelaPrincipal : ComponentActivity() {
         receber(intent)
         setContent {
             TemaKouran {
-                if (!folha) App(application as Kouran) else Box(Modifier.fillMaxSize()) {
+                val porta = (application as Kouran).porta
+                if (porta.fechada) { TelaTrancada(porta.aviso) { porta.abrir(this) }; LaunchedEffect(Unit) { porta.abrir(this@TelaPrincipal) } } else if (!folha) App(application as Kouran) else Box(Modifier.fillMaxSize()) {
                     Box(Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, null, onClickLabel = "Fechar") { finish() })
                     Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(.78f).clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).border(1.dp, Cores.roxo, RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))) { App(application as Kouran) }
                 }
@@ -166,7 +169,7 @@ open class TelaPrincipal : ComponentActivity() {
             if (acao == "falar" || acao == "ligar") { if (!temQuem) destino = Destino.MODELOS else if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) falar(acao == "ligar") else { querLigar = acao == "ligar"; pedirMicrofone.launch(Manifest.permission.RECORD_AUDIO) } }
         }
         fun fecharMenu() { linha.launch { menu.close() } }
-        BackHandler(destino != Destino.INICIO && destino != Destino.MEDICAO) { if (destino == Destino.CHAMADA) app.chamada.desligar(); destino = if (destino == Destino.APARELHO || destino == Destino.FORA) Destino.AJUSTES else Destino.INICIO }
+        BackHandler(destino != Destino.INICIO && destino != Destino.MEDICAO) { if (destino == Destino.CHAMADA) app.chamada.desligar(); destino = if (destino == Destino.APARELHO || destino == Destino.FORA || destino == Destino.GUARDA) Destino.AJUSTES else Destino.INICIO }
         BackHandler(menu.isOpen) { fecharMenu() }
         Box(Modifier.fillMaxSize().background(Cores.ambiente)) {
             tela.pergunta?.let { p -> Confirmacao(p.texto) { p.resposta.complete(it) } }
@@ -182,6 +185,7 @@ open class TelaPrincipal : ComponentActivity() {
                         { if (!temQuem) destino = Destino.MODELOS else if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) falar(true) else { querLigar = true; pedirMicrofone.launch(Manifest.permission.RECORD_AUDIO) } }, app.voz, app.cerebro::responderSugestao, { destino = Destino.MEMORIA }))
                 }
                 Destino.MODELOS -> Modelos(app, abriu) { destino = Destino.INICIO }
+                Destino.GUARDA -> TelaGuarda(app, { protegerPrevia(it) }) { destino = Destino.AJUSTES }
                 Destino.FORA -> TelaFora(app.guardado) { destino = Destino.AJUSTES }
                 Destino.AJUSTES -> TelaAjustes(nome, { app.guardado.nome = it; nome = it }, modelo, app.guardado, app.voz.falante, { destino = Destino.INICIO }) { destino = it }
                 Destino.CHAMADA -> TelaChamada(chamada, frase, app.chamada, { falar(true) }) { destino = Destino.INICIO }
@@ -197,10 +201,13 @@ open class TelaPrincipal : ComponentActivity() {
     /** Fora da tela, o microfone fecha e a leitura para. A resposta escrita continua chegando. */
     override fun onStop() {
         super.onStop()
-        if (!isChangingConfigurations) (application as Kouran).run { voz.cancelar(); if (chamada.estado.value.fase == Fase.FIM) voz.calar() else chamada.pausar() }
+        if (!isChangingConfigurations) (application as Kouran).run { porta.saiu(); voz.cancelar(); if (chamada.estado.value.fase == Fase.FIM) voz.calar() else chamada.pausar() }
     }
 
-    override fun onStart() { super.onStart(); (application as Kouran).chamada.voltar() }
+    override fun onStart() { super.onStart(); (application as Kouran).run { porta.voltou(); protegerPrevia(guardado.trancado); chamada.voltar() } }
+
+    /** Com o app trancado, a lista de apps recentes não mostra a conversa. */
+    private fun protegerPrevia(sim: Boolean) { setRecentsScreenshotEnabled(!sim) }
 
     @Composable
     private fun Modelos(app: Kouran, abriu: Boolean, voltar: () -> Unit) {

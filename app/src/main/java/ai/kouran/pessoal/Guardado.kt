@@ -38,6 +38,14 @@ class Guardado(contexto: Context) {
         get() = dados.getInt("flutuanteY", 500)
         set(v) = dados.edit { putInt("flutuanteY", v) }
 
+    var trancado
+        get() = dados.getBoolean("trancado", false)
+        set(sim) = dados.edit { putBoolean("trancado", sim) }
+    /** O único jeito de parar o núcleo é este ajuste do dono. */
+    var nucleoParado
+        get() = dados.getBoolean("nucleoParado", false)
+        set(sim) = dados.edit { putBoolean("nucleoParado", sim) }
+
     var voz
         get() = dados.getString("voz", "").orEmpty()
         set(texto) = dados.edit { putString("voz", texto) }

@@ -62,6 +62,8 @@ class NucleoView(contexto: Context, private val compacto: Boolean) : TextureView
         return false
     }
 
+    fun acordar() { linha?.visivel(false); linha?.visivel(true) }
+
     override fun onWindowVisibilityChanged(visibility: Int) {
         super.onWindowVisibilityChanged(visibility)
         linha?.visivel(visibility == VISIBLE)
@@ -122,6 +124,7 @@ class NucleoView(contexto: Context, private val compacto: Boolean) : TextureView
         override fun doFrame(agora: Long) {
             if (!ligada) return
             // Só no Android emulado, que não tem placa gráfica. Em um celular de verdade o núcleo nunca descansa.
+            if (Sinais.parado && antes != 0L) { ligada = false; return }
             if (semPlaca) Choreographer.getInstance().postFrameCallbackDelayed(this, 2_500) else Choreographer.getInstance().postFrameCallback(this)
             val passou = if (antes == 0L) 16_666_667L else agora - antes
             // Em tela de 90 ou 120 Hz, o repouso desenha um quadro sim, um não. O olho não percebe e a bateria agradece.

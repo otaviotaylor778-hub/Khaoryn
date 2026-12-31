@@ -52,6 +52,9 @@ class Banco(contexto: Context, nome: String? = "conversas.db") : SQLiteOpenHelpe
             buildList { while (c.moveToNext()) add(Mensagem(c.getLong(0), c.getString(1), c.getString(2), c.getLong(3), c.getString(4), c.getInt(5) != 0, Anexo.ler(c.getString(6)))) }
         }
 
+    /** Junta tudo em um arquivo só, para a cópia de segurança. */
+    fun assentar() { writableDatabase.rawQuery("PRAGMA wal_checkpoint(TRUNCATE)", null).use { it.moveToFirst() } }
+
     fun lembrancas(): List<Lembranca> = readableDatabase.rawQuery("SELECT id, texto, quando FROM lembranca ORDER BY quando DESC, id DESC", null).use { c -> buildList { while (c.moveToNext()) add(Lembranca(c.getLong(0), c.getString(1), c.getLong(2))) } }
     fun lembrar(texto: String, quando: Long) {
         if (lembrancas().none { it.texto.equals(texto, true) }) writableDatabase.insertOrThrow("lembranca", null, ContentValues().apply { put("texto", texto); put("quando", quando) })

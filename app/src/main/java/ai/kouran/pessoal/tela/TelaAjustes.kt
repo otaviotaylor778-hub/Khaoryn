@@ -2,6 +2,7 @@ package ai.kouran.pessoal.tela
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -19,6 +20,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableFloatStateOf
@@ -28,12 +30,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ai.kouran.pessoal.BuildConfig
 import ai.kouran.pessoal.Destino
 import ai.kouran.pessoal.Guardado
+import ai.kouran.pessoal.nucleo.Sinais
 import ai.kouran.pessoal.voz.Falante
 import ai.kouran.pessoal.voz.Leitura
 import ai.kouran.pessoal.voz.SemSom
@@ -54,8 +59,17 @@ fun TelaAjustes(nome: String, guardarNome: (String) -> Unit, modelo: String, gua
             }
             CartaoDaVoz(guardado, falante)
             Cartao {
+                var parado by remember { mutableStateOf(guardado.nucleoParado) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Núcleo em movimento", Modifier.weight(1f), Cores.branco, fontSize = 17.sp)
+                    Switch(!parado, { sim -> parado = !sim; guardado.nucleoParado = !sim; Sinais.parado = !sim }, Modifier.semantics { contentDescription = "Núcleo em movimento" })
+                }
+                Text("Só este botão para o núcleo. Ele não segue a opção “animações desligadas” do Android.", color = Cores.suave, fontSize = 14.sp, lineHeight = 20.sp)
+            }
+            Cartao {
                 LinhaDeMenu(Icones.modelo, "Modelos de IA", modelo) { ir(Destino.MODELOS) }
                 LinhaDeMenu(Icones.camadas, "Fora do app", "Núcleo flutuante, widget e leitura de tela") { ir(Destino.FORA) }
+                LinhaDeMenu(Icones.chave, "Proteção e cópia", "Tranca, cópia de segurança e apagar tudo") { ir(Destino.GUARDA) }
                 LinhaDeMenu(Icones.celular, "Este aparelho", "Medições e diagnóstico") { ir(Destino.APARELHO) }
             }
             Text("KouranAI ${BuildConfig.VERSION_NAME}. Conversas e chaves ficam só neste celular.", color = Cores.suave, fontSize = 13.sp)

@@ -17,6 +17,9 @@ import ai.kouran.pessoal.R
 /** Avisos rápidos para o núcleo que está na tela, sem passar pela montagem da interface. */
 object Sinais {
     private val vivos = java.util.concurrent.CopyOnWriteArrayList<NucleoView>()
+    /** Só o ajuste do dono muda isto. */
+    @Volatile var parado = false
+        set(sim) { field = sim; vivos.forEach { it.acordar() } }
     internal fun entrar(v: NucleoView) { vivos += v }
     internal fun sair(v: NucleoView) { vivos -= v }
     private fun todos(acao: (Animacao) -> Unit) = vivos.forEach { it.pedir(acao) }

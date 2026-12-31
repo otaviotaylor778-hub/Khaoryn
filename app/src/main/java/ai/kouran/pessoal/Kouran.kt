@@ -13,7 +13,10 @@ import ai.kouran.pessoal.conversa.Cofre
 import ai.kouran.pessoal.conversa.Modelos
 import ai.kouran.pessoal.conversa.Sobre
 import ai.kouran.pessoal.fora.Olho
+import ai.kouran.pessoal.guarda.Copia
+import ai.kouran.pessoal.guarda.Porta
 import ai.kouran.pessoal.local.ModelosDoCelular
+import ai.kouran.pessoal.nucleo.Sinais
 import ai.kouran.pessoal.voz.Chamada
 import ai.kouran.pessoal.voz.Falante
 import ai.kouran.pessoal.voz.Voz
@@ -24,6 +27,8 @@ class Kouran : Application() {
 
     val locais by lazy { ModelosDoCelular(this) }
     val modelos by lazy { Modelos(Cofre(this, "chaves"), Cliente(), locais) }
+    val porta by lazy { Porta { guardado.trancado } }
+    val copia by lazy { Copia(this, { banco.close() }) { banco.assentar() } }
     private val banco by lazy { Banco(this) }
     val agenda by lazy { Agenda(this, banco) }
     val gaveta by lazy { Gaveta(this) }
@@ -40,6 +45,7 @@ class Kouran : Application() {
         super.onCreate()
         Falhas.vigiar(this)
         guardado = Guardado(this)
+        Sinais.parado = guardado.nucleoParado
         guardado.registrarAbertura(BuildConfig.VERSION_CODE, BuildConfig.VERSION_NAME)
     }
 }
