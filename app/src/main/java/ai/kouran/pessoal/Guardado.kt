@@ -38,6 +38,10 @@ class Guardado(contexto: Context) {
         get() = dados.getInt("flutuanteY", 500)
         set(v) = dados.edit { putInt("flutuanteY", v) }
 
+    /** Entender a fala só dentro do celular. */
+    var ouvirAqui
+        get() = dados.getBoolean("ouvirAqui", false)
+        set(sim) = dados.edit { putBoolean("ouvirAqui", sim) }
     var trancado
         get() = dados.getBoolean("trancado", false)
         set(sim) = dados.edit { putBoolean("trancado", sim) }

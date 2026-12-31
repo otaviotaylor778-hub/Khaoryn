@@ -68,6 +68,7 @@ fun TelaAjustes(nome: String, guardarNome: (String) -> Unit, modelo: String, gua
             }
             Cartao {
                 LinhaDeMenu(Icones.modelo, "Modelos de IA", modelo) { ir(Destino.MODELOS) }
+                LinhaDeMenu(Icones.som, "Vozes naturais e escuta", "Baixar vozes e entender a fala sem internet") { ir(Destino.VOZES) }
                 LinhaDeMenu(Icones.camadas, "Fora do app", "Núcleo flutuante, widget e leitura de tela") { ir(Destino.FORA) }
                 LinhaDeMenu(Icones.chave, "Proteção e cópia", "Tranca, cópia de segurança e apagar tudo") { ir(Destino.GUARDA) }
                 LinhaDeMenu(Icones.celular, "Este aparelho", "Medições e diagnóstico") { ir(Destino.APARELHO) }

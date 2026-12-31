@@ -75,7 +75,7 @@ class Chamada(private val contexto: Context, private val cerebro: Cerebro, priva
 
     private suspend fun escutar() {
         try {
-            if (modelos.ouvintes().isEmpty()) comOAndroid() else comOMicrofone()
+            if (modelos.quemOuve() == null) comOAndroid() else comOMicrofone()
         } catch (parou: CancellationException) { throw parou
         } catch (falha: SemSom) {
             vez?.cancel(); falante.parar(); cerebro.parar(); cerebro.porTelefone = false; falante.emLigacao(false)

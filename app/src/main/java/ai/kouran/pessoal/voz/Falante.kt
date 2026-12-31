@@ -1,6 +1,7 @@
 package ai.kouran.pessoal.voz
 
 import ai.kouran.pessoal.Sinal
+import ai.kouran.pessoal.local.VozesDoCelular
 import ai.kouran.pessoal.nucleo.Sinais
 import android.content.Context
 import android.media.AudioAttributes
@@ -39,7 +40,7 @@ data class VozPossivel(val id: String, val nome: String)
  * Lê em voz alta. A voz do Android gera o som e o app toca, para a boca do núcleo seguir o som de verdade
  * e para parar na mesma hora. Enquanto uma frase toca, a próxima já está sendo gerada.
  */
-class Falante(private val contexto: Context, private val vozEscolhida: () -> String, private val velocidade: () -> Float) {
+class Falante(private val contexto: Context, private val vozEscolhida: () -> String, private val velocidade: () -> Float, private val neurais: VozesDoCelular? = null) {
     private val linha = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val quem = MutableStateFlow(0L)
     /** Qual mensagem está sendo lida; 0 quando está calado. */
@@ -132,6 +133,8 @@ class Falante(private val contexto: Context, private val vozEscolhida: () -> Str
     suspend fun vozes(): List<VozPossivel> = boas(abrir()).mapIndexed { i, v -> VozPossivel(v.name, "Voz ${i + 1}" + (if (v.locale.country == "BR") "" else " (Portugal)") + if (v.isNetworkConnectionRequired) ", pela internet" else "") }
 
     private suspend fun gerar(frase: String): Onda.Som {
+        val escolhida = vozEscolhida()
+        if (neurais != null && neurais.temVoz(escolhida)) return neurais.falar(escolhida, frase, velocidade())
         val t = abrir()
         val vozes = boas(t)
         val voz = vozes.firstOrNull { it.name == vozEscolhida() } ?: vozes.firstOrNull()

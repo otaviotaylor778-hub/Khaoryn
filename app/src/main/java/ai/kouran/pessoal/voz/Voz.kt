@@ -41,9 +41,9 @@ class Voz(private val contexto: Context, private val cerebro: Cerebro, private v
     fun ouvir() {
         if (agora.value.etapa != Etapa.PARADA) return
         falante.parar(); gravado = null; terminou = false
-        val servico = modelos.ouvintes().firstOrNull()
+        val servico = modelos.quemOuve()
         if (servico == null && !OuvidoDoAndroid.existe(contexto)) { agora.value = EstadoDaVoz(aviso = "Este celular não tem reconhecimento de fala. Adicione uma chave do Groq ou do Gemini em Modelos de IA."); return }
-        agora.value = EstadoDaVoz(Etapa.OUVINDO, quem = servico?.nome ?: "Android")
+        agora.value = EstadoDaVoz(Etapa.OUVINDO, quem = servico ?: "Android")
         trabalho = linha.launch {
             tentar {
                 if (servico == null) OuvidoDoAndroid.ouvir(contexto, { doAndroid = it }, ::nivel) { p -> agora.update { it.copy(parcial = p) } }

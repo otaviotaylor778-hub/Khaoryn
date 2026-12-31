@@ -127,8 +127,16 @@ interface Local {
     suspend fun conversar(id: String, falas: List<Fala>, aoReceber: suspend (String) -> Unit): String
 }
 
+/** Reconhecimento de fala dentro do celular. */
+interface OuvidoLocal {
+    fun pronto(): Boolean
+    /** O dono escolheu nunca mandar a voz para a internet. */
+    fun preferido(): Boolean
+    suspend fun transcrever(wav: ByteArray): String
+}
+
 /** As chaves do dono, o que cada modelo respondeu quando foi testado e a ordem de quem responde. */
-class Modelos(private val cofre: Guarda, private val cliente: Cliente, private val local: Local? = null, private val relogio: () -> Long = System::currentTimeMillis) {
+class Modelos(private val cofre: Guarda, private val cliente: Cliente, private val local: Local? = null, private val ouvido: OuvidoLocal? = null, private val relogio: () -> Long = System::currentTimeMillis) {
     private val guardadas = MutableStateFlow<List<Conta>>(emptyList())
     val contas: StateFlow<List<Conta>> = guardadas.asStateFlow()
     /** "servico\nmodelo" fixado pelo dono, ou vazio para o automático. */
@@ -286,8 +294,12 @@ class Modelos(private val cofre: Guarda, private val cliente: Cliente, private v
         return OUVINTES.keys.mapNotNull { id -> guardadas.value.firstOrNull { it.servico == id } }.filter { (pausas[it.servico + "\nouvir"] ?: 0) < agora }
     }
 
+    /** Quem vai entender a próxima fala, ou null quando só resta o reconhecimento do Android. */
+    fun quemOuve(): String? = if (ouvido?.pronto() == true && ouvido.preferido()) "no celular" else ouvintes().firstOrNull()?.nome ?: if (ouvido?.pronto() == true) "no celular" else null
+
     suspend fun transcrever(wav: ByteArray, trocou: (String) -> Unit): String {
         var ultima: Falha? = null
+        if (ouvido?.pronto() == true && ouvido.preferido()) return Escolha.semInvencao(ouvido.transcrever(wav))
         for ((i, conta) in ouvintes().withIndex()) {
             if (i > 0) trocou(conta.nome)
             val nomes = OUVINTES.getValue(conta.servico).ifEmpty {
@@ -303,11 +315,12 @@ class Modelos(private val cofre: Guarda, private val cliente: Cliente, private v
             } catch (caiu: Cliente.Interrompida) { ultima = Falha(Motivo.CAIU)
             } catch (falha: Falha) {
                 ultima = falha
-                if (falha.motivo == Motivo.SEM_INTERNET) throw falha
+                if (falha.motivo == Motivo.SEM_INTERNET) { if (ouvido?.pronto() == true) { trocou("no celular"); return Escolha.semInvencao(ouvido.transcrever(wav)) }; throw falha }
                 if (falha.motivo == Motivo.CHAVE) break
             }
             pausas[conta.servico + "\nouvir"] = relogio() + 5 * 60_000
         }
+        if (ouvido?.pronto() == true) { trocou("no celular"); return Escolha.semInvencao(ouvido.transcrever(wav)) }
         throw ultima ?: Falha(Motivo.NENHUM, "ninguém transcreve")
     }
 
