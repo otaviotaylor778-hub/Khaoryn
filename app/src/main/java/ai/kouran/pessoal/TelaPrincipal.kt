@@ -1,14 +1,21 @@
 package ai.kouran.pessoal
 
+import android.Manifest
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Bundle
+import android.provider.Settings
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -17,6 +24,7 @@ import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -38,6 +46,7 @@ import ai.kouran.pessoal.tela.TelaInicio
 import ai.kouran.pessoal.tela.TelaModelos
 import ai.kouran.pessoal.tela.TemaKouran
 import ai.kouran.pessoal.tela.Verificacao
+import ai.kouran.pessoal.voz.Leitura
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -62,6 +71,13 @@ class TelaPrincipal : ComponentActivity() {
         val conversas by app.cerebro.conversas.collectAsState()
         val contas by app.modelos.contas.collectAsState()
         val fixado by app.modelos.fixado.collectAsState()
+        val voz by app.voz.estado.collectAsState()
+        val lendo by app.voz.falante.falando.collectAsState()
+        val avisoDaFala by app.voz.falante.aviso.collectAsState()
+        val pedirMicrofone = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { deu ->
+            if (deu) app.voz.ouvir() else startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
+        }
+        LaunchedEffect(avisoDaFala) { if (avisoDaFala.isNotEmpty()) Toast.makeText(this@TelaPrincipal, avisoDaFala, Toast.LENGTH_LONG).show() }
         val modelo = fixado.substringAfter('\n', "").substringAfterLast('/').ifEmpty { "Automático" }
         fun fecharMenu() { linha.launch { menu.close() } }
         BackHandler(destino != Destino.INICIO && destino != Destino.MEDICAO) { destino = if (destino == Destino.APARELHO) Destino.AJUSTES else Destino.INICIO }
@@ -72,16 +88,23 @@ class TelaPrincipal : ComponentActivity() {
                     Menu(nome, conversas, tela.conversa, AcoesDoMenu(::fecharMenu, { app.cerebro.nova(); fecharMenu() }, { app.cerebro.abrir(it); fecharMenu() }, app.cerebro::atualizarLista, { app.cerebro.fixar(it.id, !it.fixada) },
                         { c, titulo -> app.cerebro.renomear(c.id, titulo) }, { app.cerebro.apagar(it.id) }, { destino = it; fecharMenu() }))
                 }, drawerState = menu, scrimColor = Cores.fundo.copy(alpha = .7f)) {
-                    TelaInicio(tela, rascunho, modelo, contas.isNotEmpty(), AcoesDaConversa(
-                        { if (contas.isEmpty()) { rascunho.edit { append(it) }; destino = Destino.MODELOS } else app.cerebro.enviar(it) }, app.cerebro::parar, app.cerebro::refazer, app.cerebro::corrigir, { app.cerebro.renomear(tela.conversa, it) },
-                        app.cerebro::digitando, ::copiar, ::enviar, { linha.launch { menu.open() } }, { destino = Destino.MODELOS }, app.cerebro::nova))
+                    TelaInicio(tela.copy(estado = voz.nucleo ?: tela.estado), rascunho, modelo, contas.isNotEmpty(), voz, lendo, AcoesDaConversa(
+                        { if (contas.isEmpty()) { rascunho.edit { append(it) }; destino = Destino.MODELOS } else { app.voz.calar(); app.cerebro.enviar(it); if (app.guardado.leitura == Leitura.SEMPRE) app.voz.acompanhar() } }, { app.voz.calar(); app.cerebro.parar() }, app.cerebro::refazer, app.cerebro::corrigir, { app.cerebro.renomear(tela.conversa, it) },
+                        app.cerebro::digitando, ::copiar, ::enviar, { linha.launch { menu.open() } }, { destino = Destino.MODELOS }, app.cerebro::nova,
+                        { if (contas.isEmpty()) destino = Destino.MODELOS else if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) app.voz.ouvir() else pedirMicrofone.launch(Manifest.permission.RECORD_AUDIO) }, app.voz))
                 }
                 Destino.MODELOS -> Modelos(app, abriu) { destino = Destino.INICIO }
-                Destino.AJUSTES -> TelaAjustes(nome, { app.guardado.nome = it; nome = it }, modelo, { destino = Destino.INICIO }) { destino = it }
+                Destino.AJUSTES -> TelaAjustes(nome, { app.guardado.nome = it; nome = it }, modelo, app.guardado, app.voz.falante, { destino = Destino.INICIO }) { destino = it }
                 Destino.APARELHO -> TelaAparelho(app.guardado, { destino = Destino.AJUSTES }, { Diagnostico.montar(this@TelaPrincipal, display) }, ::copiar, ::enviar, { Som.volumeDeMidia(this@TelaPrincipal) < .4f }) { destino = Destino.MEDICAO }
                 Destino.MEDICAO -> Medicao(this@TelaPrincipal) { resultado -> resultado?.let { app.guardado.medicao = it }; destino = Destino.APARELHO }
             }
         }
+    }
+
+    /** Fora da tela, o microfone fecha e a leitura para. A resposta escrita continua chegando. */
+    override fun onStop() {
+        super.onStop()
+        if (!isChangingConfigurations) (application as Kouran).voz.run { cancelar(); calar() }
     }
 
     @Composable

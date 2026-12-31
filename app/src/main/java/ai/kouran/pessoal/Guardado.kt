@@ -1,5 +1,6 @@
 package ai.kouran.pessoal
 
+import ai.kouran.pessoal.voz.Leitura
 import android.content.Context
 import androidx.core.content.edit
 
@@ -18,6 +19,16 @@ class Guardado(contexto: Context) {
     var nome
         get() = dados.getString("nome", "").orEmpty()
         set(texto) = dados.edit { putString("nome", texto) }
+
+    var voz
+        get() = dados.getString("voz", "").orEmpty()
+        set(texto) = dados.edit { putString("voz", texto) }
+    var velocidade
+        get() = dados.getFloat("velocidade", 1f)
+        set(valor) = dados.edit { putFloat("velocidade", valor) }
+    var leitura
+        get() = Leitura.entries.firstOrNull { it.name == dados.getString("leitura", null) } ?: Leitura.QUANDO_FALO
+        set(valor) = dados.edit { putString("leitura", valor.name) }
 
     /** Última medição completa deste celular. */
     var medicao

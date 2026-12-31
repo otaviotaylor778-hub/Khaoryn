@@ -34,6 +34,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -64,6 +70,9 @@ import androidx.compose.ui.unit.sp
 import ai.kouran.pessoal.conversa.Mensagem
 import ai.kouran.pessoal.conversa.Tela
 import ai.kouran.pessoal.nucleo.Estado
+import ai.kouran.pessoal.voz.EstadoDaVoz
+import ai.kouran.pessoal.voz.Etapa
+import ai.kouran.pessoal.voz.Voz
 import ai.kouran.pessoal.nucleo.NucleoVivo
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -74,7 +83,7 @@ import kotlinx.coroutines.flow.drop
 
 class AcoesDaConversa(
     val enviar: (String) -> Unit, val parar: () -> Unit, val refazer: () -> Unit, val corrigir: (Mensagem, String) -> Unit, val renomear: (String) -> Unit, val digitando: (Boolean) -> Unit,
-    val copiar: (String) -> Unit, val compartilhar: (String) -> Unit, val abrirMenu: () -> Unit, val abrirModelos: () -> Unit, val nova: () -> Unit,
+    val copiar: (String) -> Unit, val compartilhar: (String) -> Unit, val abrirMenu: () -> Unit, val abrirModelos: () -> Unit, val nova: () -> Unit, val ouvir: () -> Unit, val voz: Voz,
 )
 
 private class Atalho(val icone: ImageVector, val titulo: String, val texto: String, val comeco: String)
@@ -84,7 +93,7 @@ private val atalhos = listOf(
 )
 
 @Composable
-fun TelaInicio(tela: Tela, rascunho: TextFieldState, modelo: String, temChave: Boolean, acoes: AcoesDaConversa) {
+fun TelaInicio(tela: Tela, rascunho: TextFieldState, modelo: String, temChave: Boolean, voz: EstadoDaVoz, lendo: Long, acoes: AcoesDaConversa) {
     val foco = remember { FocusRequester() }
     var renomeando by remember { mutableStateOf(false) }
     LaunchedEffect(rascunho) { snapshotFlow { rascunho.text.toString() }.drop(1).collectLatest { acoes.digitando(it.isNotEmpty()); kotlinx.coroutines.delay(1_200); acoes.digitando(false) } }
@@ -104,9 +113,10 @@ fun TelaInicio(tela: Tela, rascunho: TextFieldState, modelo: String, temChave: B
             BotaoRedondo(Icones.mais, "Nova conversa", ligado = comecou, aoTocar = acoes.nova)
         }
         Box(Modifier.weight(1f)) {
-            if (comecou) Conversa(tela, acoes) else Boasvindas(tela.estado, temChave, acoes) { rascunho.setTextAndPlaceCursorAtEnd(it); foco.requestFocus() }
+            if (comecou) Conversa(tela, lendo, acoes) else Boasvindas(tela.estado, temChave, acoes) { rascunho.setTextAndPlaceCursorAtEnd(it); foco.requestFocus() }
         }
-        Escrita(rascunho, tela.ocupado, foco, acoes)
+        if (voz.aviso.isNotEmpty()) AvisoDaVoz(voz, acoes.voz)
+        if (voz.etapa == Etapa.PARADA) Escrita(rascunho, tela.ocupado, foco, acoes) else Ouvindo(voz, acoes.voz)
     }
     if (renomeando) PedirTexto("Renomear conversa", tela.titulo, "Salvar", 1, { renomeando = false }, acoes.renomear)
 }
@@ -143,7 +153,7 @@ private fun Pontinhos() = Row(horizontalArrangement = Arrangement.spacedBy(9.dp)
 
 @OptIn(FlowPreview::class)
 @Composable
-private fun Conversa(tela: Tela, acoes: AcoesDaConversa) {
+private fun Conversa(tela: Tela, lendo: Long, acoes: AcoesDaConversa) {
     val lista = rememberLazyListState()
     var corrigindo by remember { mutableStateOf<Mensagem?>(null) }
     val total = tela.mensagens.size + if (tela.ocupado || tela.aviso != null) 1 else 0
@@ -154,7 +164,7 @@ private fun Conversa(tela: Tela, acoes: AcoesDaConversa) {
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 14.dp), lista, verticalArrangement = Arrangement.spacedBy(16.dp)) {
         itemsIndexed(tela.mensagens, key = { _, m -> m.id }) { i, m ->
             if (m.papel == "user") MinhaFala(m, !tela.ocupado, { corrigindo = m }) { acoes.copiar(m.texto) }
-            else Resposta(m, i == tela.mensagens.lastIndex && !tela.ocupado, tela.estado, acoes)
+            else Resposta(m, i == tela.mensagens.lastIndex && !tela.ocupado, tela.estado, lendo == m.id || lendo == Voz.AGORA && i == tela.mensagens.lastIndex, acoes)
         }
         if (tela.ocupado) item("escrevendo") {
             Balao(vivo = true, tela.estado) {
@@ -188,10 +198,11 @@ private fun MinhaFala(m: Mensagem, podeEditar: Boolean, editar: () -> Unit, copi
 }
 
 @Composable
-private fun Resposta(m: Mensagem, ultima: Boolean, estado: Estado, acoes: AcoesDaConversa) = Balao(ultima, estado) {
+private fun Resposta(m: Mensagem, ultima: Boolean, estado: Estado, lendo: Boolean, acoes: AcoesDaConversa) = Balao(ultima, estado) {
     SelectionContainer { TextoRico(m.texto, acoes.copiar) }
     if (!m.inteira) Text("Resposta incompleta", color = Cores.suave, fontSize = 13.sp)
     Row(verticalAlignment = Alignment.CenterVertically) {
+        BotaoSolto(if (lendo) Icones.parar else Icones.som, if (lendo) "Parar de ler" else "Ouvir resposta") { if (lendo) acoes.voz.calar() else acoes.voz.ler(m.id, m.texto) }
         BotaoSolto(Icones.copiar, "Copiar resposta") { acoes.copiar(m.texto) }
         BotaoSolto(Icones.compartilhar, "Compartilhar resposta") { acoes.compartilhar(m.texto) }
         if (ultima) BotaoSolto(Icones.refazer, "Refazer resposta", aoTocar = acoes.refazer)
@@ -217,6 +228,33 @@ private fun Escrita(rascunho: TextFieldState, ocupado: Boolean, foco: FocusReque
             decorator = { campo -> Box { if (rascunho.text.isEmpty()) Text("Pergunte ao KouranAI…", color = Cores.suave, fontSize = 16.sp); campo() } },
         )
         if (ocupado) BotaoRedondo(Icones.parar, "Parar resposta", aceso = true, aoTocar = acoes.parar)
-        else BotaoRedondo(Icones.enviar, "Enviar", aceso = true, ligado = rascunho.text.isNotBlank()) { val texto = rascunho.text.toString(); rascunho.clearText(); acoes.enviar(texto) }
+        else if (rascunho.text.isBlank()) BotaoRedondo(Icones.microfone, "Perguntar por voz", aceso = true, aoTocar = acoes.ouvir)
+        else BotaoRedondo(Icones.enviar, "Enviar", aceso = true) { val texto = rascunho.text.toString(); rascunho.clearText(); acoes.enviar(texto) }
     }
+}
+
+/** Fica no lugar da caixa de escrever enquanto a voz é gravada e transformada em texto. */
+@Composable
+private fun Ouvindo(voz: EstadoDaVoz, acoes: Voz) {
+    val forma = RoundedCornerShape(28.dp)
+    val niveis = remember { mutableStateListOf(*Array(26) { 0f }) }
+    LaunchedEffect(voz.nivel) { niveis.removeAt(0); niveis.add(voz.nivel) }
+    Row(Modifier.fillMaxWidth().padding(12.dp, 8.dp).clip(forma).background(Cores.vidro).border(1.dp, Cores.roxo, forma).padding(5.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+        BotaoRedondo(Icones.fechar, "Cancelar voz", aoTocar = acoes::cancelar)
+        Column(Modifier.weight(1f), Arrangement.spacedBy(3.dp)) {
+            if (voz.etapa == Etapa.OUVINDO) Canvas(Modifier.fillMaxWidth().height(24.dp)) {
+                val passo = size.width / niveis.size
+                niveis.forEachIndexed { i, n -> val alto = (3.dp.toPx() + n * (size.height - 3.dp.toPx())); drawRoundRect(Cores.violeta, Offset(i * passo, (size.height - alto) / 2), Size(passo * .5f, alto), CornerRadius(passo)) }
+            }
+            Text(voz.parcial.ifEmpty { if (voz.etapa == Etapa.OUVINDO) "Ouvindo… (${voz.quem})" else "Entendendo… (${voz.quem})" }, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, Cores.suave, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+        if (voz.etapa == Etapa.OUVINDO) BotaoRedondo(Icones.certo, "Terminei de falar", aceso = true, aoTocar = acoes::pronto)
+    }
+}
+
+@Composable
+private fun AvisoDaVoz(voz: EstadoDaVoz, acoes: Voz) = Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp).clip(RoundedCornerShape(18.dp)).background(Cores.cartaoAlto).padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+    Text(voz.aviso, Modifier.weight(1f).padding(vertical = 10.dp).semantics { liveRegion = LiveRegionMode.Assertive }, Cores.branco, fontSize = 15.sp, lineHeight = 20.sp)
+    if (voz.temGravacao) TextButton(acoes::tentarDeNovo) { Text("Tentar de novo", color = Cores.lavanda) }
+    BotaoSolto(Icones.fechar, "Fechar aviso", aoTocar = acoes::esquecerAviso)
 }

@@ -34,6 +34,7 @@ class ConversaTest {
         servidor.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse {
                 if (request.path!!.endsWith("/models")) return MockResponse().setBody(catalogo)
+                if (request.path!!.endsWith("/audio/transcriptions")) return (respostas["ouvir"] ?: { MockResponse().setResponseCode(404) })()
                 val modelo = JSONObject(request.body.readUtf8()).getString("model")
                 synchronized(pedidos) { pedidos += modelo }
                 return (respostas[modelo] ?: { MockResponse().setResponseCode(404) })()
@@ -128,6 +129,21 @@ class ConversaTest {
         val chaves = mapOf("AIza" + "x".repeat(35) to "gemini", "gsk_" + "a".repeat(40) to "groq", "sk-or-v1-" + "b".repeat(40) to "openrouter", "csk-" + "c".repeat(30) to "cerebras", "nvapi-" + "d".repeat(30) to "nvidia", "sk_" + "e".repeat(30) to "pollinations")
         assertEquals(chaves.values.toList(), chaves.keys.map { Servico.pela(it)?.id })
         assertEquals(null, Servico.pela("qualquer coisa"))
+    }
+
+    @Test fun vozViraTextoETrocaDeServico() = runBlocking {
+        val conta = { id: String -> """{"servico":"$id","nome":"$id","endereco":"$url","chave":"k","modelos":[{"id":"models/gemini-9-flash","situacao":"FUNCIONA"}]}""" }
+        val m = Modelos(Memoria("""{"versao":1,"contas":[${conta("gemini")},${conta("groq")}],"fixado":""}"""), cliente).also { assertTrue(it.abrir()) }
+        assertEquals(listOf("groq", "gemini"), m.ouvintes().map { it.servico })
+        respostas["ouvir"] = { MockResponse().setBody("""{"text":" Que horas são? "}""") }
+        assertEquals("Que horas são?", m.transcrever(ByteArray(50)) { fail() })
+        respostas["ouvir"] = { MockResponse().setBody("""{"text":"Legendas pela comunidade Amara.org"}""") }
+        assertEquals("", m.transcrever(ByteArray(50)) { fail() })
+        respostas["ouvir"] = { MockResponse().setResponseCode(429) }; respostas["models/gemini-9-flash"] = { fala("Bom ", "dia") }
+        val trocas = ArrayList<String>()
+        assertEquals("Bom dia", m.transcrever(ByteArray(50)) { trocas += it }); assertEquals(listOf("gemini"), trocas)
+        assertEquals("quem falhou descansa", listOf("gemini"), m.ouvintes().map { it.servico })
+        assertEquals("Obrigado.", Escolha.semInvencao("Obrigado."))
     }
 
     @Test fun contextoComecaPorPerguntaECabe() {

@@ -8,6 +8,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.Call
 import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MultipartBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -19,7 +20,8 @@ import java.io.IOException
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.coroutineContext
 
-data class Fala(val papel: String, val texto: String)
+/** {@code partes} substitui o texto quando vai som ou imagem junto. */
+data class Fala(val papel: String, val texto: String, val partes: JSONArray? = null)
 
 /** O que o catálogo do serviço diz de um modelo. {@code gratis} null quando ele não informa preço. */
 data class Oferta(val id: String, val gratis: Boolean?, val contexto: Int = 0, val ve: Boolean? = null)
@@ -39,7 +41,7 @@ class Cliente(base: OkHttpClient = padrao, private val primeiraPalavra: Long = 2
     /** {@code aoReceber} recebe o texto inteiro até agora. Devolve o texto final ou lança {@link Falha}. */
     suspend fun conversar(endereco: String, chave: String, modelo: String, falas: List<Fala>, limite: Int = 0, aoReceber: suspend (String) -> Unit = {}): String {
         val mensagens = JSONArray()
-        falas.forEach { mensagens.put(JSONObject().put("role", it.papel).put("content", it.texto)) }
+        falas.forEach { mensagens.put(JSONObject().put("role", it.papel).put("content", it.partes ?: it.texto)) }
         val pedido = JSONObject().put("model", modelo).put("messages", mensagens).put("stream", true)
         if (limite > 0) pedido.put("max_tokens", limite)
         val montado = Request.Builder().url("$endereco/chat/completions").header("Authorization", "Bearer $chave").header("Accept", "text/event-stream, application/json")
@@ -74,6 +76,17 @@ class Cliente(base: OkHttpClient = padrao, private val primeiraPalavra: Long = 2
                 if (!fim) throw if (texto.isBlank()) Falha(Motivo.VAZIO, "terminou sem fim") else Interrompida(texto.toString())
             }
             texto.toString().trim().ifEmpty { throw Falha(Motivo.VAZIO) }
+        }
+    }
+
+    /** Transforma uma gravação em texto, no formato de transcrição que Groq e Mistral usam. */
+    suspend fun transcrever(endereco: String, chave: String, modelo: String, wav: ByteArray): String {
+        val corpo = MultipartBody.Builder().setType(MultipartBody.FORM).addFormDataPart("model", modelo).addFormDataPart("language", "pt").addFormDataPart("temperature", "0")
+            .addFormDataPart("response_format", "json").addFormDataPart("file", "voz.wav", wav.toRequestBody("audio/wav".toMediaType())).build()
+        return chamar(Request.Builder().url("$endereco/audio/transcriptions").header("Authorization", "Bearer $chave").post(corpo).build()) { resposta ->
+            val tudo = JSONObject(corpo(resposta, 1_000_000))
+            if (!tudo.has("text")) throw Falha(Motivo.RECUSOU, "transcrição sem texto")
+            tudo.optString("text").trim()
         }
     }
 

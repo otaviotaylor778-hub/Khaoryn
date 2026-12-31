@@ -59,6 +59,11 @@ object Escolha {
 
     fun conversa(id: String) = !FORA.containsMatchIn(id.lowercase())
 
+    private val INVENTADO = Regex("\\[?sil[eê]ncio]?|.*amara\\.org.*|legendas? (?:pela|por|adriana).*|obrigad[oa] por assistir.*|inscreva-se no canal.*|\\W*", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
+
+    /** Reconhecedores costumam inventar estas frases quando só há barulho. Viram "nada ouvido". */
+    fun semInvencao(texto: String) = texto.trim().let { if (INVENTADO.matches(it.trimEnd('.', '!'))) "" else it }
+
     fun tipo(pergunta: String) = when {
         CODIGO.containsMatchIn(pergunta) -> Pedido.CODIGO
         RACIOCINIO.containsMatchIn(pergunta) || pergunta.length > 900 -> Pedido.RACIOCINIO
@@ -228,5 +233,39 @@ class Modelos(private val cofre: Guarda, private val cliente: Cliente, private v
         throw if (fixo.value.isNotEmpty() && ultima != null) ultima else Falha(Motivo.NENHUM, ultima?.motivo?.name.orEmpty())
     }
 
-    private companion object { const val MAXIMO = 24 }
+    /** Contas que transformam voz em texto de graça, da melhor para a pior. */
+    fun ouvintes(): List<Conta> {
+        val agora = relogio()
+        return OUVINTES.keys.mapNotNull { id -> guardadas.value.firstOrNull { it.servico == id } }.filter { (pausas[it.servico + "\nouvir"] ?: 0) < agora }
+    }
+
+    suspend fun transcrever(wav: ByteArray, trocou: (String) -> Unit): String {
+        var ultima: Falha? = null
+        for ((i, conta) in ouvintes().withIndex()) {
+            if (i > 0) trocou(conta.nome)
+            val nomes = OUVINTES.getValue(conta.servico).ifEmpty {
+                conta.modelos.filter { it.situacao == Situacao.FUNCIONA && "gemini" in it.id && "flash" in it.id }.sortedByDescending { Escolha.nota(Pedido.CONVERSA, it) }.map { it.id }.take(2)
+            }
+            for (nome in nomes) try {
+                val texto = if (conta.servico != "gemini") cliente.transcrever(conta.endereco, conta.chave, nome, wav) else {
+                    val partes = JSONArray().put(JSONObject().put("type", "text").put("text", "Transcreva exatamente o que a pessoa fala neste áudio, em português do Brasil. Responda só com a transcrição, sem comentar. Se não houver fala, responda só: [silêncio]"))
+                        .put(JSONObject().put("type", "input_audio").put("input_audio", JSONObject().put("data", java.util.Base64.getEncoder().encodeToString(wav)).put("format", "wav")))
+                    cliente.conversar(conta.endereco, conta.chave, nome, listOf(Fala("user", "", partes)))
+                }
+                return Escolha.semInvencao(texto)
+            } catch (caiu: Cliente.Interrompida) { ultima = Falha(Motivo.CAIU)
+            } catch (falha: Falha) {
+                ultima = falha
+                if (falha.motivo == Motivo.SEM_INTERNET) throw falha
+                if (falha.motivo == Motivo.CHAVE) break
+            }
+            pausas[conta.servico + "\nouvir"] = relogio() + 5 * 60_000
+        }
+        throw ultima ?: Falha(Motivo.NENHUM, "ninguém transcreve")
+    }
+
+    private companion object {
+        const val MAXIMO = 24
+        val OUVINTES = mapOf("prova" to listOf("ouvinte"), "groq" to listOf("whisper-large-v3-turbo", "whisper-large-v3"), "gemini" to emptyList(), "mistral" to listOf("voxtral-mini-latest"))
+    }
 }

@@ -102,6 +102,6 @@ fun Opcao(nome: String, detalhe: String, escolhida: Boolean, ligada: Boolean = t
     Box(Modifier.size(24.dp).clip(CircleShape).background(if (escolhida) Cores.roxo else Cores.cartaoAlto), Alignment.Center) { if (escolhida) Icon(Icones.certo, null, Modifier.size(14.dp), Cores.branco) }
     Column(Modifier.weight(1f)) {
         Text(nome, color = if (ligada) Cores.branco else Cores.suave, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(detalhe, color = Cores.suave, fontSize = 13.sp, lineHeight = 18.sp)
+        if (detalhe.isNotEmpty()) Text(detalhe, color = Cores.suave, fontSize = 13.sp, lineHeight = 18.sp)
     }
 }
