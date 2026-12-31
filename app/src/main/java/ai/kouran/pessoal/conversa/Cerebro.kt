@@ -147,7 +147,7 @@ class Cerebro(private val banco: Banco, private val modelos: Modelos, private va
             if (fotos.isNotEmpty()) falas = fora { falas.dropLast(1) + Fala("user", "", JSONArray().put(JSONObject().put("type", "text").put("text", falas.last().texto)).also { p -> fotos.mapNotNull(gaveta::embutida).forEach { p.put(JSONObject().put("type", "image_url").put("image_url", JSONObject().put("url", it))) } }) }
             var mostrado = 0L
             val resposta = withContext(Dispatchers.Default) {
-                modelos.responder(falas, Escolha.tipo(pergunta.texto), fotos.isNotEmpty(), trocou = { outro -> agora.update { it.copy(estado = Estado.TROCANDO, etapa = "Trocando para $outro…") } }) { parte ->
+                modelos.responder(falas, Escolha.tipo(pergunta.texto), comImagem = fotos.isNotEmpty(), trocou = { outro -> agora.update { it.copy(estado = Estado.TROCANDO, etapa = "Trocando para $outro…") } }) { parte ->
                     Sinais.texto((parte.length - escrito.length).coerceAtMost(12))
                     escrito = parte
                     val hora = System.nanoTime()

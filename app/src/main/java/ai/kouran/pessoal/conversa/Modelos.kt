@@ -218,7 +218,7 @@ class Modelos(private val cofre: Guarda, private val cliente: Cliente, private v
      * Tenta um modelo por vez até alguém responder. Só troca quando nenhuma palavra foi escrita, para não misturar dois modelos.
      * {@code trocou} avisa quando a vez passa para outro.
      */
-    suspend fun responder(falas: List<Fala>, tipo: Pedido, comImagem: Boolean = false, trocou: (String) -> Unit, aoReceber: suspend (String) -> Unit): Resposta {
+    suspend fun responder(falas: List<Fala>, tipo: Pedido, trocou: (String) -> Unit, comImagem: Boolean = false, aoReceber: suspend (String) -> Unit): Resposta {
         var ultima: Falha? = null
         val semChave = HashSet<String>()
         var tentativas = 0
