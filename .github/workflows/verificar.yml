@@ -38,6 +38,13 @@ jobs:
 
   prova:
     needs: compilar
+    strategy:
+      fail-fast: false
+      matrix:
+        roteiro: [instalar, conversar]
+        include:
+          - {roteiro: instalar, comando: instalar_e_atualizar.py saida/p1.apk saida/p2.apk saida/outra.apk fotos}
+          - {roteiro: conversar, comando: conversar.py saida/prova.apk fotos}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions: {contents: write}
@@ -53,12 +60,12 @@ jobs:
           target: google_apis
           profile: pixel_7
           disable-animations: false
-          script: python3 -I provas/instalar_e_atualizar.py saida/p1.apk saida/p2.apk saida/outra.apk fotos && python3 -I provas/conversar.py saida/prova.apk fotos
+          script: python3 -I provas/${{ matrix.comando }}
       - name: Guardar as capturas em um ramo à parte
         if: always()
         run: |
-          cd fotos && ls *.png && git init -q -b capturas && git add -A && git -c user.name=ci -c user.email=ci@localhost commit -qm "Capturas de $GITHUB_SHA" \
-            && git push -q -f "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" capturas || echo '::warning::Sem capturas'
+          cd fotos && ls *.png && git init -q -b capturas-${{ matrix.roteiro }} && git add -A && git -c user.name=ci -c user.email=ci@localhost commit -qm "Capturas de $GITHUB_SHA" \
+            && git push -q -f "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" capturas-${{ matrix.roteiro }} || echo '::warning::Sem capturas'
 
   publicar:
     needs: [compilar, prova]

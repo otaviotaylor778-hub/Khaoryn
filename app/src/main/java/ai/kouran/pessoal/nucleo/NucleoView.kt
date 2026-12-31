@@ -117,7 +117,8 @@ class NucleoView(contexto: Context, private val compacto: Boolean) : TextureView
         override fun doFrame(agora: Long) {
             if (!ligada) return
             // Sem placa gráfica que aguente, descansa entre um quadro e outro em vez de travar o celular.
-            val descanso = nitidez.descanso()
+            // Na versão de prova, sem placa gráfica, o núcleo desenha pouco para não travar o Android emulado.
+            val descanso = if (ai.kouran.pessoal.BuildConfig.SERVIDOR_DE_PROVA.isNotEmpty()) 2_500L else nitidez.descanso()
             if (descanso > 0) Choreographer.getInstance().postFrameCallbackDelayed(this, descanso) else Choreographer.getInstance().postFrameCallback(this)
             val passou = if (antes == 0L) 16_666_667L else agora - antes
             // Em tela de 90 ou 120 Hz, o repouso desenha um quadro sim, um não. O olho não percebe e a bateria agradece.
