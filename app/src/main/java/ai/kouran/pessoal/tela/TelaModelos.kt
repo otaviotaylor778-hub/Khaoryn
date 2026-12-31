@@ -1,0 +1,107 @@
+package ai.kouran.pessoal.tela
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.OutlinedSecureTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import ai.kouran.pessoal.conversa.Conta
+import ai.kouran.pessoal.conversa.Modelo
+import ai.kouran.pessoal.conversa.Servico
+import ai.kouran.pessoal.conversa.Situacao
+
+/** Andamento da verificação de uma chave. {@code texto} explica o que houve quando termina. */
+data class Verificacao(val nome: String = "", val feitos: Int = 0, val total: Int = 0, val rodando: Boolean = false, val texto: String = "")
+
+@Composable
+fun TelaModelos(contas: List<Conta>, fixado: String, verificacao: Verificacao, abriu: Boolean, voltar: () -> Unit, ligar: (String) -> Unit, verificar: (Conta) -> Unit, remover: (Conta) -> Unit, fixar: (Conta?, Modelo?) -> Unit) {
+    val chave = rememberTextFieldState()
+    var removendo by remember { mutableStateOf<Conta?>(null) }
+    Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding()) {
+        Cabecalho("Modelos de IA", voltar)
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp), Arrangement.spacedBy(16.dp), Alignment.CenterHorizontally) {
+            if (!abriu) Text("As chaves guardadas não abriram. Reinicie o celular antes de adicionar outra.", color = Cores.perigo, fontSize = 15.sp)
+            Cartao("Quem responde") {
+                Opcao("Automático", "Escolhe o melhor modelo grátis para cada pedido e troca sozinho se um falhar.", fixado.isEmpty()) { fixar(null, null) }
+            }
+            Cartao("Adicionar chave") {
+                Text("Cole a chave. Eu reconheço o serviço, testo os modelos grátis e guardo a chave cifrada neste celular.", color = Cores.suave, fontSize = 15.sp, lineHeight = 21.sp)
+                OutlinedSecureTextField(chave, Modifier.fillMaxWidth(), label = { Text("Chave de API") })
+                Button({ ligar(chave.text.toString().trim()); chave.clearText() }, Modifier.fillMaxWidth().heightIn(min = 50.dp), !verificacao.rodando && chave.text.isNotBlank()) { Text("Adicionar e testar") }
+                if (verificacao.rodando) {
+                    LinearProgressIndicator({ if (verificacao.total == 0) 0f else verificacao.feitos.toFloat() / verificacao.total }, Modifier.fillMaxWidth())
+                    Text("Testando ${verificacao.nome}: ${verificacao.feitos} de ${verificacao.total}", color = Cores.suave, fontSize = 14.sp)
+                }
+                if (verificacao.texto.isNotEmpty()) Text(verificacao.texto, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, Cores.branco, fontSize = 15.sp, lineHeight = 21.sp)
+                Text("Onde criar uma chave: " + Servico.TODOS.take(4).joinToString { "${it.nome} (${it.pegarEm})" } + ". No Gemini, use um projeto sem cobrança ativada.", color = Cores.suave, fontSize = 13.sp, lineHeight = 18.sp)
+            }
+            for (conta in contas) key(conta, fixado, verificacao.rodando, verificar, { removendo = conta }, fixar)
+        }
+    }
+    removendo?.let { c -> Confirmar("Remover ${c.nome}?", "A chave e os testes deste serviço saem do celular. Suas conversas continuam.", "Remover", { removendo = null }) { remover(c) } }
+}
+
+@Composable
+private fun key(conta: Conta, fixado: String, rodando: Boolean, verificar: (Conta) -> Unit, remover: () -> Unit, fixar: (Conta?, Modelo?) -> Unit) = Cartao(conta.nome) {
+    var tudo by rememberSaveable(conta.servico) { mutableStateOf(false) }
+    val bons = conta.modelos.filter { it.situacao == Situacao.FUNCIONA }.sortedBy { it.ms }
+    val outros = conta.modelos.filter { it.situacao != Situacao.FUNCIONA }.sortedBy { it.situacao.ordinal }
+    Text("${bons.size} funcionam, ${outros.size} fora da troca automática", color = Cores.suave, fontSize = 14.sp)
+    for (m in if (tudo) bons + outros.take(80) else bons.take(6)) {
+        val porque = if (m.situacao == Situacao.FUNCIONA) "Respondeu em ${"%.1f".format(java.util.Locale.forLanguageTag("pt-BR"), m.ms / 1000f)} s" else m.situacao.nome
+        Opcao(m.nome, porque, fixado == conta.servico + "\n" + m.id, m.situacao != Situacao.DESLIGADO) { fixar(conta, m) }
+    }
+    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(2.dp)) {
+        if (conta.modelos.size > 6 || outros.isNotEmpty()) TextButton({ tudo = !tudo }) { Text(if (tudo) "Mostrar menos" else "Mostrar todos", color = Cores.lavanda) }
+        TextButton({ verificar(conta) }, enabled = !rodando) { Text("Testar de novo", color = Cores.lavanda) }
+        TextButton(remover) { Text("Remover", color = Cores.perigo) }
+    }
+}
+
+@Composable
+fun Opcao(nome: String, detalhe: String, escolhida: Boolean, ligada: Boolean = true, aoTocar: () -> Unit) = Row(
+    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(ligada, role = Role.RadioButton, onClick = aoTocar).semantics { selected = escolhida }.heightIn(min = 52.dp).padding(6.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+    Box(Modifier.size(24.dp).clip(CircleShape).background(if (escolhida) Cores.roxo else Cores.cartaoAlto), Alignment.Center) { if (escolhida) Icon(Icones.certo, null, Modifier.size(14.dp), Cores.branco) }
+    Column(Modifier.weight(1f)) {
+        Text(nome, color = if (ligada) Cores.branco else Cores.suave, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(detalhe, color = Cores.suave, fontSize = 13.sp, lineHeight = 18.sp)
+    }
+}

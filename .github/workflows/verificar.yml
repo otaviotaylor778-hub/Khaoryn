@@ -18,7 +18,8 @@ jobs:
       - name: Testes, análise e APK
         run: |
           mkdir -p saida
-          gradle :app:testReleaseUnitTest :app:lintRelease :app:assembleRelease --no-daemon --stacktrace
+          gradle :app:testReleaseUnitTest :app:lintRelease :app:assembleRelease :app:assembleProva --no-daemon --stacktrace
+          cp app/build/outputs/apk/prova/app-prova.apk saida/prova.apk
           cp app/build/outputs/apk/release/app-release-unsigned.apk saida/app.apk
           gradle :app:assembleRelease -PmaisUma=1 --no-daemon
           cp app/build/outputs/apk/release/app-release-unsigned.apk saida/segunda.apk
@@ -52,7 +53,7 @@ jobs:
           target: google_apis
           profile: pixel_7
           disable-animations: false
-          script: python3 -I provas/instalar_e_atualizar.py saida/p1.apk saida/p2.apk saida/outra.apk fotos
+          script: python3 -I provas/instalar_e_atualizar.py saida/p1.apk saida/p2.apk saida/outra.apk fotos && python3 -I provas/conversar.py saida/prova.apk fotos
       - name: Guardar as capturas em um ramo à parte
         if: always()
         run: |

@@ -1,0 +1,61 @@
+package ai.kouran.pessoal.conversa
+
+import android.content.ContentValues
+import android.content.Context
+import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteOpenHelper
+
+data class Conversa(val id: Long, val titulo: String, val quando: Long, val fixada: Boolean)
+/** {@code papel}: user ou assistant. {@code modelo} é quem respondeu. {@code inteira} false quando foi parada ou caiu. */
+data class Mensagem(val id: Long, val papel: String, val texto: String, val quando: Long, val modelo: String = "", val inteira: Boolean = true)
+
+/** Histórico no armazenamento privado do app, fora dos backups do Android. Chame fora da linha da tela. */
+class Banco(contexto: Context, nome: String? = "conversas.db") : SQLiteOpenHelper(contexto, nome, null, 1) {
+    override fun onConfigure(db: SQLiteDatabase) { db.setForeignKeyConstraintsEnabled(true); db.enableWriteAheadLogging() }
+
+    override fun onCreate(db: SQLiteDatabase) {
+        db.execSQL("CREATE TABLE conversa (id INTEGER PRIMARY KEY AUTOINCREMENT, titulo TEXT NOT NULL, quando INTEGER NOT NULL, fixada INTEGER NOT NULL DEFAULT 0)")
+        db.execSQL("CREATE TABLE mensagem (id INTEGER PRIMARY KEY AUTOINCREMENT, conversa INTEGER NOT NULL REFERENCES conversa(id) ON DELETE CASCADE, papel TEXT NOT NULL, " +
+            "texto TEXT NOT NULL, quando INTEGER NOT NULL, modelo TEXT NOT NULL DEFAULT '', inteira INTEGER NOT NULL DEFAULT 1)")
+        db.execSQL("CREATE INDEX por_conversa ON mensagem(conversa, id)")
+    }
+
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+
+    /** Com {@code busca}, procura no título e no texto. Maiúsculas não importam. */
+    fun conversas(busca: String = ""): List<Conversa> {
+        val texto = "%" + busca.trim().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+        val onde = if (busca.isBlank()) "" else "WHERE titulo LIKE ? ESCAPE '\\' OR id IN (SELECT conversa FROM mensagem WHERE texto LIKE ? ESCAPE '\\') "
+        return readableDatabase.rawQuery("SELECT id, titulo, quando, fixada FROM conversa ${onde}ORDER BY fixada DESC, quando DESC LIMIT 500", if (busca.isBlank()) null else arrayOf(texto, texto)).use { c ->
+            buildList { while (c.moveToNext()) add(Conversa(c.getLong(0), c.getString(1), c.getLong(2), c.getInt(3) != 0)) }
+        }
+    }
+
+    fun mensagens(conversa: Long): List<Mensagem> =
+        readableDatabase.rawQuery("SELECT id, papel, texto, quando, modelo, inteira FROM mensagem WHERE conversa = ? ORDER BY id", arrayOf(conversa.toString())).use { c ->
+            buildList { while (c.moveToNext()) add(Mensagem(c.getLong(0), c.getString(1), c.getString(2), c.getLong(3), c.getString(4), c.getInt(5) != 0)) }
+        }
+
+    fun criar(titulo: String, quando: Long): Long = writableDatabase.insertOrThrow("conversa", null, ContentValues().apply { put("titulo", titulo); put("quando", quando) })
+
+    fun guardar(conversa: Long, m: Mensagem): Mensagem {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            val id = db.insertOrThrow("mensagem", null, ContentValues().apply {
+                put("conversa", conversa); put("papel", m.papel); put("texto", m.texto); put("quando", m.quando); put("modelo", m.modelo); put("inteira", if (m.inteira) 1 else 0)
+            })
+            db.execSQL("UPDATE conversa SET quando = ? WHERE id = ?", arrayOf<Any>(m.quando, conversa))
+            db.setTransactionSuccessful()
+            return m.copy(id = id)
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    /** Apaga desta mensagem em diante, incluindo ela. */
+    fun cortar(conversa: Long, desde: Long) { writableDatabase.delete("mensagem", "conversa = ? AND id >= ?", arrayOf(conversa.toString(), desde.toString())) }
+    fun renomear(conversa: Long, titulo: String) { writableDatabase.execSQL("UPDATE conversa SET titulo = ? WHERE id = ?", arrayOf<Any>(titulo, conversa)) }
+    fun fixar(conversa: Long, sim: Boolean) { writableDatabase.execSQL("UPDATE conversa SET fixada = ? WHERE id = ?", arrayOf<Any>(if (sim) 1 else 0, conversa)) }
+    fun apagar(conversa: Long) { writableDatabase.delete("conversa", "id = ?", arrayOf(conversa.toString())) }
+}

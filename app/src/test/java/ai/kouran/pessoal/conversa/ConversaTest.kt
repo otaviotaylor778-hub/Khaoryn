@@ -1,0 +1,141 @@
+package ai.kouran.pessoal.conversa
+
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import okhttp3.mockwebserver.Dispatcher
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.RecordedRequest
+import okhttp3.mockwebserver.SocketPolicy
+import org.json.JSONObject
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Before
+import org.junit.Test
+import java.util.concurrent.TimeUnit
+
+/** Servidores de mentira que falham de todas as formas já vistas nos serviços reais. Nenhuma pode virar resposta. */
+class ConversaTest {
+    private val servidor = MockWebServer()
+    private val respostas = HashMap<String, () -> MockResponse>()
+    private val pedidos = ArrayList<String>()
+    private var catalogo = """{"data":[]}"""
+    private lateinit var url: String
+    private val cliente = Cliente(primeiraPalavra = 700)
+    private val oi = listOf(Fala("user", "oi"))
+
+    @Before fun ligar() {
+        servidor.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                if (request.path!!.endsWith("/models")) return MockResponse().setBody(catalogo)
+                val modelo = JSONObject(request.body.readUtf8()).getString("model")
+                synchronized(pedidos) { pedidos += modelo }
+                return (respostas[modelo] ?: { MockResponse().setResponseCode(404) })()
+            }
+        }
+        servidor.start(); url = servidor.url("/v1").toString()
+    }
+
+    @After fun desligar() = servidor.shutdown()
+
+    private fun trecho(texto: String, fim: String? = null) = "data: " + JSONObject().put("choices", org.json.JSONArray().put(JSONObject().put("delta", JSONObject().put("content", texto)).put("finish_reason", fim ?: JSONObject.NULL))) + "\n\n"
+    private fun fala(vararg partes: String) = MockResponse().setHeader("Content-Type", "text/event-stream").setBody(partes.joinToString("") { trecho(it) } + "data: [DONE]\n\n")
+    private fun motivo(modelo: String) = runBlocking { try { cliente.conversar(url, "k", modelo, oi); null } catch (f: Falha) { f.motivo } }
+
+    @Test fun recebeAosPoucosEJuntaTudo() = runBlocking {
+        respostas["bom"] = { fala("Olá", ", tudo", " bem?") }
+        val partes = ArrayList<String>()
+        assertEquals("Olá, tudo bem?", cliente.conversar(url, "k", "bom", oi) { partes += it })
+        assertEquals(listOf("Olá", "Olá, tudo", "Olá, tudo bem?"), partes)
+    }
+
+    @Test fun avisoDeSaldoDoPollinationsNaoViraResposta() {
+        respostas["pago"] = { fala("This request needs about $0.9251 available. That is more than your balance.").setHeader("X-Pollinations-Notice", "INSUFFICIENT_BALANCE") }
+        assertEquals(Motivo.SEM_SALDO, motivo("pago"))
+    }
+
+    @Test fun cadaRecusaTemOMotivoCerto() {
+        fun erro(codigo: Int, texto: String = "{}") = { MockResponse().setResponseCode(codigo).setBody(texto) }
+        respostas["chave"] = erro(401); respostas["chave400"] = erro(400, """{"error":{"message":"API key not valid. Please pass a valid API key."}}""")
+        respostas["saldo"] = erro(402); respostas["limite"] = erro(429, """{"error":{"message":"rate_limit_exceeded"}}""")
+        respostas["zero"] = erro(429, """[{"error":{"code":429,"message":"Quota exceeded, limit: 0, model: x","status":"RESOURCE_EXHAUSTED"}}]""")
+        respostas["fora"] = erro(503); respostas["velho"] = erro(400, """{"error":{"message":"The model has been decommissioned"}}"""); respostas["html"] = { MockResponse().setHeader("Content-Type", "text/html").setBody("<html>entre</html>") }
+        respostas["vazio"] = { fala("  ") }; respostas["meio"] = { MockResponse().setHeader("Content-Type", "text/event-stream").setBody("data: {\"error\":{\"message\":\"Provider overloaded\",\"code\":502}}\n\n") }
+        respostas["mudo"] = { MockResponse().setSocketPolicy(SocketPolicy.NO_RESPONSE) }
+        val esperado = mapOf("chave" to Motivo.CHAVE, "chave400" to Motivo.CHAVE, "saldo" to Motivo.SEM_SALDO, "limite" to Motivo.LIMITE, "zero" to Motivo.SEM_SALDO, "fora" to Motivo.SOBRECARGA, "velho" to Motivo.DESLIGADO,
+            "html" to Motivo.RECUSOU, "vazio" to Motivo.VAZIO, "meio" to Motivo.SOBRECARGA, "mudo" to Motivo.DEMOROU)
+        assertEquals(esperado, esperado.mapValues { motivo(it.key) })
+    }
+
+    @Test fun quedaNoMeioGuardaOQueChegou() = runBlocking {
+        respostas["cai"] = { MockResponse().setHeader("Content-Type", "text/event-stream").setBody(trecho("Metade da")) }
+        try { cliente.conversar(url, "k", "cai", oi); fail() } catch (caiu: Cliente.Interrompida) { assertEquals("Metade da", caiu.parte) }
+    }
+
+    @Test fun pararCancelaNaHora() = runBlocking {
+        respostas["lento"] = { fala("a", "b", "c").throttleBody(20, 300, TimeUnit.MILLISECONDS) }
+        val inicio = System.nanoTime()
+        val trabalho = launch(kotlinx.coroutines.Dispatchers.IO) { try { cliente.conversar(url, "k", "lento", oi); fail() } catch (parou: CancellationException) { throw parou } }
+        delay(350); trabalho.cancelAndJoin()
+        assertTrue(trabalho.isCancelled && System.nanoTime() - inicio < 1_500_000_000)
+    }
+
+    private class Memoria(var texto: String? = null) : Guarda { override fun ler() = texto; override fun guardar(texto: String) { this.texto = texto } }
+    private fun servico(gratis: (Oferta) -> Boolean = { it.gratis != false }) = Servico("s", "Serviço", url, Regex(".*"), "", gratis)
+
+    @Test fun soTestaGratisESepararQuemConversa() = runBlocking {
+        catalogo = """{"data":[{"id":"rapido"},{"id":"caro","pricing":{"prompt":"0.00002"}},{"id":"livre","pricing":{"prompt":"0","completion":"0"}},{"id":"whisper-large"},{"id":"morto"},{"id":"agente","agent":true}]}"""
+        respostas["rapido"] = { fala("ok") }; respostas["livre"] = { fala("ok") }
+        val guarda = Memoria()
+        val conta = Modelos(guarda, cliente).ligar(servico(), "segredo")
+        assertEquals(mapOf("rapido" to Situacao.FUNCIONA, "livre" to Situacao.FUNCIONA, "morto" to Situacao.DESLIGADO, "caro" to Situacao.PAGO, "agente" to Situacao.PAGO), conta.modelos.associate { it.id to it.situacao })
+        assertFalse("o pago nem é chamado", "caro" in pedidos)
+        val outra = Modelos(guarda, cliente).also { assertTrue(it.abrir()) }
+        assertEquals(setOf("rapido", "livre"), outra.fila(Pedido.CONVERSA).map { it.second.id }.toSet())
+    }
+
+    @Test fun trocaSozinhoAteAlguemResponder() = runBlocking {
+        catalogo = """{"data":[{"id":"a-70b"},{"id":"b-8b"},{"id":"c-4b"}]}"""
+        listOf("a-70b", "b-8b", "c-4b").forEach { respostas[it] = { fala("ok") } }
+        val modelos = Modelos(Memoria(), cliente).also { it.ligar(servico(), "k") }
+        val ordem = modelos.fila(Pedido.RACIOCINIO).map { it.second.id }
+        respostas[ordem[0]] = { fala("aviso de saldo").setHeader("X-Pollinations-Notice", "INSUFFICIENT_BALANCE") }
+        respostas[ordem[1]] = { MockResponse().setResponseCode(503) }
+        respostas[ordem[2]] = { fala("Resposta de verdade") }
+        val trocas = ArrayList<String>()
+        val r = modelos.responder(oi, Pedido.RACIOCINIO, { trocas += it }) {}
+        assertEquals("Resposta de verdade", r.texto); assertEquals(2, trocas.size)
+        assertEquals("quem falhou sai da vez", listOf(ordem[2]), modelos.fila(Pedido.RACIOCINIO).map { it.second.id })
+    }
+
+    @Test fun modeloFixadoNaoTrocaESemNinguemAvisa() = runBlocking {
+        catalogo = """{"data":[{"id":"um"},{"id":"dois"}]}"""
+        respostas["um"] = { fala("ok") }; respostas["dois"] = { fala("ok") }
+        val modelos = Modelos(Memoria(), cliente); val conta = modelos.ligar(servico(), "k")
+        modelos.fixar(conta, conta.modelos.first { it.id == "um" }); respostas["um"] = { MockResponse().setResponseCode(429) }
+        try { modelos.responder(oi, Pedido.CONVERSA, { fail() }) {}; fail() } catch (f: Falha) { assertEquals(Motivo.LIMITE, f.motivo) }
+        modelos.remover(conta)
+        try { modelos.responder(oi, Pedido.CONVERSA, {}) {}; fail() } catch (f: Falha) { assertEquals(Motivo.NENHUM, f.motivo) }
+    }
+
+    @Test fun reconheceAChaveDeCadaServico() {
+        val chaves = mapOf("AIza" + "x".repeat(35) to "gemini", "gsk_" + "a".repeat(40) to "groq", "sk-or-v1-" + "b".repeat(40) to "openrouter", "csk-" + "c".repeat(30) to "cerebras", "nvapi-" + "d".repeat(30) to "nvidia", "sk_" + "e".repeat(30) to "pollinations")
+        assertEquals(chaves.values.toList(), chaves.keys.map { Servico.pela(it)?.id })
+        assertEquals(null, Servico.pela("qualquer coisa"))
+    }
+
+    @Test fun contextoComecaPorPerguntaECabe() {
+        val longa = (1..60).map { Mensagem(it.toLong(), if (it % 2 == 1) "user" else "assistant", "m$it " + "x".repeat(3_000), 0) } + Mensagem(61, "user", "agora", 0)
+        val falas = Cerebro.contexto(longa, "Otávio")
+        assertEquals("system", falas[0].papel); assertTrue("Otávio" in falas[0].texto)
+        assertEquals("user", falas[1].papel); assertEquals("agora", falas.last().texto)
+        assertTrue(falas.sumOf { it.texto.length } < 52_000)
+        assertEquals(2, Cerebro.contexto(listOf(Mensagem(1, "user", "y".repeat(200_000), 0)), "").size)
+    }
+}

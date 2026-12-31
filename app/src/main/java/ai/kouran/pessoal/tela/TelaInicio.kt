@@ -3,7 +3,6 @@ package ai.kouran.pessoal.tela
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -12,69 +11,212 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
-import ai.kouran.pessoal.Destino
+import ai.kouran.pessoal.conversa.Mensagem
+import ai.kouran.pessoal.conversa.Tela
 import ai.kouran.pessoal.nucleo.Estado
-import ai.kouran.pessoal.nucleo.Gesto
 import ai.kouran.pessoal.nucleo.NucleoVivo
-import ai.kouran.pessoal.nucleo.Sinais
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.drop
 
-private val ensaios = listOf(
-    "Repouso" to Estado.REPOUSO, "Ouvindo" to Estado.OUVINDO, "Falando" to Estado.EXPLICANDO, "Pensando" to Estado.PENSANDO, "Pesquisando" to Estado.FERRAMENTA,
-    "Feliz" to Estado.FELIZ, "Troca" to Estado.TROCANDO, "Erro" to Estado.ERRO,
+class AcoesDaConversa(
+    val enviar: (String) -> Unit, val parar: () -> Unit, val refazer: () -> Unit, val corrigir: (Mensagem, String) -> Unit, val renomear: (String) -> Unit, val digitando: (Boolean) -> Unit,
+    val copiar: (String) -> Unit, val compartilhar: (String) -> Unit, val abrirMenu: () -> Unit, val abrirModelos: () -> Unit, val nova: () -> Unit,
+)
+
+private class Atalho(val icone: ImageVector, val titulo: String, val texto: String, val comeco: String)
+private val atalhos = listOf(
+    Atalho(Icones.lapis, "Criar conteúdo", "Textos, ideias e muito mais", "Me ajude a escrever "), Atalho(Icones.codigo, "Desenvolver código", "Projetos, revisão e ajuda", "Me ajude com este código: "),
+    Atalho(Icones.grafico, "Analisar dados", "Insights e relatórios", "Analise estes dados: "), Atalho(Icones.camadas, "Resolver problemas", "Explicações e soluções", "Me ajude a resolver: "),
 )
 
 @Composable
-fun TelaInicio(ir: (Destino) -> Unit) {
-    var estado by rememberSaveable { mutableStateOf(Estado.REPOUSO) }
-    var ensaio by rememberSaveable { mutableStateOf(false) }
-    Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(marca(), Modifier.padding(top = 20.dp), Cores.branco, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
-        BoxWithConstraints(Modifier.fillMaxWidth(), Alignment.Center) { NucleoVivo(estado, Modifier.size(min(maxWidth, 460.dp)), cumprimentar = true) }
-        Pontinhos()
-        Text(marca("Olá! Eu sou o "), Modifier.padding(top = 18.dp).semantics { heading() }, Cores.branco, fontSize = 27.sp, fontWeight = FontWeight.SemiBold)
-        Text("Seu assistente pessoal.\nToque em mim. A conversa chega na próxima versão.", Modifier.padding(12.dp), Cores.suave, fontSize = 16.sp, lineHeight = 23.sp, textAlign = TextAlign.Center)
-        if (ensaio) {
-            Fichas(ensaios.map { it.first }, ensaios.first { it.second == estado }.first) { nome -> estado = ensaios.first { it.first == nome }.second }
-            Fichas(Gesto.entries.map { it.name.lowercase().replaceFirstChar(Char::uppercase) }, null) { nome -> Sinais.gesto(Gesto.valueOf(nome.uppercase())) }
-        } else TextButton({ ensaio = true }) { Text("Ensaio", color = Cores.lavanda, fontSize = 16.sp) }
-        TextButton({ ir(Destino.APARELHO) }, Modifier.padding(bottom = 16.dp)) { Text("Este aparelho", color = Cores.lavanda, fontSize = 16.sp) }
+fun TelaInicio(tela: Tela, rascunho: TextFieldState, modelo: String, temChave: Boolean, acoes: AcoesDaConversa) {
+    val foco = remember { FocusRequester() }
+    var renomeando by remember { mutableStateOf(false) }
+    LaunchedEffect(rascunho) { snapshotFlow { rascunho.text.toString() }.drop(1).collectLatest { acoes.digitando(it.isNotEmpty()); kotlinx.coroutines.delay(1_200); acoes.digitando(false) } }
+    val comecou = tela.mensagens.isNotEmpty() || tela.ocupado
+    Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding()) {
+        Row(Modifier.fillMaxWidth().padding(16.dp, 8.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+            BotaoRedondo(Icones.menu, "Abrir menu", aoTocar = acoes.abrirMenu)
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                if (comecou) Text(tela.titulo.ifEmpty { "Nova conversa" }, Modifier.clickable(onClickLabel = "Renomear conversa") { if (tela.conversa != 0L) renomeando = true }.semantics { heading() }, Cores.branco, fontSize = 17.sp,
+                    fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                else Text(marca(), Modifier.semantics { heading() }, Cores.branco, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                Row(Modifier.clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = "Escolher modelo", role = Role.Button, onClick = acoes.abrirModelos).heightIn(min = 30.dp).padding(horizontal = 8.dp), Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
+                    Text(modelo, color = Cores.suave, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Icon(Icones.abaixo, null, Modifier.size(13.dp), Cores.suave)
+                }
+            }
+            BotaoRedondo(Icones.mais, "Nova conversa", ligado = comecou, aoTocar = acoes.nova)
+        }
+        Box(Modifier.weight(1f)) {
+            if (comecou) Conversa(tela, acoes) else Boasvindas(tela.estado, temChave, acoes) { rascunho.setTextAndPlaceCursorAtEnd(it); foco.requestFocus() }
+        }
+        Escrita(rascunho, tela.ocupado, foco, acoes)
     }
+    if (renomeando) PedirTexto("Renomear conversa", tela.titulo, "Salvar", 1, { renomeando = false }, acoes.renomear)
 }
+
+@Composable
+private fun Boasvindas(estado: Estado, temChave: Boolean, acoes: AcoesDaConversa, comecar: (String) -> Unit) =
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
+        BoxWithConstraints(Modifier.fillMaxWidth(), Alignment.Center) { NucleoVivo(estado, Modifier.size(min(maxWidth, 440.dp)), cumprimentar = true) }
+        Pontinhos()
+        Text(marca("Olá! Eu sou o "), Modifier.padding(top = 14.dp).semantics { heading() }, Cores.branco, fontSize = 26.sp, fontWeight = FontWeight.SemiBold)
+        Text("Seu assistente de IA avançado.\nComo posso te ajudar hoje?", Modifier.padding(16.dp, 8.dp), Cores.suave, fontSize = 16.sp, lineHeight = 23.sp, textAlign = TextAlign.Center)
+        if (!temChave) Row(Modifier.padding(16.dp, 6.dp).clip(RoundedCornerShape(18.dp)).background(Cores.aceso).clickable(role = Role.Button, onClick = acoes.abrirModelos).padding(18.dp, 13.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+            Icon(Icones.chave, null, Modifier.size(20.dp), Cores.branco); Text("Adicionar uma chave grátis para conversar", color = Cores.branco, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+        }
+        Column(Modifier.widthIn(max = 640.dp).padding(16.dp, 8.dp), Arrangement.spacedBy(10.dp)) {
+            for (par in atalhos.chunked(2)) Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp)) {
+                for (a in par) {
+                    val forma = RoundedCornerShape(16.dp)
+                    Column(Modifier.weight(1f).heightIn(min = 104.dp).clip(forma).background(Cores.vidro).border(1.dp, Cores.borda, forma).clickable(role = Role.Button) { comecar(a.comeco) }.padding(14.dp), Arrangement.spacedBy(5.dp)) {
+                        Icon(a.icone, null, Modifier.size(22.dp), Cores.violeta)
+                        Text(a.titulo, color = Cores.branco, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                        Text(a.texto, color = Cores.suave, fontSize = 13.sp, lineHeight = 17.sp)
+                    }
+                }
+            }
+        }
+    }
 
 /** Os pontos sob o núcleo, só enfeite da referência. */
 @Composable
-fun Pontinhos() = Row(horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = Alignment.CenterVertically) {
+private fun Pontinhos() = Row(horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = Alignment.CenterVertically) {
     listOf(4, 5, 8, 5, 4).forEachIndexed { i, lado -> Box(Modifier.size(lado.dp).clip(CircleShape).background(if (i == 2) Cores.violeta else Cores.borda)) }
 }
 
+@OptIn(FlowPreview::class)
 @Composable
-private fun Fichas(nomes: List<String>, escolhida: String?, aoTocar: (String) -> Unit) = Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(16.dp, 6.dp), Arrangement.spacedBy(8.dp)) {
-    val forma = RoundedCornerShape(24.dp)
-    for (nome in nomes) Box(Modifier.heightIn(min = 48.dp).clip(forma).background(if (nome == escolhida) Cores.roxo else Cores.cartao).border(1.dp, Cores.borda, forma).clickable { aoTocar(nome) }.padding(18.dp, 0.dp), Alignment.Center) {
-        Text(nome, color = Cores.branco, fontSize = 15.sp)
+private fun Conversa(tela: Tela, acoes: AcoesDaConversa) {
+    val lista = rememberLazyListState()
+    var corrigindo by remember { mutableStateOf<Mensagem?>(null) }
+    val total = tela.mensagens.size + if (tela.ocupado || tela.aviso != null) 1 else 0
+    val noFim = !lista.canScrollForward
+    LaunchedEffect(total) { if (total > 0) lista.animateScrollToItem(total - 1, 100_000) }
+    // Acompanha a resposta só se a pessoa já estava no fim. Quem subiu para ler não é puxado de volta.
+    LaunchedEffect(tela.escrevendo) { if (noFim && total > 0) lista.scrollToItem(total - 1, 100_000) }
+    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 14.dp), lista, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        itemsIndexed(tela.mensagens, key = { _, m -> m.id }) { i, m ->
+            if (m.papel == "user") MinhaFala(m, !tela.ocupado, { corrigindo = m }) { acoes.copiar(m.texto) }
+            else Resposta(m, i == tela.mensagens.lastIndex && !tela.ocupado, tela.estado, acoes)
+        }
+        if (tela.ocupado) item("escrevendo") {
+            Balao(vivo = true, tela.estado) {
+                if (tela.escrevendo.isNullOrBlank()) Text(tela.etapa, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, Cores.suave, fontSize = 16.sp)
+                else { TextoRico(tela.escrevendo, acoes.copiar); if (tela.etapa.isNotEmpty()) Text(tela.etapa, color = Cores.suave, fontSize = 14.sp) }
+            }
+        } else if (tela.aviso != null) item("aviso") {
+            Balao(vivo = true, Estado.ERRO) {
+                Text(tela.aviso.texto, Modifier.semantics { liveRegion = LiveRegionMode.Assertive }, Cores.branco, fontSize = 16.sp, lineHeight = 23.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    TextButton(acoes.refazer) { Text("Tentar de novo", color = Cores.lavanda, fontSize = 15.sp) }
+                    TextButton(acoes.abrirModelos) { Text("Ver modelos", color = Cores.lavanda, fontSize = 15.sp) }
+                }
+            }
+        }
+        item("folga") { Box(Modifier.size(4.dp)) }
+    }
+    corrigindo?.let { m -> PedirTexto("Editar mensagem", m.texto, "Enviar", 10, { corrigindo = null }) { acoes.corrigir(m, it) } }
+}
+
+private fun hora(quando: Long) = SimpleDateFormat("HH:mm", Locale.forLanguageTag("pt-BR")).format(Date(quando))
+
+@Composable
+private fun MinhaFala(m: Mensagem, podeEditar: Boolean, editar: () -> Unit, copiar: () -> Unit) = Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End) {
+    val forma = RoundedCornerShape(20.dp, 6.dp, 20.dp, 20.dp)
+    Column(Modifier.widthIn(max = 480.dp).padding(start = 48.dp).clip(forma).background(Cores.aceso).padding(15.dp, 11.dp), horizontalAlignment = Alignment.End) {
+        SelectionContainer { Text(m.texto, color = Cores.branco, fontSize = 16.sp, lineHeight = 23.sp) }
+        Text(hora(m.quando), color = Cores.lavanda, fontSize = 12.sp)
+    }
+    Row { BotaoSolto(Icones.copiar, "Copiar mensagem", aoTocar = copiar); BotaoSolto(Icones.lapis, "Editar mensagem", podeEditar, editar) }
+}
+
+@Composable
+private fun Resposta(m: Mensagem, ultima: Boolean, estado: Estado, acoes: AcoesDaConversa) = Balao(ultima, estado) {
+    SelectionContainer { TextoRico(m.texto, acoes.copiar) }
+    if (!m.inteira) Text("Resposta incompleta", color = Cores.suave, fontSize = 13.sp)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        BotaoSolto(Icones.copiar, "Copiar resposta") { acoes.copiar(m.texto) }
+        BotaoSolto(Icones.compartilhar, "Compartilhar resposta") { acoes.compartilhar(m.texto) }
+        if (ultima) BotaoSolto(Icones.refazer, "Refazer resposta", aoTocar = acoes.refazer)
+        Text(listOf(m.modelo, hora(m.quando)).filter { it.isNotEmpty() }.joinToString(" · "), Modifier.padding(start = 4.dp), Cores.suave, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** Fala do KouranAI. O núcleo vivo acompanha a mais recente; as antigas ficam só com o texto. */
+@Composable
+private fun Balao(vivo: Boolean, estado: Estado, conteudo: @Composable () -> Unit) = Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp)) {
+    Box(Modifier.size(52.dp)) { if (vivo) NucleoVivo(estado, Modifier.size(52.dp), compacto = true) }
+    val forma = RoundedCornerShape(6.dp, 20.dp, 20.dp, 20.dp)
+    Column(Modifier.widthIn(max = 640.dp).clip(forma).background(Cores.vidro).border(1.dp, Cores.borda, forma).padding(15.dp, 12.dp), Arrangement.spacedBy(8.dp)) { conteudo() }
+}
+
+@Composable
+private fun Escrita(rascunho: TextFieldState, ocupado: Boolean, foco: FocusRequester, acoes: AcoesDaConversa) {
+    val forma = RoundedCornerShape(28.dp)
+    Row(Modifier.fillMaxWidth().padding(12.dp, 8.dp).clip(forma).background(Cores.vidro).border(1.dp, Cores.borda, forma).padding(18.dp, 5.dp, 5.dp, 5.dp), Arrangement.spacedBy(8.dp), Alignment.Bottom) {
+        BasicTextField(
+            rascunho, Modifier.weight(1f).heightIn(min = 48.dp).padding(vertical = 13.dp).focusRequester(foco).semantics { contentDescription = "Mensagem" }, textStyle = TextStyle(Cores.branco, 16.sp, lineHeight = 22.sp),
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences), lineLimits = TextFieldLineLimits.MultiLine(1, 6), cursorBrush = SolidColor(Cores.violeta),
+            decorator = { campo -> Box { if (rascunho.text.isEmpty()) Text("Pergunte ao KouranAI…", color = Cores.suave, fontSize = 16.sp); campo() } },
+        )
+        if (ocupado) BotaoRedondo(Icones.parar, "Parar resposta", aceso = true, aoTocar = acoes.parar)
+        else BotaoRedondo(Icones.enviar, "Enviar", aceso = true, ligado = rascunho.text.isNotBlank()) { val texto = rascunho.text.toString(); rascunho.clearText(); acoes.enviar(texto) }
     }
 }

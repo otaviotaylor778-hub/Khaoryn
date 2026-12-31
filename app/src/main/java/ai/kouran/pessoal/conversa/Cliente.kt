@@ -1,0 +1,143 @@
+package ai.kouran.pessoal.conversa
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.job
+import kotlinx.coroutines.withContext
+import okhttp3.Call
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Response
+import org.json.JSONArray
+import org.json.JSONException
+import org.json.JSONObject
+import java.io.IOException
+import java.util.concurrent.TimeUnit
+import kotlin.coroutines.coroutineContext
+
+data class Fala(val papel: String, val texto: String)
+
+/** O que o catálogo do serviço diz de um modelo. {@code gratis} null quando ele não informa preço. */
+data class Oferta(val id: String, val gratis: Boolean?, val contexto: Int = 0, val ve: Boolean? = null)
+
+/**
+ * Fala com qualquer serviço no formato mais comum (Chat Completions). Todas as formas conhecidas de um serviço dizer
+ * "não" são reconhecidas aqui, inclusive as que chegam disfarçadas de resposta.
+ */
+class Cliente(base: OkHttpClient = padrao, private val primeiraPalavra: Long = 25_000) {
+    private val rede = base.newBuilder().readTimeout(primeiraPalavra, TimeUnit.MILLISECONDS).build()
+
+    suspend fun catalogo(endereco: String, chave: String): List<Oferta> = chamar(Request.Builder().url("$endereco/models").header("Authorization", "Bearer $chave").build()) { resposta ->
+        val linhas = JSONObject(corpo(resposta, 8_000_000)).optJSONArray("data") ?: throw Falha(Motivo.RECUSOU, "catálogo sem data")
+        (0 until linhas.length()).mapNotNull { linhas.optJSONObject(it)?.let(::oferta) }
+    }
+
+    /** {@code aoReceber} recebe o texto inteiro até agora. Devolve o texto final ou lança {@link Falha}. */
+    suspend fun conversar(endereco: String, chave: String, modelo: String, falas: List<Fala>, limite: Int = 0, aoReceber: suspend (String) -> Unit = {}): String {
+        val mensagens = JSONArray()
+        falas.forEach { mensagens.put(JSONObject().put("role", it.papel).put("content", it.texto)) }
+        val pedido = JSONObject().put("model", modelo).put("messages", mensagens).put("stream", true)
+        if (limite > 0) pedido.put("max_tokens", limite)
+        val montado = Request.Builder().url("$endereco/chat/completions").header("Authorization", "Bearer $chave").header("Accept", "text/event-stream, application/json")
+            .post(pedido.toString().toRequestBody(JSON)).build()
+        return chamar(montado) { resposta ->
+            // O Pollinations responde "sem saldo" como se fosse uma fala do modelo e avisa só neste cabeçalho.
+            resposta.header("X-Pollinations-Notice")?.let { throw Falha(if (it.contains("PERMISSION")) Motivo.DESLIGADO else Motivo.SEM_SALDO, it) }
+            if (resposta.header("Content-Type").orEmpty().startsWith("text/html")) throw Falha(Motivo.RECUSOU, "página no lugar da resposta")
+            val texto = StringBuilder()
+            if (resposta.header("Content-Type").orEmpty().startsWith("application/json")) {
+                texto.append(pedaco(JSONObject(corpo(resposta, 2_000_000)), "message"))
+            } else {
+                val fonte = resposta.body?.source() ?: throw Falha(Motivo.VAZIO)
+                var fim = false
+                try {
+                    while (!fim) {
+                        coroutineContext.ensureActive()
+                        val linha = fonte.readUtf8Line() ?: break
+                        if (!linha.startsWith("data:")) continue
+                        val dado = linha.substring(5).trim()
+                        if (dado == "[DONE]") { fim = true; continue }
+                        val evento = try { JSONObject(dado) } catch (ruim: JSONException) { throw Falha(Motivo.CAIU, "trecho ilegível") }
+                        val novo = pedaco(evento, "delta")
+                        if (novo.isNotEmpty()) { texto.append(novo); aoReceber(texto.toString()) }
+                        if (!evento.optJSONArray("choices")?.optJSONObject(0)?.optString("finish_reason").let { it.isNullOrEmpty() || it == "null" }) fim = true
+                    }
+                } catch (parou: IOException) {
+                    coroutineContext.ensureActive()
+                    if (parou is Falha) throw parou
+                    throw if (texto.isBlank()) Falha(Motivo.DEMOROU, parou.javaClass.simpleName) else Interrompida(texto.toString())
+                }
+                if (!fim) throw if (texto.isBlank()) Falha(Motivo.VAZIO, "terminou sem fim") else Interrompida(texto.toString())
+            }
+            texto.toString().trim().ifEmpty { throw Falha(Motivo.VAZIO) }
+        }
+    }
+
+    /** A conexão caiu, mas parte da resposta chegou. */
+    class Interrompida(val parte: String) : IOException(Motivo.CAIU.explicacao)
+
+    private fun pedaco(evento: JSONObject, onde: String): String {
+        val erro = evento.opt("error")
+        if (erro != null && erro != JSONObject.NULL) throw Falha(motivo((erro as? JSONObject)?.optInt("code") ?: 0, erro.toString()), erro.toString().take(300))
+        val conteudo = evento.optJSONArray("choices")?.optJSONObject(0)?.optJSONObject(onde)?.opt("content")
+        return conteudo as? String ?: ""
+    }
+
+    private fun oferta(linha: JSONObject): Oferta? {
+        val id = linha.optString("id").ifEmpty { return null }
+        val preco = linha.optJSONObject("pricing")
+        val cobra = preco?.keys()?.asSequence()?.any { preco.optString(it).toDoubleOrNull()?.let { valor -> valor > 0 } == true }
+        val pago = linha.optBoolean("paid_only") || linha.optBoolean("agent")
+        val entradas = (linha.optJSONObject("architecture")?.optJSONArray("input_modalities") ?: linha.optJSONArray("input_modalities"))?.toString()
+        return Oferta(id, if (pago) false else cobra?.not(), maxOf(linha.optInt("context_length"), linha.optInt("context_window")), entradas?.contains("image"))
+    }
+
+    private suspend fun <T> chamar(pedido: Request, ler: suspend (Response) -> T): T = withContext(Dispatchers.IO) {
+        val chamada = rede.newCall(pedido)
+        val vigia = coroutineContext.job.invokeOnCompletion(onCancelling = true) { chamada.cancel() }
+        try {
+            responder(chamada).use { resposta ->
+                if (!resposta.isSuccessful) {
+                    val texto = runCatching { corpo(resposta, 40_000) }.getOrDefault("")
+                    throw Falha(motivo(resposta.code, texto), "HTTP ${resposta.code} ${texto.take(200)}")
+                }
+                ler(resposta)
+            }
+        } catch (ruim: JSONException) {
+            throw Falha(Motivo.RECUSOU, "formato desconhecido")
+        } finally {
+            vigia.dispose()
+        }
+    }
+
+    private suspend fun responder(chamada: Call): Response = try { chamada.execute() } catch (erro: IOException) {
+        coroutineContext.ensureActive()
+        throw Falha(if (erro is java.net.SocketTimeoutException) Motivo.DEMOROU else Motivo.SEM_INTERNET, erro.javaClass.simpleName)
+    }
+
+    private fun corpo(resposta: Response, maximo: Long): String {
+        val fonte = resposta.body?.source() ?: return ""
+        fonte.request(maximo)
+        return fonte.buffer.readUtf8(minOf(maximo, fonte.buffer.size))
+    }
+
+    companion object {
+        private val JSON = "application/json; charset=utf-8".toMediaType()
+        val padrao: OkHttpClient by lazy { OkHttpClient.Builder().connectTimeout(12, TimeUnit.SECONDS).callTimeout(5, TimeUnit.MINUTES).build() }
+
+        fun motivo(codigo: Int, texto: String): Motivo {
+            val t = texto.lowercase()
+            return when {
+                codigo == 401 || t.contains("api key not valid") || t.contains("api_key_invalid") || t.contains("invalid api key") -> Motivo.CHAVE
+                codigo == 402 || t.contains("insufficient_quota") || t.contains("insufficient balance") || t.contains("limit: 0,") || t.contains("limit: 0\\n") || t.contains("requires more credits") -> Motivo.SEM_SALDO
+                codigo == 429 || t.contains("rate_limit") || t.contains("resource_exhausted") -> Motivo.LIMITE
+                codigo == 404 || codigo == 410 || t.contains("decommissioned") || t.contains("model_not_found") || t.contains("does not exist") -> Motivo.DESLIGADO
+                codigo == 403 -> Motivo.DESLIGADO
+                codigo >= 500 || t.contains("overloaded") -> Motivo.SOBRECARGA
+                else -> Motivo.RECUSOU
+            }
+        }
+    }
+}

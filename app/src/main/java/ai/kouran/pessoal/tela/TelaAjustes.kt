@@ -1,0 +1,54 @@
+package ai.kouran.pessoal.tela
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.maxLength
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import ai.kouran.pessoal.BuildConfig
+import ai.kouran.pessoal.Destino
+
+@Composable
+fun TelaAjustes(nome: String, guardarNome: (String) -> Unit, modelo: String, voltar: () -> Unit, ir: (Destino) -> Unit) {
+    val campo = rememberTextFieldState(nome)
+    var guardado by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding()) {
+        Cabecalho("Configurações", voltar)
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp), Arrangement.spacedBy(16.dp), Alignment.CenterHorizontally) {
+            Cartao("Seu perfil") {
+                Text("Como o KouranAI deve te chamar. O nome vai junto das perguntas para o modelo que responde.", color = Cores.suave, fontSize = 15.sp, lineHeight = 21.sp)
+                OutlinedTextField(campo, Modifier.fillMaxWidth(), label = { Text("Seu nome") }, lineLimits = TextFieldLineLimits.SingleLine, inputTransformation = InputTransformation.maxLength(40),
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words))
+                Button({ guardarNome(campo.text.toString().trim()); guardado = true }, Modifier.fillMaxWidth().heightIn(min = 50.dp)) { Text(if (guardado) "Nome guardado" else "Guardar nome") }
+            }
+            Cartao {
+                LinhaDeMenu(Icones.modelo, "Modelos de IA", modelo) { ir(Destino.MODELOS) }
+                LinhaDeMenu(Icones.celular, "Este aparelho", "Medições e diagnóstico") { ir(Destino.APARELHO) }
+            }
+            Text("KouranAI ${BuildConfig.VERSION_NAME}. Conversas e chaves ficam só neste celular.", color = Cores.suave, fontSize = 13.sp)
+        }
+    }
+}

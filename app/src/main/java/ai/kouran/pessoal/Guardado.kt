@@ -14,6 +14,11 @@ class Guardado(contexto: Context) {
         get() = dados.getString("anotacao", "").orEmpty()
         set(texto) = dados.edit { putString("anotacao", texto) }
 
+    /** Como o dono quer ser chamado. */
+    var nome
+        get() = dados.getString("nome", "").orEmpty()
+        set(texto) = dados.edit { putString("nome", texto) }
+
     /** Última medição completa deste celular. */
     var medicao
         get() = dados.getString("medicao", "").orEmpty()

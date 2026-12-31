@@ -1,0 +1,64 @@
+"""Conversa de ponta a ponta em um Android emulado, com um serviço de mentira nesta máquina."""
+import json, sys, threading, time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+sys.argv = [sys.argv[0], *sys.argv[1:3]]
+import importlib.util
+base = importlib.util.spec_from_file_location("apoio", __file__.replace("conversar", "apoio")); a = importlib.util.module_from_spec(base); base.loader.exec_module(a)
+a.APP, a.FOTOS = "ai.kouran.pessoal.prova", sys.argv[2]
+RESPOSTA = "## Pronto\n\nIsto é uma **resposta** com lista:\n\n- primeiro item\n- segundo item\n\n```python\nprint('oi')\n```\n\nFim da resposta."
+pedidos, modo = [], {"falha": None}
+
+
+class Servico(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+    def log_message(self, *_): pass
+    def manda(self, codigo, corpo, **cabecalhos):
+        self.send_response(codigo)
+        for k, v in {"Content-Type": "application/json", "Content-Length": str(len(corpo)), **{k.replace("_", "-"): v for k, v in cabecalhos.items()}}.items(): self.send_header(k, v)
+        self.end_headers(); self.wfile.write(corpo)
+    def do_GET(self): self.manda(200, json.dumps({"data": [{"id": "melhor-70b"}, {"id": "reserva-8b"}, {"id": "caro", "pricing": {"prompt": "0.1"}}]}).encode())
+    def do_POST(self):
+        p = json.loads(self.rfile.read(int(self.headers["Content-Length"]))); pedidos.append(p)
+        if p["model"] == "melhor-70b" and modo["falha"] == "saldo": return self.fala("This request needs about $0.9251 available.", X_Pollinations_Notice="INSUFFICIENT_BALANCE")
+        if modo["falha"] == "tudo": return self.manda(503, b"{}")
+        self.fala("ok" if "palavra: ok" in p["messages"][-1]["content"] else RESPOSTA if modo["falha"] != "lento" else "devagar " * 200)
+    def fala(self, texto, **cabecalhos):
+        self.send_response(200); self.send_header("Content-Type", "text/event-stream"); self.send_header("Connection", "close")
+        for k, v in cabecalhos.items(): self.send_header(k.replace("_", "-"), v)
+        self.end_headers()
+        try:
+            for i in range(0, len(texto), 12):
+                self.wfile.write(("data: " + json.dumps({"choices": [{"delta": {"content": texto[i:i + 12]}}]}) + "\n\n").encode()); self.wfile.flush(); time.sleep(.08)
+            self.wfile.write(b"data: [DONE]\n\n")
+        except OSError: pass
+        self.close_connection = True
+
+
+servidor = ThreadingHTTPServer(("0.0.0.0", 8099), Servico); threading.Thread(target=servidor.serve_forever, daemon=True).start()
+
+
+def perguntar(texto): a.tocar("Mensagem"); time.sleep(1); a.escrever(texto, "Mensagem"); a.tocar("Enviar")
+
+
+a.adb("install", sys.argv[1]); a.abrir(); time.sleep(4); a.foto("a-inicio")
+a.tocar("Adicionar uma chave grátis para conversar"); a.tocar("Chave de API"); time.sleep(1)
+a.adb("shell", "input", "text", "prova-abc"); time.sleep(1); a.tocar("Adicionar e testar")
+a.achar("2 modelos grátis funcionam", espera=20); a.foto("b-modelos")
+assert "caro" not in [p["model"] for p in pedidos], "o modelo pago não pode ser chamado"
+a.tocar("Voltar"); time.sleep(2)
+
+perguntar("oi kouran"); a.achar("Fim da resposta", espera=25); time.sleep(2); a.foto("c-resposta")
+modo["falha"] = "saldo"; antes = len(pedidos)
+perguntar("de novo"); time.sleep(9)
+usados = [p["model"] for p in pedidos[antes:]]
+assert usados == ["melhor-70b", "reserva-8b"], f"deveria trocar sozinho: {usados}"
+assert not any("0.9251" in (n.get("text") or "") for n in a.tela()), "aviso de saldo apareceu como resposta"
+assert [m["role"] for m in pedidos[-1]["messages"]] == ["system", "user", "assistant", "user"], "o contexto deve ir junto"
+
+modo["falha"] = "tudo"; perguntar("falha geral"); a.achar("Tentar de novo", espera=20); a.foto("d-falha")
+a.tempo_passa()
+a.abrir(); a.tocar("Abrir menu"); time.sleep(1.5); a.foto("e-menu"); a.tocar("oi kouran"); time.sleep(2)
+a.achar("oi kouran"); a.tocar("Abrir menu"); time.sleep(1); a.tocar("Opções de oi kouran"); a.tocar("Apagar"); time.sleep(1); a.foto("f-confirmar"); a.tocar("Apagar"); time.sleep(1)
+a.achar("Suas conversas aparecem aqui.")
+print("::notice title=Prova da conversa::Chave, teste dos modelos, resposta, troca após aviso de saldo, falha geral, histórico, exclusão com a janela do app.")

@@ -1,10 +1,18 @@
 package ai.kouran.pessoal
 
 import android.app.Application
+import ai.kouran.pessoal.conversa.Banco
+import ai.kouran.pessoal.conversa.Cerebro
+import ai.kouran.pessoal.conversa.Cliente
+import ai.kouran.pessoal.conversa.Cofre
+import ai.kouran.pessoal.conversa.Modelos
 
 class Kouran : Application() {
     lateinit var guardado: Guardado
         private set
+
+    val modelos by lazy { Modelos(Cofre(this, "chaves"), Cliente()) }
+    val cerebro by lazy { Cerebro(Banco(this), modelos) { guardado.nome } }
 
     override fun onCreate() {
         super.onCreate()
