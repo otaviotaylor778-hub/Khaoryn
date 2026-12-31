@@ -41,10 +41,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        roteiro: [instalar, conversar]
+        roteiro: [instalar, conversar, guardar]
         include:
           - {roteiro: instalar, comando: instalar_e_atualizar.py saida/p1.apk saida/p2.apk saida/outra.apk fotos, memoria: 3072M}
           - {roteiro: conversar, comando: conversar.py saida/prova.apk fotos, memoria: 5120M}
+          - {roteiro: guardar, comando: guardar.py saida/prova.apk fotos, memoria: 3072M}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions: {contents: write}

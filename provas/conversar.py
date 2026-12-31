@@ -1,60 +1,14 @@
 """Conversa de ponta a ponta em um Android emulado, com um serviço de mentira nesta máquina."""
-import base64, datetime, json, os, struct, sys, zlib, threading, time
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-
-sys.argv = [sys.argv[0], *sys.argv[1:3]]
-import importlib.util
-base = importlib.util.spec_from_file_location("apoio", __file__.replace("conversar", "apoio")); a = importlib.util.module_from_spec(base); base.loader.exec_module(a)
-a.APP, a.FOTOS = "ai.kouran.pessoal.prova", sys.argv[2]
-RESPOSTA = "## Pronto\n\nIsto é uma **resposta** com lista:\n\n- primeiro item\n- segundo item\n\n```python\nprint('oi')\n```\n\nFim da resposta."
-pedidos, vozes, desenhos, modo = [], [], [], {"falha": None}
+import importlib.util, os, sys, time
 
 
-def png(lado=256):
-    linhas = b"".join(b"\0" + b"".join(bytes((x, 40, y)) for x in range(lado)) for y in range(lado))
-    def parte(n, d): return struct.pack(">I", len(d)) + n + d + struct.pack(">I", zlib.crc32(n + d))
-    return b"\x89PNG\r\n\x1a\n" + parte(b"IHDR", struct.pack(">IIBBBBB", lado, lado, 8, 2, 0, 0, 0)) + parte(b"IDAT", zlib.compress(linhas)) + parte(b"IEND", b"")
+def trazer(nome):
+    p = importlib.util.spec_from_file_location(nome, os.path.join(os.path.dirname(os.path.abspath(__file__)), nome + ".py")); m = importlib.util.module_from_spec(p); p.loader.exec_module(m)
+    return m
 
 
-DESENHO = png()
-
-
-class Servico(BaseHTTPRequestHandler):
-    protocol_version = "HTTP/1.1"
-    def log_message(self, *_): pass
-    def manda(self, codigo, corpo, **cabecalhos):
-        self.send_response(codigo)
-        for k, v in {"Content-Type": "application/json", "Content-Length": str(len(corpo)), **{k.replace("_", "-"): v for k, v in cabecalhos.items()}}.items(): self.send_header(k, v)
-        self.end_headers(); self.wfile.write(corpo)
-    def do_GET(self):
-        if "/rss/" in self.path: return self.manda(200, "<rss><item><title>Manchete de prova</title><link>https://exemplo.com/n</link><pubDate>hoje</pubDate></item></rss>".encode(), Content_Type="application/xml")
-        if "/generate/check" in self.path: return self.manda(200, b'{"done": true, "is_possible": true}')
-        if "/generate/status" in self.path: return self.manda(200, json.dumps({"generations": [{"img": base64.b64encode(DESENHO).decode(), "censored": False}]}).encode())
-        if not self.path.endswith("/models"): return self.manda(404, b"{}")
-        self.manda(200, json.dumps({"data": [{"id": "melhor-70b"}, {"id": "reserva-8b"}, {"id": "caro", "pricing": {"prompt": "0.1"}}]}).encode())
-    def do_POST(self):
-        corpo = self.rfile.read(int(self.headers["Content-Length"]))
-        if self.path.endswith("/audio/transcriptions"): vozes.append(len(corpo)); return self.manda(200, '{"text": "pergunta falada"}'.encode())
-        if "/generate/async" in self.path: desenhos.append(json.loads(corpo)); return self.manda(202, b'{"id": "abc"}')
-        p = json.loads(corpo)
-        if p["model"] == "groq/compound-mini": return self.manda(429, b"{}")
-        pedidos.append(p)
-        if p["model"] == "melhor-70b" and modo["falha"] == "saldo": return self.fala("This request needs about $0.9251 available.", X_Pollinations_Notice="INSUFFICIENT_BALANCE")
-        if modo["falha"] == "tudo": return self.manda(503, b"{}")
-        self.fala("[[usar: lembrete | " + (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(minutes=2)).strftime("%Y-%m-%d %H:%M") + " | beber agua]]" if p["messages"][-1]["content"] == "me lembre de beber agua" else "Pronto, marquei." if "Resultado de lembrete" in p["messages"][-1]["content"] else "[[usar: calcular | 12 * 12]]" if p["messages"][-1]["content"] == "quanto da a conta" else "A conta deu " + p["messages"][-1]["content"].split("= ")[1].split()[0] if "Resultado de calcular" in p["messages"][-1]["content"] else "ok" if "palavra: ok" in p["messages"][-1]["content"] else "Que nome bonito!\n\n[[lembrar: Tem uma gata chamada Lua]]" if "gata" in p["messages"][-1]["content"] else RESPOSTA if modo["falha"] != "lento" else "devagar " * 200)
-    def fala(self, texto, **cabecalhos):
-        self.send_response(200); self.send_header("Content-Type", "text/event-stream"); self.send_header("Connection", "close")
-        for k, v in cabecalhos.items(): self.send_header(k.replace("_", "-"), v)
-        self.end_headers()
-        try:
-            for i in range(0, len(texto), 12):
-                self.wfile.write(("data: " + json.dumps({"choices": [{"delta": {"content": texto[i:i + 12]}}]}) + "\n\n").encode()); self.wfile.flush(); time.sleep(.08)
-            self.wfile.write(b"data: [DONE]\n\n")
-        except OSError: pass
-        self.close_connection = True
-
-
-servidor = ThreadingHTTPServer(("0.0.0.0", 8099), Servico); threading.Thread(target=servidor.serve_forever, daemon=True).start()
+a = trazer("apoio"); a.APP, a.FOTOS = "ai.kouran.pessoal.prova", sys.argv[2]
+s = trazer("servico"); pedidos, vozes, desenhos, modo = s.pedidos, s.vozes, s.desenhos, s.modo
 
 
 def perguntar(texto): a.tocar("Mensagem"); time.sleep(1); a.escrever(texto, "Mensagem"); a.tocar("Enviar")
