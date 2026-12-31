@@ -12,13 +12,21 @@ s = trazer("servico"); pedidos, vozes, desenhos, modo = s.pedidos, s.vozes, s.de
 
 
 def perguntar(texto): a.tocar("Mensagem"); time.sleep(1); a.escrever(texto, "Mensagem"); a.tocar("Enviar")
-def senha(campo, texto): a.tocar(campo); time.sleep(1.5); a.adb("shell", "input", "text", texto); time.sleep(1); a.adb("shell", "input", "keyevent", "111"); time.sleep(1)
+def senha(campo, texto):
+    for _ in range(4):
+        a.esconder_teclado(); a.tocar(campo); time.sleep(1.5); a.adb("shell", "input", "keyevent", "123", *["67"] * 14); a.adb("shell", "input", "text", texto); time.sleep(1.5)
+        cheio = [len(n.get("text") or "") for n in a.tela() if n.get("password") == "true"]
+        if len(texto) in cheio and (campo != "Repita a senha" or cheio.count(len(texto)) == 2): a.esconder_teclado(); return
+    a.foto("falha-senha"); raise SystemExit(f"a senha não entrou em {campo}: {cheio}")
+
+
 def botao_do_android(*nomes, espera=25):
     fim = time.time() + espera
     while time.time() < fim:
         for n in a.tela():
             if (n.get("text") or "").lower() in nomes or (n.get("content-desc") or "").lower() in nomes: a.tocar(n.get("text") or n.get("content-desc")); return
         time.sleep(1)
+    a.foto("falha-android")
     raise SystemExit(f"o Android não mostrou {nomes}: " + ", ".join(n.get("text") for n in a.tela() if n.get("text")))
 
 
@@ -43,7 +51,7 @@ if copia is None:
     botao_do_android("show roots", "mostrar raízes"); botao_do_android("downloads"); time.sleep(2); copia = next(n.get("text") for n in a.tela() if (n.get("text") or "").startswith("KouranAI-"))
 a.tocar(copia); time.sleep(2)
 senha("Senha usada na cópia", "errada123"); a.tocar("Substituir pelo que está na cópia"); a.achar("Senha errada", espera=30)
-a.tocar("Senha usada na cópia"); a.adb("shell", "input", "keyevent", "123", *["67"] * 14); senha("Senha usada na cópia", "segredo123"); a.tocar("Substituir pelo que está na cópia"); time.sleep(12)
+senha("Senha usada na cópia", "segredo123"); a.tocar("Substituir pelo que está na cópia"); time.sleep(12)
 a.abrir(); a.abrir_ate("Abrir menu", "Memória"); a.achar("lembre que moro na Bahia"); a.foto("q-de-volta"); a.abrir_ate("Memória", "Usar a memória"); a.achar("moro na Bahia"); a.tocar("Voltar")
 antes = len(pedidos); perguntar("oi"); time.sleep(8); assert len(pedidos) > antes, "a chave deveria voltar junto"
 

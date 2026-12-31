@@ -68,7 +68,7 @@ fun TemaKouran(conteudo: @Composable () -> Unit) {
     MaterialTheme(
         colorScheme = darkColorScheme(
             primary = Cores.roxo, onPrimary = Cores.branco, secondary = Cores.violeta, background = Cores.fundo, onBackground = Cores.branco, surface = Cores.cartao,
-            onSurface = Cores.branco, onSurfaceVariant = Cores.suave, outline = Cores.borda, surfaceContainerHigh = Cores.cartaoAlto, error = Cores.perigo,
+            onSurface = Cores.branco, onSurfaceVariant = Cores.suave, outline = Color(0xFF8B78B5), surfaceContainerHigh = Cores.cartaoAlto, error = Cores.perigo,
         ),
         typography = Typography(
             displaySmall = base.displaySmall.inter(), headlineMedium = base.headlineMedium.inter(), headlineSmall = base.headlineSmall.inter(), titleLarge = base.titleLarge.inter(),

@@ -51,12 +51,22 @@ def tocar(texto):
     time.sleep(1.5)
 
 
+def tem(texto): return any(texto in (n.get("text"), n.get("content-desc")) for n in tela())
+
+
 def abrir_ate(botao, aparece):
-    """Toca no botão até a próxima tela aparecer. No Android emulado um toque às vezes se perde."""
+    """Toca no botão até a próxima tela aparecer. No Android emulado um toque às vezes se perde ou demora."""
     for _ in range(4):
-        tocar(botao); time.sleep(1.5)
-        if any(aparece in (n.get("text"), n.get("content-desc")) for n in tela()): return
+        if tem(botao): tocar(botao)
+        for _ in range(4):
+            if tem(aparece): return
+            time.sleep(1.5)
+    foto("falha-toque")
     raise SystemExit(f"{botao} não abriu {aparece}")
+
+
+def esconder_teclado():
+    if "mInputShown=true" in adb("shell", "dumpsys", "input_method"): adb("shell", "input", "keyevent", "4"); time.sleep(1.5)
 
 
 def escrever(texto, campo=None):
