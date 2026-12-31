@@ -17,17 +17,14 @@ def tela():
         bruto = subprocess.run(["adb", "exec-out", "cat", "/sdcard/t.xml"], capture_output=True).stdout.decode("utf-8", "replace")
         if bruto.startswith("<?xml"):
             nos = list(ET.fromstring(bruto).iter("node"))
-            espera = next((n for n in nos if n.get("text") == "Wait"), None)  # o emulador, sem placa gráfica, às vezes reclama
+            espera = next((n for n in nos if n.get("text") in ("Wait", "Aguardar")), None)  # o emulador, sem placa gráfica, às vezes reclama
             if espera is None: return nos
             x1, y1, x2, y2 = map(int, re.findall(r"\d+", espera.get("bounds")))
             adb("shell", "input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2))
         time.sleep(2)
     foto("falha-tela")
     print(adb("shell", "uiautomator", "dump", "/sdcard/t.xml", ok=False)[-500:])
-    print("\n".join(l for l in adb("logcat", "-d", "-t", "4000", ok=False).splitlines() if re.search(r"AndroidRuntime|ANR|kouran|Kouran|Skipped|DEBUG", l))[-7000:])
-    print(adb("shell", "top", "-b", "-n", "1", "-H", "-m", "12", ok=False)[-1800:])
-    pid = adb("shell", "pidof", APP, ok=False).strip()
-    if pid: adb("root", ok=False); time.sleep(3); print(adb("shell", "debuggerd", "-j", pid, ok=False)[:6000])
+    print("\n".join(l for l in adb("logcat", "-d", "-t", "4000", ok=False).splitlines() if re.search(r"AndroidRuntime|ANR|kouran|Kouran|DEBUG", l))[-7000:])
     raise SystemExit("A tela não pôde ser lida.")
 
 
