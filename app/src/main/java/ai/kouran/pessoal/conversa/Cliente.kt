@@ -1,8 +1,10 @@
 package ai.kouran.pessoal.conversa
 
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.Call
 import okhttp3.MediaType.Companion.toMediaType
@@ -96,7 +98,7 @@ class Cliente(base: OkHttpClient = padrao, private val primeiraPalavra: Long = 2
 
     private suspend fun <T> chamar(pedido: Request, ler: suspend (Response) -> T): T = withContext(Dispatchers.IO) {
         val chamada = rede.newCall(pedido)
-        val vigia = coroutineContext.job.invokeOnCompletion(onCancelling = true) { chamada.cancel() }
+        val vigia = launch(start = CoroutineStart.UNDISPATCHED) { try { awaitCancellation() } finally { chamada.cancel() } }
         try {
             responder(chamada).use { resposta ->
                 if (!resposta.isSuccessful) {
@@ -108,7 +110,7 @@ class Cliente(base: OkHttpClient = padrao, private val primeiraPalavra: Long = 2
         } catch (ruim: JSONException) {
             throw Falha(Motivo.RECUSOU, "formato desconhecido")
         } finally {
-            vigia.dispose()
+            vigia.cancel()
         }
     }
 
