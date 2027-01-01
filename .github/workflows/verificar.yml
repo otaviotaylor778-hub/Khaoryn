@@ -7,7 +7,7 @@ on:
       saida_de: {description: 'Prova de novo os APKs desta execução, sem compilar', required: false, type: string}
       so: {description: 'Só este roteiro', required: false, type: string}
 permissions: {contents: read}
-concurrency: {group: "${{ github.workflow }}-${{ github.ref }}", cancel-in-progress: true}
+concurrency: {group: "${{ github.workflow }}-${{ github.ref }}-${{ inputs.so }}", cancel-in-progress: true}
 jobs:
   compilar:
     if: ${{ !inputs.saida_de }}
