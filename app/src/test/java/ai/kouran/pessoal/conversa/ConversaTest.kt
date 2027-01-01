@@ -207,7 +207,7 @@ class ConversaTest {
         // Guardado, e sem repetir prova em dia.
         val outro = Modelos(guarda, cliente, relogio = { hora }, fichario = fichario).also { it.abrir() }; assertEquals("gpt-maos", outro.fila(Pedido.TAREFA).first().second.id)
         pedidos.clear(); outro.varrer(passo = 0); assertEquals(0, pedidos.size); hora += 8L * 86_400_000
-        // Um modelo novo no serviço é descoberto e examinado sozinho.
-        catalogo = """{"data":[{"id":"gpt-falador"},{"id":"gpt-maos"}]}"""; outro.varrer(passo = 0); assertEquals(setOf("gpt-falador", "gpt-maos"), outro.contas.value.single().modelos.map { it.id }.toSet()); assertEquals(10, pedidos.size)
+        // O que saiu do serviço sai da lista, e a prova da semana se repete.
+        catalogo = """{"data":[{"id":"gpt-falador"},{"id":"gpt-maos"}]}"""; m.varrer(passo = 0); assertEquals(setOf("gpt-falador", "gpt-maos"), m.contas.value.single().modelos.map { it.id }.toSet()); assertEquals(10, pedidos.size)
     }
 }

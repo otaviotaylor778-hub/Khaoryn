@@ -232,6 +232,7 @@ class Modelos(private val cofre: Guarda, private val cliente: Cliente, private v
 
     /** Lê o catálogo e testa cada modelo grátis com um pedido mínimo. {@code andamento} recebe feitos e total. */
     suspend fun ligar(servico: Servico, chave: String, andamento: (Int, Int) -> Unit = { _, _ -> }): Conta {
+        ligados[servico.id] = servico
         val (ofertas, outros) = cliente.catalogo(servico.endereco, chave).distinctBy { it.id }.partition { Escolha.conversa(it.id) }
         if (ofertas.isEmpty()) throw Falha(Motivo.NENHUM, "catálogo vazio")
         val (gratis, cobram) = ofertas.partition(servico.gratis)
@@ -327,7 +328,9 @@ class Modelos(private val cofre: Guarda, private val cliente: Cliente, private v
     /** O primeiro da fila de cada trabalho: é quem vai responder na próxima mensagem. */
     fun melhores(): Map<Funcao, Pair<Conta, Modelo>> = if (fixo.value.isNotEmpty()) emptyMap() else Funcao.entries.mapNotNull { f -> fila(f.pedido).firstOrNull()?.let { f to it } }.toMap()
 
-    private fun servicoDe(c: Conta) = Servico.de(c.servico) ?: Servico.pela(c.chave)?.takeIf { it.id == c.servico } ?: Servico.informado(c.endereco, true)
+    /** Serviços ligados nesta sessão. Um informado pelo dono pode não estar na lista dos conhecidos. */
+    private val ligados = ConcurrentHashMap<String, Servico>()
+    private fun servicoDe(c: Conta) = ligados[c.servico] ?: Servico.de(c.servico) ?: Servico.pela(c.chave)?.takeIf { it.id == c.servico } ?: Servico.informado(c.endereco, true)
     private fun examinaveis(c: Conta) = c.modelos.filter { it.situacao != Situacao.PAGO && it.situacao != Situacao.OUTRO && (!it.credito || c.usaCredito) }
     private fun vencida(c: Conta, m: Modelo, antes: Long) = (boletins.value[chaveDe(c, m)]?.quando ?: 0) < antes
     /** Quantos modelos ainda não têm prova em dia, e de quantos. */
