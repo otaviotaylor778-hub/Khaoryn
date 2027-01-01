@@ -50,6 +50,7 @@ import androidx.core.content.IntentCompat
 import ai.kouran.pessoal.anexo.Anexo
 import ai.kouran.pessoal.anexo.NaoAbriu
 import ai.kouran.pessoal.conversa.Falha
+import ai.kouran.pessoal.conversa.Motivo
 import ai.kouran.pessoal.fora.NucleoFlutuante
 import ai.kouran.pessoal.conversa.Servico
 import ai.kouran.pessoal.conversa.Situacao
@@ -224,21 +225,25 @@ open class TelaPrincipal : ComponentActivity() {
         fun ligar(servico: Servico, chave: String) {
             verificacao = Verificacao(servico.nome, rodando = true)
             linha.launch {
-                val texto = try {
+                verificacao = try {
                     val conta = app.modelos.ligar(servico, chave) { feitos, total -> verificacao = verificacao.copy(feitos = feitos, total = total) }
                     val bons = conta.modelos.count { it.situacao == Situacao.FUNCIONA }
-                    if (bons > 0) "${servico.nome}: $bons modelos grátis funcionam." else "${servico.nome}: a chave entrou, mas nenhum modelo grátis respondeu."
+                    val pagos = conta.modelos.count { it.situacao == Situacao.PAGO }
+                    Verificacao(avisar = true, texto = if (bons > 0) "${servico.nome}: $bons modelos grátis funcionam." else if (pagos == conta.modelos.size) "${servico.nome}: a chave entrou, mas este serviço cobra por todos os modelos. Eu não uso nenhum sozinho. Para usar um, toque nele na lista."
+                        else "${servico.nome}: a chave entrou, mas nenhum modelo grátis respondeu agora. Toque em “Testar de novo” mais tarde.")
                 } catch (parou: CancellationException) { throw parou
-                } catch (falha: Falha) { "${servico.nome}: ${falha.motivo.explicacao}"
-                } catch (erro: Exception) { "${servico.nome}: não consegui guardar a chave." }
-                verificacao = Verificacao(texto = texto)
+                } catch (falha: Falha) { Verificacao(avisar = true, entrou = false, tecnico = falha.tecnico.replace(chave, "…").take(180), texto = "${servico.nome}: " + if (falha.motivo == Motivo.CHAVE) "o serviço recusou a chave. Crie outra em ${servico.pegarEm.ifEmpty { "sua conta" }} e copie inteira." else falha.motivo.explicacao)
+                } catch (erro: Exception) { Verificacao(avisar = true, entrou = false, tecnico = erro.javaClass.simpleName, texto = "${servico.nome}: não consegui guardar a chave.") }
             }
         }
         val doCelular by app.locais.andamento.collectAsState()
-        TelaModelos(contas, fixado, verificacao, abriu, { ModelosNoCelular(doCelular, fixado, app.locais, app.modelos) }, voltar, { chave ->
+        TelaModelos(contas, fixado, verificacao, abriu, { ModelosNoCelular(doCelular, fixado, app.locais, app.modelos) }, voltar, { bruta ->
+            val chave = Servico.limpar(bruta)
             val servico = Servico.pela(chave)
-            if (servico == null) verificacao = Verificacao(texto = "Não reconheci esta chave. Aceito: " + Servico.TODOS.joinToString { it.nome } + ".") else ligar(servico, chave)
-        }, { conta -> Servico.de(conta.servico)?.let { ligar(it, conta.chave) } }, { app.modelos.remover(it) }) { conta, m -> app.modelos.fixar(conta, m) }
+            if (chave.length < 8) verificacao = Verificacao(avisar = true, entrou = false, texto = "Não há uma chave copiada. Copie a chave no site do serviço e volte aqui.")
+            else if (servico == null) verificacao = Verificacao(semServico = chave) else ligar(servico, chave)
+        }, { conta -> ligar(Servico.de(conta.servico) ?: Servico.informado(conta.endereco, true) ?: return@TelaModelos, conta.chave) }, { app.modelos.remover(it) },
+            { getSystemService(ClipboardManager::class.java).primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(this)?.toString().orEmpty() }, ::ligar, { verificacao = verificacao.copy(avisar = false, semServico = "") }) { conta, m -> app.modelos.fixar(conta, m) }
     }
 
     private fun copiar(texto: String) = getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("KouranAI", texto))

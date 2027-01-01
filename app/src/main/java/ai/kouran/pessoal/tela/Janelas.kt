@@ -49,6 +49,14 @@ fun Confirmacao(texto: String, responder: (Boolean) -> Unit) = Janela("Posso faz
     Botoes("Pode", false, { responder(false) }) { responder(true) }
 }
 
+/** Um resultado que precisa ser visto, mesmo com o teclado aberto. {@code tecnico} ajuda a descobrir a causa. */
+@Composable
+fun Recado(titulo: String, texto: String, tecnico: String, fechar: () -> Unit) = Janela(titulo, fechar) {
+    Text(texto, color = Cores.branco, fontSize = 16.sp, lineHeight = 23.sp)
+    if (tecnico.isNotEmpty()) Text("Detalhe: $tecnico", color = Cores.suave, fontSize = 13.sp, lineHeight = 18.sp)
+    Button(fechar, Modifier.fillMaxWidth().heightIn(min = 50.dp)) { Text("Entendi") }
+}
+
 @Composable
 fun PedirTexto(titulo: String, inicial: String, sim: String, linhas: Int, fechar: () -> Unit, aoConfirmar: (String) -> Unit) = Janela(titulo, fechar) {
     val campo = rememberTextFieldState(inicial)
@@ -58,7 +66,7 @@ fun PedirTexto(titulo: String, inicial: String, sim: String, linhas: Int, fechar
 }
 
 @Composable
-private fun Janela(titulo: String, fechar: () -> Unit, conteudo: @Composable () -> Unit) = Dialog(fechar) {
+fun Janela(titulo: String, fechar: () -> Unit, conteudo: @Composable () -> Unit) = Dialog(fechar) {
     val forma = RoundedCornerShape(24.dp)
     Column(Modifier.fillMaxWidth().clip(forma).background(Cores.vidro).border(1.dp, Cores.roxo, forma).padding(22.dp), Arrangement.spacedBy(16.dp)) {
         Text(titulo, color = Cores.branco, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)

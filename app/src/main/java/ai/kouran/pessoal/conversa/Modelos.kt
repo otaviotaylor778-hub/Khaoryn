@@ -25,17 +25,37 @@ class Servico(val id: String, val nome: String, val endereco: String, private va
 
     companion object {
         val TODOS = listOf(
-            Servico("gemini", "Google Gemini", "https://generativelanguage.googleapis.com/v1beta/openai", Regex("(AIza|AQ\\.)[\\w.-]{20,}"), "aistudio.google.com/apikey") { it.gratis != false },
-            Servico("groq", "Groq", "https://api.groq.com/openai/v1", Regex("gsk_\\w{20,}"), "console.groq.com/keys") { it.gratis != false },
+            Servico("gemini", "Google Gemini", "https://generativelanguage.googleapis.com/v1beta/openai", Regex("(AIza|AQ\\.)[\\w.~+/=-]{20,}"), "aistudio.google.com/apikey") { it.gratis != false },
+            Servico("groq", "Groq", "https://api.groq.com/openai/v1", Regex("gsk_[\\w-]{20,}"), "console.groq.com/keys") { it.gratis != false },
             Servico("openrouter", "OpenRouter", "https://openrouter.ai/api/v1", Regex("sk-or-[\\w-]{20,}"), "openrouter.ai/keys") { it.id.endsWith(":free") },
-            Servico("cerebras", "Cerebras", "https://api.cerebras.ai/v1", Regex("csk-\\w{20,}"), "cloud.cerebras.ai") { it.gratis != false },
+            Servico("cerebras", "Cerebras", "https://api.cerebras.ai/v1", Regex("csk-[\\w-]{20,}"), "cloud.cerebras.ai") { it.gratis != false },
             Servico("nvidia", "NVIDIA", "https://integrate.api.nvidia.com/v1", Regex("nvapi-[\\w-]{20,}"), "build.nvidia.com") { it.gratis != false },
-            Servico("pollinations", "Pollinations", "https://gen.pollinations.ai/v1", Regex("sk_\\w{16,}"), "enter.pollinations.ai") { it.gratis == true },
+            Servico("pollinations", "Pollinations", "https://gen.pollinations.ai/v1", Regex("sk_[\\w-]{16,}"), "enter.pollinations.ai") { it.gratis == true },
             Servico("mistral", "Mistral", "https://api.mistral.ai/v1", Regex("\\w{32}"), "console.mistral.ai") { it.gratis != false },
         )
-        fun de(id: String) = TODOS.firstOrNull { it.id == id }
+        /** Serviços que o app conhece mas cuja chave não dá para reconhecer, ou que não são grátis. */
+        val OUTROS = listOf(
+            Servico("huggingface", "Hugging Face", "https://router.huggingface.co/v1", Regex("hf_\\w{20,}"), "huggingface.co/settings/tokens") { it.gratis == true },
+            Servico("github", "GitHub Models", "https://models.github.ai/inference", Regex("(github_pat_|ghp_)\\w{20,}"), "github.com/settings/tokens") { it.gratis != false },
+            Servico("sambanova", "SambaNova", "https://api.sambanova.ai/v1", Regex("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"), "cloud.sambanova.ai/apis") { it.gratis != false },
+            Servico("openai", "OpenAI", "https://api.openai.com/v1", Regex("sk-(proj|svcacct)-[\\w-]{20,}"), "platform.openai.com/api-keys") { it.gratis == true },
+            Servico("xai", "xAI", "https://api.x.ai/v1", Regex("xai-\\w{20,}"), "console.x.ai") { it.gratis == true },
+            Servico("deepseek", "DeepSeek", "https://api.deepseek.com/v1", Regex("sk-[0-9a-f]{32}"), "platform.deepseek.com/api_keys") { it.gratis == true },
+        )
+
+        /** Um serviço que o dono informou pelo endereço. {@code livre} é a palavra dele de que não cobra. */
+        fun informado(endereco: String, livre: Boolean): Servico? {
+            val url = endereco.trim().trimEnd('/').removeSuffix("/chat/completions").let { if ("://" in it) it else "https://$it" }
+            val casa = runCatching { java.net.URI(url) }.getOrNull()?.takeIf { it.scheme == "https" && it.host?.contains('.') == true } ?: return null
+            return Servico("outro-${casa.host}", casa.host, url, Regex("(?!)"), "") { if (livre) it.gratis != false else it.gratis == true }
+        }
+
+        /** Tira o que costuma vir junto ao copiar: espaços, quebras, aspas e "chave=". */
+        fun limpar(chave: String) = chave.filterNot { it.isWhitespace() || it == '\u200B' || it == '\uFEFF' }.trim('"', '\'', '`', ',', ';').replace(Regex("^(?:Bearer|[A-Za-z_]*(?:API_?KEY|TOKEN)[A-Za-z_]*[=:])", RegexOption.IGNORE_CASE), "").trim('"', '\'')
+
+        fun de(id: String) = (TODOS + OUTROS).firstOrNull { it.id == id }
         private val prova = Servico("prova", "Serviço de prova", BuildConfig.SERVIDOR_DE_PROVA, Regex("prova-\\w+"), "") { it.gratis != false }
-        fun pela(chave: String) = (if (BuildConfig.SERVIDOR_DE_PROVA.isEmpty()) TODOS else TODOS + prova).firstOrNull { it.reconhece(chave) }
+        fun pela(chave: String) = (if (BuildConfig.SERVIDOR_DE_PROVA.isEmpty()) TODOS + OUTROS else TODOS + OUTROS + prova).firstOrNull { it.reconhece(chave) }
     }
 }
 
@@ -203,6 +223,7 @@ class Modelos(private val cofre: Guarda, private val cliente: Cliente, private v
         if (medidos.isNotEmpty() && medidos.all { it.situacao == Situacao.DESLIGADO } && medidos.size >= 3) throw Falha(Motivo.CHAVE, "nenhum modelo aceitou a chave")
         val resto = (candidatos - testar.toSet()).map { Modelo(it.id, Situacao.NAO_TESTADO, contexto = it.contexto) } + pagos.map { Modelo(it.id, Situacao.PAGO, contexto = it.contexto) }
         val conta = Conta(servico.id, servico.nome, servico.endereco, chave, medidos + resto)
+        if (medidos.isNotEmpty() && medidos.all { it.situacao == Situacao.FALHOU }) throw Falha(Motivo.SOBRECARGA, "nenhum dos ${medidos.size} modelos respondeu")
         guardar(guardadas.value.filter { it.servico != servico.id } + conta)
         pausas.keys.removeAll { it.startsWith(servico.id + "\n") }
         return conta

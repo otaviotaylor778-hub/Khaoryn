@@ -23,6 +23,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedSecureTextField
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -34,6 +36,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
@@ -49,10 +52,11 @@ import ai.kouran.pessoal.conversa.Servico
 import ai.kouran.pessoal.conversa.Situacao
 
 /** Andamento da verificação de uma chave. {@code texto} explica o que houve quando termina. */
-data class Verificacao(val nome: String = "", val feitos: Int = 0, val total: Int = 0, val rodando: Boolean = false, val texto: String = "")
+data class Verificacao(val nome: String = "", val feitos: Int = 0, val total: Int = 0, val rodando: Boolean = false, val texto: String = "", val entrou: Boolean = true, val tecnico: String = "", val semServico: String = "", val avisar: Boolean = false)
 
 @Composable
-fun TelaModelos(contas: List<Conta>, fixado: String, verificacao: Verificacao, abriu: Boolean, noCelular: @Composable () -> Unit, voltar: () -> Unit, ligar: (String) -> Unit, verificar: (Conta) -> Unit, remover: (Conta) -> Unit, fixar: (Conta?, Modelo?) -> Unit) {
+fun TelaModelos(contas: List<Conta>, fixado: String, verificacao: Verificacao, abriu: Boolean, noCelular: @Composable () -> Unit, voltar: () -> Unit, ligar: (String) -> Unit, verificar: (Conta) -> Unit, remover: (Conta) -> Unit, colar: () -> String, escolher: (Servico, String) -> Unit, esquecer: () -> Unit, fixar: (Conta?, Modelo?) -> Unit) {
+    val teclado = LocalSoftwareKeyboardController.current
     val chave = rememberTextFieldState()
     var removendo by remember { mutableStateOf<Conta?>(null) }
     Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding()) {
@@ -64,19 +68,22 @@ fun TelaModelos(contas: List<Conta>, fixado: String, verificacao: Verificacao, a
             }
             Cartao("Adicionar chave") {
                 Text("Cole a chave. Eu reconheço o serviço, testo os modelos grátis e guardo a chave cifrada neste celular.", color = Cores.suave, fontSize = 15.sp, lineHeight = 21.sp)
-                OutlinedSecureTextField(chave, Modifier.fillMaxWidth(), label = { Text("Chave de API") })
-                Button({ ligar(chave.text.toString().trim()); chave.clearText() }, Modifier.fillMaxWidth().heightIn(min = 50.dp), !verificacao.rodando && chave.text.isNotBlank()) { Text("Adicionar e testar") }
+                Button({ val colada = colar(); if (colada.isNotBlank()) { chave.clearText(); teclado?.hide() }; ligar(colada) }, Modifier.fillMaxWidth().heightIn(min = 50.dp), !verificacao.rodando) { Text("Colar chave copiada") }
+                OutlinedSecureTextField(chave, Modifier.fillMaxWidth(), label = { Text("Chave de API") }, supportingText = { if (chave.text.isNotEmpty()) Text("${chave.text.length} letras", color = Cores.suave) })
+                Button({ teclado?.hide(); ligar(chave.text.toString()); chave.clearText() }, Modifier.fillMaxWidth().heightIn(min = 50.dp), !verificacao.rodando && chave.text.isNotBlank()) { Text("Adicionar e testar") }
                 if (verificacao.rodando) {
                     LinearProgressIndicator({ if (verificacao.total == 0) 0f else verificacao.feitos.toFloat() / verificacao.total }, Modifier.fillMaxWidth())
                     Text("Testando ${verificacao.nome}: ${verificacao.feitos} de ${verificacao.total}", color = Cores.suave, fontSize = 14.sp)
                 }
-                if (verificacao.texto.isNotEmpty()) Text(verificacao.texto, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, Cores.branco, fontSize = 15.sp, lineHeight = 21.sp)
+                if (verificacao.texto.isNotEmpty()) Text(verificacao.texto, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, if (verificacao.entrou) Cores.branco else Cores.perigo, fontSize = 15.sp, lineHeight = 21.sp)
                 Text("Onde criar uma chave: " + Servico.TODOS.take(4).joinToString { "${it.nome} (${it.pegarEm})" } + ". No Gemini, use um projeto sem cobrança ativada.", color = Cores.suave, fontSize = 13.sp, lineHeight = 18.sp)
             }
             noCelular()
             for (conta in contas) key(conta, fixado, verificacao.rodando, verificar, { removendo = conta }, fixar)
         }
     }
+    if (verificacao.semServico.isNotEmpty()) EscolherServico(verificacao.semServico, esquecer) { escolher(it, verificacao.semServico) }
+    else if (verificacao.avisar) Recado(if (verificacao.entrou) "Chave adicionada" else "A chave não entrou", verificacao.texto, verificacao.tecnico, esquecer)
     removendo?.let { c -> Confirmar("Remover ${c.nome}?", "A chave e os testes deste serviço saem do celular. Suas conversas continuam.", "Remover", { removendo = null }) { remover(c) } }
 }
 
@@ -104,5 +111,21 @@ fun Opcao(nome: String, detalhe: String, escolhida: Boolean, ligada: Boolean = t
     Column(Modifier.weight(1f)) {
         Text(nome, color = if (ligada) Cores.branco else Cores.suave, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (detalhe.isNotEmpty()) Text(detalhe, color = Cores.suave, fontSize = 13.sp, lineHeight = 18.sp)
+    }
+}
+
+/** Quando o formato da chave não diz de onde ela é, o dono escolhe. */
+@Composable
+private fun EscolherServico(chave: String, fechar: () -> Unit, escolher: (Servico) -> Unit) = Janela("De onde é esta chave?", fechar) {
+    var livre by remember { mutableStateOf(true) }
+    val endereco = rememberTextFieldState()
+    Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState()), Arrangement.spacedBy(4.dp)) {
+        Text("Não reconheci o formato (${chave.length} letras, começa com “${chave.take(4)}”). Escolha o serviço que eu tento mesmo assim.", color = Cores.suave, fontSize = 15.sp, lineHeight = 21.sp)
+        for (s in Servico.TODOS + Servico.OUTROS) Opcao(s.nome, "", false) { escolher(s) }
+        Text("Outro serviço compatível com OpenAI", Modifier.padding(top = 8.dp), Cores.branco, fontSize = 15.sp)
+        OutlinedTextField(endereco, Modifier.fillMaxWidth(), label = { Text("Endereço, como https://api.exemplo.com/v1") }, lineLimits = androidx.compose.foundation.text.input.TextFieldLineLimits.SingleLine)
+        Row(verticalAlignment = Alignment.CenterVertically) { Text("Este serviço é grátis para mim", Modifier.weight(1f), Cores.branco, fontSize = 15.sp); Switch(livre, { livre = it }) }
+        val informado = Servico.informado(endereco.text.toString(), livre)
+        Button({ informado?.let(escolher) }, Modifier.fillMaxWidth().heightIn(min = 50.dp), informado != null) { Text("Usar este endereço") }
     }
 }
