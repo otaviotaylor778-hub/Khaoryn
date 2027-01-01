@@ -45,7 +45,7 @@ a.tocar(copia); time.sleep(2)
 a.senha("Senha usada na cópia", "errada123"); a.tocar("Substituir pelo que está na cópia"); a.achar("Senha errada", espera=30)
 a.senha("Senha usada na cópia", "segredo123"); a.tocar("Substituir pelo que está na cópia"); time.sleep(12)
 a.abrir(); a.abrir_ate("Abrir menu", "Memória"); a.achar("lembre que moro na Bahia"); a.foto("q-de-volta"); a.abrir_ate("Memória", "Usar a memória"); a.achar("moro na Bahia"); a.tocar("Voltar")
-antes = len(pedidos); perguntar("oi"); time.sleep(8); assert len(pedidos) > antes, "a chave deveria voltar junto"
+antes = len(pedidos); perguntar("oi"); a.achar("Fim da resposta", espera=40); assert len(pedidos) > antes, "a chave deveria voltar junto"
 
 # Uma voz natural de verdade, baixada e falada dentro do Android emulado.
 a.abrir(); a.abrir_ate("Abrir menu", "Configurações"); a.abrir_ate("Configurações", "Guardar nome"); a.achar("Vozes naturais e escuta"); a.abrir_ate("Vozes naturais e escuta", "Vozes naturais"); a.foto("w-vozes")
