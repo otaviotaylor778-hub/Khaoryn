@@ -49,8 +49,11 @@ antes = len(pedidos); perguntar("oi"); a.achar("Fim da resposta", espera=40); as
 
 # Uma voz natural de verdade, baixada e falada dentro do Android emulado.
 a.abrir(); a.abrir_ate("Abrir menu", "Configurações"); a.abrir_ate("Configurações", "Guardar nome"); a.achar("Vozes naturais e escuta"); a.abrir_ate("Vozes naturais e escuta", "Vozes naturais"); a.foto("w-vozes")
-a.tocar("Baixar Faber, 63 MB"); fim = time.time() + 240
-while time.time() < fim and a.tem("Baixar Faber, 63 MB") or a.tem("Cancelar"): time.sleep(3)
+fim = time.time() + 420
+while time.time() < fim:
+    if a.tem("Baixar Faber, 63 MB"): a.tocar("Baixar Faber, 63 MB")
+    elif not a.tem("Cancelar"): break
+    time.sleep(3)
 a.tocar("Faber"); time.sleep(12); a.tocar("Voltar"); a.achar("Este aparelho"); a.abrir_ate("Este aparelho", "Copiar diagnóstico"); a.tocar("Copiar diagnóstico"); medida = a.achar("ms de som em").get("text"); print(next(l for l in medida.splitlines() if "ms de som em" in l))
 
 # O painel por cima de outro app, com o texto que outro app compartilhou.

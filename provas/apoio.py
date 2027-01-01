@@ -79,8 +79,8 @@ def usar_teclado_de_prova():
 def sem_teclado_da_tela():
     """Troca o teclado do Google pelo teclado de prova, que escreve no app pelo mesmo caminho e não engole letras."""
     global TECLADO
-    # O Wi-Fi do Android emulado cai e volta sozinho. A rede móvel dele é estável.
-    adb("shell", "svc", "wifi", "disable"); adb("shell", "settings", "put", "secure", "autofill_service", "null"); usar_teclado_de_prova(); TECLADO = True
+    # A rede do Android emulado cai e volta sozinha. O serviço de mentira chega pelo cabo do adb, que não cai.
+    adb("reverse", "tcp:8099", "tcp:8099"); adb("shell", "settings", "put", "secure", "autofill_service", "null"); usar_teclado_de_prova(); TECLADO = True
 
 
 def digitar(texto):

@@ -71,7 +71,7 @@ a.achar("Suas conversas aparecem aqui.")
 if len(sys.argv) > 3 or os.path.exists("qwen.litertlm"):
     casa = f"/sdcard/Android/data/{a.APP}/files/modelos"
     a.adb("shell", "am", "force-stop", a.APP); a.adb("shell", "mkdir", "-p", casa); a.adb("push", "qwen.litertlm", casa + "/qwen3-0.6b.litertlm"); a.adb("shell", "chmod", "-R", "777", casa, ok=False)
-    modo["falha"] = None; a.adb("shell", "cmd", "connectivity", "airplane-mode", "enable"); time.sleep(3); antes = len(pedidos)
+    modo["falha"] = None; a.adb("reverse", "--remove-all"); a.adb("shell", "cmd", "connectivity", "airplane-mode", "enable"); time.sleep(3); antes = len(pedidos)
     a.abrir(); perguntar("oi, tudo bem?")
     a.achar("no celular", espera=400); time.sleep(1); a.foto("n-sem-internet")
     assert len(pedidos) == antes, "no modo avião nada deveria sair"

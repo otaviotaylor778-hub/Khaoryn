@@ -54,7 +54,7 @@ android {
         create("prova") {
             // Só para o Android emulado: aceita um servidor de mentira na própria máquina. Nunca é assinado com a chave do dono nem publicado.
             initWith(getByName("release")); applicationIdSuffix = ".prova"; signingConfig = signingConfigs.getByName("debug"); matchingFallbacks += "release"
-            buildConfigField("String", "SERVIDOR_DE_PROVA", "\"http://10.0.2.2:8099/v1\""); manifestPlaceholders["semCifra"] = "true"
+            buildConfigField("String", "SERVIDOR_DE_PROVA", "\"http://127.0.0.1:8099/v1\""); manifestPlaceholders["semCifra"] = "true"
         }
     }
     defaultConfig { buildConfigField("String", "SERVIDOR_DE_PROVA", "\"\""); manifestPlaceholders["semCifra"] = "false" }
