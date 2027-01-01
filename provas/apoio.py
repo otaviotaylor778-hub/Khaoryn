@@ -3,6 +3,7 @@ import base64, re, subprocess, time
 import xml.etree.ElementTree as ET
 
 APP = FOTOS = ""
+SEM_REDE = False
 JANELAS = []  # com ["--windows"], lê também o que flutua por cima dos apps
 
 
@@ -23,7 +24,7 @@ def travou():
         VISTOS.add(n); t = adb("shell", "cat", "/data/anr/" + n, ok=False)
         if "kouran" not in t[:3000]: continue
         i = t.find('"main" prio'); print("TRAVOU", n, re.findall(r"Subject:.*|CPU usage from.*|Load:.*", t)[:3], "\n" + t[i:i + 2600])
-    if JANELAS is not None: adb("reverse", "tcp:8099", "tcp:8099", ok=False)
+    if not SEM_REDE: adb("reverse", "tcp:8099", "tcp:8099", ok=False)
 
 
 def tela():
