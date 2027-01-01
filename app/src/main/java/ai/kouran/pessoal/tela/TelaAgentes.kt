@@ -78,7 +78,7 @@ fun TelaAgentes(todos: List<Ajudante>, cerebro: Cerebro, compartilhar: (String) 
                 items(todos.filter { it.papel == papel }, key = { it.id }) { a ->
                     Cartao {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            if (agente) NucleoDoDono(app, a.id, ai.kouran.pessoal.nucleo.Estado.REPOUSO, Modifier.size(92.dp))
+                            if (agente) NucleoDoDono(app, a.id, ai.kouran.pessoal.nucleo.Estado.REPOUSO, Modifier.padding(end = 10.dp).size(92.dp))
                             Column(Modifier.weight(1f)) { Text(a.nome, color = Cores.branco, fontSize = 17.sp, fontWeight = FontWeight.Medium); if (a.descricao.isNotEmpty()) Text(a.descricao, color = Cores.suave, fontSize = 14.sp, lineHeight = 19.sp) }
                             if (!agente) Switch(a.ligada, { cerebro.guardarAjudante(a.copy(ligada = it)) }, Modifier.semantics { contentDescription = "Usar ${a.nome}" })
                         }

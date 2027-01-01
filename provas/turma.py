@@ -45,17 +45,17 @@ assert any("Planejador disse" in str(m["content"]) for m in p[1]["messages"]), "
 a.achar("Planejador e Professor"); a.foto("1-dois-agentes")
 # Pelo nome, só um fala. "Vocês" faz todos falarem, com o Khaoryn no fim.
 antes = perguntar("professor explica fracao"); p = esperar(1, antes); assert len(p) == 1 and "agente “Professor”" in sistema(p[0]), [sistema(x)[:80] for x in p]
-antes = perguntar("o que voces acham disso"); p = esperar(3, antes, 120); assert len(p) == 3 and "agente “" not in sistema(p[2]), len(p); a.foto("2-todos-falam")
-antes = perguntar("pode sair professor"); esperar(1, antes); assert not a.tem("Planejador e Professor"); a.foto("3-saiu-um")
+antes = perguntar("o que voces acham disso"); p = esperar(3, antes, 120); a.achar("Planejador e Professor"); assert len(p) == 3 and "agente “" not in sistema(p[2]), len(p); a.foto("2-todos-falam")
+antes = perguntar("pode sair professor"); esperar(1, antes); assert a.tem("Planejador · Automático"); a.foto("3-saiu-um")
 
 # Pegar o núcleo e soltar em outro lugar não pode travar nem abrir nada.
-a.adb("shell", "input", "swipe", "200", "1850", "800", "900", "1200"); time.sleep(3); a.foto("4-arrastado"); assert a.adb("shell", "pidof", a.APP).strip(), "o app fechou"
+a.adb("shell", "input", "swipe", "230", "2050", "800", "900", "1500"); time.sleep(1); a.foto("4-arrastado"); assert a.adb("shell", "pidof", a.APP).strip(), "o app fechou"
 
 # Personalizar um agente: corpo, acessório, imagem e personalidade própria.
 a.abrir_ate("Abrir menu", "Agentes e habilidades"); a.abrir_ate("Agentes e habilidades", "Criar agente"); time.sleep(2); a.foto("5-agentes")
 a.abrir_ate("Personalizar", "A partir de uma imagem"); time.sleep(2); a.foto("6-personalizar")
 a.tocar("Me surpreenda"); time.sleep(3); a.foto("7-surpresa")
-a.achar("Coração"); a.tocar("Coração"); time.sleep(2); a.foto("8-coracao")
+a.achar("Coração"); a.adb("shell", "input", "swipe", "40", "1700", "40", "1300", "500"); time.sleep(2); a.tocar("Coração"); time.sleep(2); a.foto("8-coracao")
 for _ in range(8):
     if a.tem("Escolher imagem"): break
     a.adb("shell", "input", "swipe", "500", "1000", "500", "1700", "300"); time.sleep(1)
@@ -66,7 +66,11 @@ x1, y1, x2, y2 = map(int, re.findall(r"\d+", foto.get("bounds"))); a.adb("shell"
 for botao in ("Done", "Add", "Concluir", "Adicionar"):
     if a.tem(botao): a.tocar(botao); break
 a.achar("Ele ficou com o corpo", espera=30); a.foto("10-da-imagem")
-DICA = "Ex.: rabugento, mas de bom coração. Fala pouco e sempre com ironia."; a.achar(DICA); a.tocar(DICA); a.escrever("fala so em rima", "Personalidade de Pesquisador"); time.sleep(2); a.foto("11-personalidade")
+DICA = "Ex.: rabugento, mas de bom coração. Fala pouco e sempre com ironia."; 
+for _ in range(14):  # a tela é comprida; o dedo passa pela beirada para não mexer nas réguas
+    if a.tem(DICA): break
+    a.adb("shell", "input", "swipe", "20", "1900", "20", "1100", "400"); time.sleep(1)
+a.adb("shell", "input", "swipe", "20", "1900", "20", "1500", "400"); time.sleep(1); a.tocar(DICA); a.escrever("fala so em rima", "Personalidade de Pesquisador"); time.sleep(2); a.foto("11-personalidade")
 a.tocar("Voltar"); time.sleep(2); a.tocar("Voltar"); time.sleep(2)
 a.abrir(); modo["respostas"] = {"chame o pesquisador": "Cheguei."}; antes = perguntar("chame o pesquisador"); p = esperar(1, antes); assert "fala so em rima" in sistema(p[0]), "a personalidade do agente deve ir junto"; a.foto("12-imagem-no-chat")
 

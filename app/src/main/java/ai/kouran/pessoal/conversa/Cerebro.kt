@@ -187,7 +187,7 @@ class Cerebro(private val banco: Banco, private val modelos: Modelos, private va
         trabalho = linha.launch {
             if (pedido != null) guardarFato(pedido)
             Humor.de(limpo)?.let { Sinais.expressar(agora.value.vez, it, 2.5f) }
-            val la = equipe.value.filter { it.id in agora.value.presentes }
+            val la = naSala()
             val novos = Ajudantes.chamados(equipe.value, limpo); val saem = if (novos.isEmpty()) Ajudantes.saindo(la, limpo) else emptyList()
             val ficam = (la + novos).distinct() - saem.toSet()
             val vez = Ajudantes.vez(ficam, novos, agora.value.agente, limpo).let { if (porTelefone) it.take(1) else it }
@@ -206,6 +206,8 @@ class Cerebro(private val banco: Banco, private val modelos: Modelos, private va
         }
     }
 
+    /** Na ordem em que chegaram. */
+    private fun naSala() = agora.value.presentes.mapNotNull { id -> equipe.value.firstOrNull { it.id == id } }
     private suspend fun mudarTurma(presentes: List<Long>, agente: Long) {
         agora.update { it.copy(presentes = presentes, agente = agente) }
         agora.value.conversa.let { c -> if (c != 0L) fora { banco.porPresentes(c, presentes); banco.porAgente(c, agente) } }
@@ -232,7 +234,7 @@ class Cerebro(private val banco: Banco, private val modelos: Modelos, private va
             val depois = tela.mensagens.firstOrNull { it.id > pergunta.id }
             if (depois != null) fora { banco.cortar(tela.conversa, depois.id) }
             agora.update { it.copy(mensagens = it.mensagens.filter { m -> m.id <= pergunta.id }) }
-            val la = equipe.value.filter { it.id in agora.value.presentes }; val vez = Ajudantes.vez(la, emptyList(), agora.value.agente, pergunta.texto)
+            val la = naSala(); val vez = Ajudantes.vez(la, emptyList(), agora.value.agente, pergunta.texto)
             rodada(tela.conversa, vez)
         }
     }
