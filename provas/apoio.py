@@ -3,6 +3,7 @@ import base64, re, subprocess, time
 import xml.etree.ElementTree as ET
 
 APP = FOTOS = ""
+JANELAS = []  # com ["--windows"], lê também o que flutua por cima dos apps
 
 
 def adb(*a, ok=True):
@@ -13,7 +14,7 @@ def adb(*a, ok=True):
 
 def tela():
     for _ in range(8):
-        adb("shell", "uiautomator", "dump", "/sdcard/t.xml", ok=False)
+        adb("shell", "uiautomator", "dump", *JANELAS, "/sdcard/t.xml", ok=False)
         bruto = subprocess.run(["adb", "exec-out", "cat", "/sdcard/t.xml"], capture_output=True).stdout.decode("utf-8", "replace")
         if bruto.startswith("<?xml"):
             nos = list(ET.fromstring(bruto).iter("node"))

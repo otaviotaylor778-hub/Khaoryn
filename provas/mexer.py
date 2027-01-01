@@ -73,4 +73,24 @@ modo["respostas"] = {}; a.tocar("Continuar em um novo chat"); a.achar("Continuan
 antes = len(pedidos); perguntar("onde paramos"); time.sleep(8); assert len(pedidos) > antes and "já conversaram" in pedidos[-1]["messages"][0]["content"], "o resumo deve ir junto"
 # Depois de um tempo fora, o app volta em uma conversa nova.
 a.adb("shell", "input", "keyevent", "3"); time.sleep(35); a.adb("shell", "am", "start", "-W", "-n", a.APP + "/ai.kouran.pessoal.TelaPrincipal"); time.sleep(3); a.achar("Como posso te ajudar hoje"); a.foto("10-nova")
-print("::notice title=Prova das mãos::Chave com aviso, agente pela conversa, habilidade pelo chat, WhatsApp enviado e lido, próximo vídeo, conversa cheia e conversa nova na volta.")
+
+# Chamar pela voz, com falas de uma voz sintética postas no lugar do microfone.
+AQUI = os.path.join(os.path.dirname(os.path.abspath(__file__)), "falas"); LA = f"/sdcard/Android/data/{a.APP}/files/falas"
+def dizer(*nomes):
+    for n in nomes: a.adb("push", f"{AQUI}/{n}.pcm", f"/sdcard/{n}.pcm"); a.adb("shell", f"cp /sdcard/{n}.pcm {LA}/{n}.tmp; chmod 777 {LA}/{n}.tmp; mv {LA}/{n}.tmp {LA}/{n}.pcm")
+
+
+a.adb("shell", f"mkdir -p {LA}; chmod -R 777 /sdcard/Android/data/{a.APP}", ok=False); a.adb("shell", "pm", "grant", a.APP, "android.permission.RECORD_AUDIO"); a.adb("shell", "pm", "grant", a.APP, "android.permission.POST_NOTIFICATIONS", ok=False); a.adb("shell", "appops", "set", a.APP, "SYSTEM_ALERT_WINDOW", "allow")
+a.abrir_ate("Abrir menu", "Configurações"); a.abrir_ate("Configurações", "Guardar nome"); a.foto("11-ajustes"); a.abrir_ate("Aparência e personalidade", "Oceano"); a.tocar("Oceano"); a.foto("12-oceano"); a.tocar("Singularidade"); a.tocar("Voltar")
+a.achar("Fora do app"); a.abrir_ate("Fora do app", "Widget"); a.achar("Ensinar a minha voz"); a.abrir_ate("Ensinar a minha voz", "Começar"); dizer("1", "2", "3", "4"); a.tocar("Começar"); time.sleep(20); a.achar("Aprendi sua voz", espera=40); a.foto("13-aprendeu"); a.tocar("Concluir"); time.sleep(2)
+for _ in range(6):
+    if a.tem("Ativação por voz"): break
+    a.adb("shell", "input", "swipe", "500", "900", "500", "1400", "300"); time.sleep(1)
+a.tocar_chave("Ativação por voz"); time.sleep(5); assert "fora.Escuta" in a.adb("shell", "dumpsys", "activity", "services", a.APP), "a escuta deveria estar ligada"
+a.adb("shell", "input", "keyevent", "3"); time.sleep(3); a.JANELAS = ["--windows"]; antes = len(pedidos)
+modo["ouvido"] = "analise isso pra mim"; modo["respostas"] = {"analise isso pra mim": "Analisei para voce."}
+dizer("outra"); time.sleep(12); assert len(pedidos) == antes and not a.tem("Mensagem na janela"), "outra frase não pode chamar"
+dizer("pedido"); a.achar("Analisei para voce", espera=60, rolar=False); a.foto("14-chamado-pela-voz"); assert len(pedidos) > antes
+modo["ouvido"] = "já chega"; time.sleep(6); dizer("chega"); time.sleep(14); a.foto("15-ja-chega"); assert not a.tem("Mensagem na janela"), "já chega deveria fechar a janela"
+assert "fora.Escuta" in a.adb("shell", "dumpsys", "activity", "services", a.APP), "a escuta continua depois do já chega"
+print("::notice title=Prova das mãos::Chave com aviso, agente pela conversa, habilidade pelo chat, WhatsApp enviado e lido, próximo vídeo, conversa cheia conversa nova na volta, cores, voz ensinada, chamado pelo nome e já chega.")

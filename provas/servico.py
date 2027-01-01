@@ -30,7 +30,7 @@ class Servico(BaseHTTPRequestHandler):
         self.manda(200, json.dumps({"data": [{"id": "melhor-70b"}, {"id": "reserva-8b"}, {"id": "caro", "pricing": {"prompt": "0.1"}}]}).encode())
     def do_POST(self):
         corpo = self.rfile.read(int(self.headers["Content-Length"]))
-        if self.path.endswith("/audio/transcriptions"): vozes.append(len(corpo)); return self.manda(200, '{"text": "pergunta falada"}'.encode())
+        if self.path.endswith("/audio/transcriptions"): vozes.append(len(corpo)); return self.manda(200, json.dumps({"text": modo.get("ouvido", "pergunta falada")}).encode())
         if "/generate/async" in self.path: desenhos.append(json.loads(corpo)); return self.manda(202, b'{"id": "abc"}')
         p = json.loads(corpo)
         if p["model"] == "groq/compound-mini": return self.manda(429, b"{}")
