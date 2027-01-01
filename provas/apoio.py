@@ -37,6 +37,7 @@ def achar(texto, rolar=True, exato=False, espera=0):
             if texto in (no.get("text"), no.get("content-desc")) if exato else texto in (no.get("text") or ""): return no
         if rolar and not espera: adb("shell", "input", "swipe", "500", "1500", "500", "900", "300")
         time.sleep(1)
+    print("\n".join(l for l in adb("logcat", "-d", "-b", "crash", ok=False).splitlines())[:3000]); foto("falha-achar")
     raise SystemExit("Não apareceu na tela: " + texto + "\n" + "\n".join(n.get("text") for n in tela() if n.get("text")))
 
 

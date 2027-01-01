@@ -5,6 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       saida_de: {description: 'Prova de novo os APKs desta execução, sem compilar', required: false, type: string}
+      so: {description: 'Só este roteiro', required: false, type: string}
 permissions: {contents: read}
 concurrency: {group: "${{ github.workflow }}-${{ github.ref }}", cancel-in-progress: true}
 jobs:
@@ -45,12 +46,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        roteiro: [instalar, conversar, guardar, mexer]
-        include:
-          - {roteiro: instalar, comando: instalar_e_atualizar.py saida/p1.apk saida/p2.apk saida/outra.apk fotos, memoria: 3072M}
-          - {roteiro: conversar, comando: conversar.py saida/prova.apk fotos, memoria: 5120M}
-          - {roteiro: guardar, comando: guardar.py saida/prova.apk fotos, memoria: 3072M}
-          - {roteiro: mexer, comando: mexer.py saida/prova.apk fotos saida/falso.apk, memoria: 3072M}
+        roteiro: ${{ fromJSON(inputs.so && format('["{0}"]', inputs.so) || '["instalar","conversar","guardar","mexer"]') }}
+    env: {COMANDOS: '{"instalar":"instalar_e_atualizar.py saida/p1.apk saida/p2.apk saida/outra.apk fotos","conversar":"conversar.py saida/prova.apk fotos","guardar":"guardar.py saida/prova.apk fotos","mexer":"mexer.py saida/prova.apk fotos saida/falso.apk"}'}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     permissions: {contents: write, actions: read}
@@ -70,10 +67,10 @@ jobs:
           arch: x86_64
           target: google_apis
           profile: pixel_7
-          ram-size: ${{ matrix.memoria }}
+          ram-size: ${{ matrix.roteiro == 'conversar' && '5120M' || '3072M' }}
           disk-size: 6G
           disable-animations: false
-          script: python3 -I provas/${{ matrix.comando }}
+          script: python3 -I provas/${{ fromJSON(env.COMANDOS)[matrix.roteiro] }}
       - name: Guardar as capturas em um ramo à parte
         if: always()
         run: |
