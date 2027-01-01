@@ -46,8 +46,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        roteiro: ${{ fromJSON(inputs.so && format('["{0}"]', inputs.so) || '["instalar","conversar","guardar","mexer"]') }}
-    env: {COMANDOS: '{"instalar":"instalar_e_atualizar.py saida/p1.apk saida/p2.apk saida/outra.apk fotos","conversar":"conversar.py saida/prova.apk fotos","guardar":"guardar.py saida/prova.apk fotos","mexer":"mexer.py saida/prova.apk fotos saida/falso.apk"}'}
+        roteiro: ${{ fromJSON(inputs.so && format('["{0}"]', inputs.so) || '["instalar","conversar","guardar","mexer","turma"]') }}
+    env: {COMANDOS: '{"instalar":"instalar_e_atualizar.py saida/p1.apk saida/p2.apk saida/outra.apk fotos","conversar":"conversar.py saida/prova.apk fotos","guardar":"guardar.py saida/prova.apk fotos","mexer":"mexer.py saida/prova.apk fotos saida/falso.apk","turma":"turma.py saida/prova.apk fotos"}'}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     permissions: {contents: write, actions: read}
