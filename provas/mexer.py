@@ -92,7 +92,7 @@ def dizer(*nomes):
 
 a.adb("shell", f"mkdir -p {LA}; chmod -R 777 /sdcard/Android/data/{a.APP}", ok=False); a.adb("shell", "pm", "grant", a.APP, "android.permission.RECORD_AUDIO"); a.adb("shell", "pm", "grant", a.APP, "android.permission.POST_NOTIFICATIONS", ok=False); a.adb("shell", "appops", "set", a.APP, "SYSTEM_ALERT_WINDOW", "allow")
 a.abrir_ate("Abrir menu", "Configurações"); a.abrir_ate("Configurações", "Guardar nome"); a.foto("11-ajustes"); a.abrir_ate("Aparência e personalidade", "Oceano"); a.tocar("Oceano"); a.foto("12-oceano"); a.tocar("Singularidade"); a.tocar("Voltar")
-a.achar("Fora do app"); a.abrir_ate("Fora do app", "Núcleo flutuante"); a.achar("Ensinar a minha voz"); a.abrir_ate("Ensinar a minha voz", "Começar"); dizer("1", "2", "3", "4"); a.tocar("Começar"); time.sleep(20); a.achar("Aprendi sua voz", espera=40); a.foto("13-aprendeu"); a.tocar("Concluir"); time.sleep(2)
+a.achar("Fora do app"); a.abrir_ate("Fora do app", "Núcleo flutuante"); a.achar("Ensinar a minha voz"); a.abrir_ate("Ensinar a minha voz", "Começar"); dizer("1", "2", "3", "4"); a.tocar("Começar"); time.sleep(20); a.achar("Aprendi sua voz", espera=40); a.foto("13-aprendeu"); a.tocar("Pular por enquanto"); time.sleep(2)
 for _ in range(6):
     if a.tem("Ativação por voz"): break
     a.adb("shell", "input", "swipe", "500", "900", "500", "1400", "300"); time.sleep(1)

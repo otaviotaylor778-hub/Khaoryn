@@ -63,12 +63,12 @@ fun TelaPersonalizar(guardado: Guardado, voltar: () -> Unit) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp), Arrangement.spacedBy(16.dp), Alignment.CenterHorizontally) {
             Cartao("Cores") {
                 Text(Paleta.nome(tom, vivo), color = Cores.lavanda, fontSize = 15.sp)
-                FlowRow(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Arrangement.spacedBy(12.dp)) {
+                FlowRow(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(12.dp)) {
                     for (p in Paleta.PRONTAS) {
                         val escolhida = Paleta.nome(tom, vivo) == p.nome; val amostra = remember(p) { Paleta(p.tom, p.vivo) }
-                        Column(Modifier.width(76.dp).clickable(role = Role.RadioButton, onClickLabel = "Usar ${p.nome}") { pintar(p.tom, p.vivo) }, Arrangement.spacedBy(6.dp), Alignment.CenterHorizontally) {
+                        Column(Modifier.width(80.dp).clickable(role = Role.RadioButton, onClickLabel = "Usar ${p.nome}") { pintar(p.tom, p.vivo) }, Arrangement.spacedBy(6.dp), Alignment.CenterHorizontally) {
                             Box(Modifier.size(52.dp).clip(CircleShape).background(Brush.linearGradient(listOf(amostra.roxo, amostra.violeta, amostra.lavanda))).border(if (escolhida) 3.dp else 1.dp, if (escolhida) Cores.branco else Cores.borda, CircleShape))
-                            Text(p.nome, color = if (escolhida) Cores.branco else Cores.suave, fontSize = 12.sp, maxLines = 1, textAlign = TextAlign.Center)
+                            Text(p.nome, color = if (escolhida) Cores.branco else Cores.suave, fontSize = 11.sp, maxLines = 1, textAlign = TextAlign.Center)
                         }
                     }
                 }

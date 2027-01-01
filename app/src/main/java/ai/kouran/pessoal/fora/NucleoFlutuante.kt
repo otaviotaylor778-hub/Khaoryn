@@ -222,12 +222,13 @@ class NucleoFlutuante : Service() {
             vivo?.let { it.abrir(porVoz, false); return }
             iniciar(contexto, Intent(contexto, NucleoFlutuante::class.java).setAction("janela").putExtra("voz", porVoz))
         }
+        val chamadaPelaVoz get() = vivo?.run { porVoz && janela != null } == true
         fun fecharJanela() { vivo?.fechar() }
         /** Enquanto ele mexe no app de baixo, a janela sai da frente. Devolve se ela estava aberta. */
         fun recolher(): Boolean { val v = vivo ?: return false; val j = v.janela ?: return false; recolhida = true; v.focar(false); j.visibility = View.GONE; return true }
         fun voltarJanela(): Boolean { val v = vivo ?: return false; val j = v.janela ?: return false; recolhida = false; j.visibility = View.VISIBLE; return true }
         /** Ninguém disse nada. Se ela veio pela voz, vai embora sozinha. */
-        fun descansar() { val v = vivo ?: return; if (v.porVoz && v.janela != null) { v.some?.cancel(); v.some = v.linha.launch { delay(25_000); if (!v.app.cerebro.tela.value.ocupado && v.app.voz.falante.falando.value == 0L) v.fechar() } } }
+        fun descansar() { val v = vivo ?: return; if (v.porVoz && v.janela != null) { v.some?.cancel(); v.some = v.linha.launch { delay(2_000); if (!v.app.cerebro.tela.value.ocupado && v.app.voz.falante.falando.value == 0L) v.fechar() } } }
         fun mexeu() { vivo?.run { some?.cancel(); porVoz = false } }
     }
 }

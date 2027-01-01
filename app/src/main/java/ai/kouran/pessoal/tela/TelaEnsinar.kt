@@ -90,10 +90,10 @@ fun TelaEnsinar(voltar: () -> Unit) {
                 Button(::gravar, Modifier.fillMaxWidth().heightIn(min = 54.dp), !gravando) { Text(if (gravando) "Ouvindo…" else if (moldes.isEmpty()) "Começar" else "Continuar") }
             } else {
                 if (qual == Escuta.NOME) {
-                    Text("Agora, se quiser, ensine também “Já chega”. Assim ele some na hora, até sem internet.", color = Cores.suave, fontSize = 15.sp, lineHeight = 22.sp, textAlign = TextAlign.Center)
+                    Text("Falta uma: ensine também “Já chega”. Assim você o dispensa a qualquer momento, até sem internet e com ele falando.", color = Cores.suave, fontSize = 15.sp, lineHeight = 22.sp, textAlign = TextAlign.Center)
                     Button({ qual = Escuta.CHEGA; moldes = emptyList(); pronto = false; recado = "" }, Modifier.fillMaxWidth().heightIn(min = 54.dp)) { Text("Ensinar “Já chega”") }
                 }
-                TextButton(voltar) { Text("Concluir", color = Cores.lavanda, fontSize = 16.sp) }
+                TextButton(voltar) { Text(if (qual == Escuta.NOME) "Pular por enquanto" else "Concluir", color = Cores.lavanda, fontSize = 16.sp) }
             }
         }
     }

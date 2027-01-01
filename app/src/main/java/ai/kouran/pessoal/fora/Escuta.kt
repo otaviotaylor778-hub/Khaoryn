@@ -57,6 +57,8 @@ class Escuta : Service() {
     private val app get() = application as Kouran
     private var rodando = false
     private var conversarAte = 0L
+    /** Quantas vezes ainda espera o dono continuar antes de ir embora. Enquanto a janela está aberta pela voz, "já chega" sempre é ouvido. */
+    private var voltas = 0
 
     override fun onBind(intent: Intent?): IBinder? = null
     override fun onDestroy() { linha.cancel(); agora.value = Ouvindo.DESLIGADA; super.onDestroy() }
@@ -103,7 +105,7 @@ class Escuta : Service() {
                 if (foiNome != null && agora.value != Ouvindo.ENTENDENDO) {
                     app.voz.calar(); chamar()
                     val ficam = (foiNome / Microfone.PEDACO + 4).coerceAtMost(partes.size)
-                    val depois = partes.takeLast(ficam); pedir(5_000)
+                    val depois = partes.takeLast(ficam); pedir(5_000); voltas = 3
                     // O que já foi dito depois do nome faz parte do pedido.
                     depois.forEach { partes += it; detector?.ouvir(Sinal.db(Sinal.rms(it)), 20) }
                     agora.value = Ouvindo.PEDIDO
@@ -113,13 +115,13 @@ class Escuta : Service() {
                     Ouvindo.NOME -> {
                         while (partes.size > 150) partes.removeFirst()
                         // Depois de uma resposta, dá para continuar sem repetir o nome por alguns segundos.
-                        if (SystemClock.elapsedRealtime() < conversarAte && !app.cerebro.tela.value.ocupado && app.voz.falante.falando.value == 0L) { pedir(8_000); conversarAte = 0; agora.value = Ouvindo.CONVERSANDO }
+                        if (SystemClock.elapsedRealtime() < conversarAte && !app.cerebro.tela.value.ocupado && app.voz.falante.falando.value == 0L) { pedir(8_000); conversarAte = 0; voltas = 3; agora.value = Ouvindo.CONVERSANDO }
                     }
                     Ouvindo.PEDIDO, Ouvindo.CONVERSANDO -> {
                         Sinais.nivel(((db + 62) / 42).toFloat().coerceIn(0f, 1f))
                         when (detector?.ouvir(db, 20)) {
                             Detector.Vez.ACABOU -> { val som = juntar(partes); partes.clear(); detector = null; agora.value = Ouvindo.ENTENDENDO; linha.launch { entender(som) } }
-                            Detector.Vez.NINGUEM -> { detector = null; agora.value = Ouvindo.NOME; Sinais.nivel(0f); NucleoFlutuante.descansar() }
+                            Detector.Vez.NINGUEM -> if (--voltas > 0 && NucleoFlutuante.chamadaPelaVoz) { pedir(8_000); agora.value = Ouvindo.CONVERSANDO } else { detector = null; agora.value = Ouvindo.NOME; Sinais.nivel(0f); NucleoFlutuante.descansar() }
                             else -> Unit
                         }
                     }
