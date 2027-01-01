@@ -105,12 +105,14 @@ class AcoesDaJanela(
 
 /** Arrasta pela posição na tela, e não na janela: como a janela anda junto com o dedo, a conta pela janela tremeria. */
 @OptIn(ExperimentalComposeUiApi::class)
+@Composable
 private fun Modifier.arrastar(comecar: () -> Pair<Int, Int>, levar: (Int, Int) -> Unit, soltar: () -> Unit, lado: Int = 1): Modifier {
-    var x = 0f; var y = 0f; var de = 0 to 0
+    // Guardado entre desenhos da tela: sem isto, uma resposta chegando no meio do arrasto fazia a janela pular.
+    val dedo = remember { floatArrayOf(0f, 0f, 0f, 0f) }
     return pointerInteropFilter { e ->
         when (e.actionMasked) {
-            MotionEvent.ACTION_DOWN -> { x = e.rawX; y = e.rawY; de = comecar() }
-            MotionEvent.ACTION_MOVE -> levar(de.first + (e.rawX - x).toInt() * lado, de.second + (e.rawY - y).toInt())
+            MotionEvent.ACTION_DOWN -> { val (a, b) = comecar(); dedo[0] = e.rawX; dedo[1] = e.rawY; dedo[2] = a.toFloat(); dedo[3] = b.toFloat() }
+            MotionEvent.ACTION_MOVE -> levar((dedo[2] + (e.rawX - dedo[0]) * lado).toInt(), (dedo[3] + e.rawY - dedo[1]).toInt())
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> soltar()
         }
         true
@@ -137,7 +139,8 @@ fun JanelaLivre(app: Kouran, acoes: AcoesDaJanela) = TemaKouran { CompositionLoc
     val estado = if (ouvindo) Estado.OUVINDO else if (escuta == Ouvindo.ENTENDENDO && !tela.ocupado) Estado.PENSANDO else voz.nucleo ?: tela.estado
     // Chamado pela voz, a conversa volta para a frente.
     LaunchedEffect(ouvindo) { if (ouvindo) aba = Aba.CONVERSA }
-    BoxWithConstraints(Modifier.fillMaxSize().padding(2.dp).clip(forma).background(Brush.verticalGradient(listOf(Cores.cartaoAlto.copy(alpha = .97f), Cores.fundo.copy(alpha = .97f)))).border(1.5.dp, Brush.linearGradient(listOf(Cores.violeta, Cores.roxo.copy(alpha = .35f), Cores.lavanda.copy(alpha = .8f))), forma)) {
+    Box(Modifier.fillMaxSize()) {
+    BoxWithConstraints(Modifier.fillMaxSize().padding(2.dp).clip(forma).background(Brush.verticalGradient(listOf(Cores.cartaoAlto, Cores.fundo))).border(1.5.dp, Brush.linearGradient(listOf(Cores.violeta, Cores.roxo.copy(alpha = .35f), Cores.lavanda.copy(alpha = .8f))), forma)) {
         val pequena = maxHeight < 300.dp; val estreita = maxWidth < 260.dp
         Column(Modifier.fillMaxSize()) {
             Box(Modifier.fillMaxWidth().arrastar(acoes.lugar, acoes.mover, acoes.lembrar).semantics { contentDescription = "Arraste para mover a janela" }.padding(top = 8.dp, bottom = 2.dp), Alignment.Center) { Box(Modifier.size(44.dp, 4.dp).clip(RoundedCornerShape(2.dp)).background(Cores.lavanda.copy(alpha = .55f))) }
@@ -193,7 +196,8 @@ fun JanelaLivre(app: Kouran, acoes: AcoesDaJanela) = TemaKouran { CompositionLoc
         }
         // O mesmo núcleo que acompanha a conversa no app, do tamanho que cabe nesta janela.
         if (aba == Aba.CONVERSA && tela.pergunta == null) Companheiro(estado, true, false, Sinais.agito, if (pequena) 58.dp else 82.dp)
-        // Os dois cantos de baixo esticam a janela para qualquer tamanho, como na janela livre do Xiaomi.
+    }
+        // Fora do recorte arredondado: o dedo costuma pegar bem na quina. Os dois cantos de baixo esticam a janela para qualquer tamanho, como na janela livre do Xiaomi.
         Canto(Modifier.align(Alignment.BottomEnd).arrastar(acoes.medida, acoes.esticar, acoes.lembrar).semantics { contentDescription = "Arraste para mudar o tamanho" }, false)
         Canto(Modifier.align(Alignment.BottomStart).arrastar(acoes.medida, acoes.esticarEsquerda, acoes.lembrar, -1).semantics { contentDescription = "Arraste para mudar o tamanho pela esquerda" }, true)
     }
@@ -203,7 +207,7 @@ private const val ANALISAR = "Analise o que está na tela aberta agora e me diga
 private const val MENSAGENS = "Entre no WhatsApp e veja quais são as mensagens pendentes."
 
 @Composable
-private fun Canto(onde: Modifier, esquerda: Boolean) = Canvas(onde.size(34.dp)) {
+private fun Canto(onde: Modifier, esquerda: Boolean) = Canvas(onde.size(40.dp)) {
     val g = 3.dp.toPx(); val m = 7.dp.toPx(); val raio = 20.dp.toPx()
     drawArc(Cores.lavanda.copy(alpha = .9f), if (esquerda) 90f else 0f, 90f, false, Offset(if (esquerda) m else size.width - m - raio * 2, size.height - m - raio * 2), androidx.compose.ui.geometry.Size(raio * 2, raio * 2), style = Stroke(g, cap = StrokeCap.Round))
 }
@@ -331,7 +335,7 @@ private fun Falas(app: Kouran, recado: String) {
 @Composable
 private fun Escrita(app: Kouran, ocupado: Boolean, ouvindo: Boolean, acoes: AcoesDaJanela, mandar: (String) -> Unit) {
     val rascunho = rememberTextFieldState(); val forma = RoundedCornerShape(24.dp)
-    Row(Modifier.fillMaxWidth().padding(start = 26.dp, end = 26.dp, top = 4.dp, bottom = 10.dp).clip(forma).background(Cores.cartao).border(1.dp, Cores.borda, forma).padding(4.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(start = 30.dp, end = 30.dp, top = 4.dp, bottom = 10.dp).clip(forma).background(Cores.cartao).border(1.dp, Cores.borda, forma).padding(4.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
         BasicTextField(rascunho, Modifier.weight(1f).padding(start = 12.dp).pointerAntes { NucleoFlutuante.mexeu(); acoes.focar(true) }.onFocusChanged { if (it.isFocused) acoes.focar(true) }.semantics { contentDescription = "Mensagem na janela" }, textStyle = TextStyle(Cores.branco, 15.sp),
             lineLimits = TextFieldLineLimits.MultiLine(1, 3), cursorBrush = SolidColor(Cores.violeta), keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             decorator = { campo -> Box { if (rascunho.text.isEmpty()) Text("Peça algo…", color = Cores.suave, fontSize = 15.sp); campo() } })
