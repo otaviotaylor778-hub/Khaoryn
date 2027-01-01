@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -77,6 +78,10 @@ fun TelaPersonalizar(guardado: Guardado, voltar: () -> Unit) {
                 Slider(tom.toFloat(), { pintar(it.roundToInt() % 360, vivo) }, Modifier.semantics { contentDescription = "Cor"; stateDescription = "$tom graus" }, valueRange = 0f..359f)
                 Regua("Intensidade", "Cinza", "Viva", vivo) { pintar(tom, it) }
             }
+            Cartao("Obediência e inteligência") {
+                Chave("Obedecer na hora", "Faz o que você mandar sem perguntar de novo. Comprar, pagar, apagar e dar permissão ainda pedem o seu sim.", guardado.direto) { guardado.direto = it }
+                Chave("Pensar a fundo", "Nas perguntas difíceis, ou quando você disser “pense bem”, ele ouve até três modelos ao mesmo tempo, confere e junta. Demora um pouco mais.", guardado.afundo) { guardado.afundo = it }
+            }
             Cartao("Personalidade") {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     for ((nome, p) in Personalidade.PRONTAS) {
@@ -90,6 +95,15 @@ fun TelaPersonalizar(guardado: Guardado, voltar: () -> Unit) {
                 Text("Vale para a conversa, a voz e a ligação a partir da próxima resposta. Um pedido mais específico, com as suas palavras, fica em Memória, Jeito de falar.", color = Cores.suave, fontSize = 14.sp, lineHeight = 20.sp)
             }
         }
+    }
+}
+
+@Composable
+private fun Chave(nome: String, texto: String, inicial: Boolean, aoMudar: (Boolean) -> Unit) {
+    var sim by remember { mutableStateOf(inicial) }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.weight(1f)) { Text(nome, color = Cores.branco, fontSize = 16.sp); Text(texto, color = Cores.suave, fontSize = 14.sp, lineHeight = 19.sp) }
+        Switch(sim, { sim = it; aoMudar(it) }, Modifier.semantics { contentDescription = nome })
     }
 }
 

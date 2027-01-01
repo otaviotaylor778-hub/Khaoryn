@@ -53,6 +53,15 @@ class Guardado(contexto: Context) {
     /** Repinta o app e o núcleo com o que está guardado. */
     fun vestir() { Cores.paleta = Paleta(tom, vivo); Sinais.tom = Math.toRadians((tom - Paleta.ROXO).toDouble()).toFloat(); Sinais.vivo = vivo; Sinais.agito = personalidade.agito }
 
+    /** Faz na hora o que o dono mandou, sem perguntar de novo. Gastar, apagar e dar permissão continuam perguntando. */
+    var direto
+        get() = dados.getBoolean("direto", true)
+        set(sim) = dados.edit { putBoolean("direto", sim) }
+    /** Ouvir mais de um modelo nas perguntas difíceis. */
+    var afundo
+        get() = dados.getBoolean("afundo", true)
+        set(sim) = dados.edit { putBoolean("afundo", sim) }
+
     var flutuante
         get() = dados.getBoolean("flutuante", false)
         set(sim) = dados.edit { putBoolean("flutuante", sim) }

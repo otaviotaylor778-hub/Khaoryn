@@ -19,6 +19,10 @@ def perguntar(texto):
             if len(pedidos) > antes or modo.get("sem_rede"): return
             time.sleep(1)
         if not a.tem("Enviar"): return
+def mandar(texto, espera):
+    """Ordem que o app cumpre sozinho, sem chamar o servidor. Só olha a tela depois, para não desligar o serviço que a lê."""
+    a.tocar("Mensagem"); time.sleep(1); a.escrever(texto, "Mensagem"); antes = len(pedidos); a.tocar("Enviar"); time.sleep(espera)
+    assert len(pedidos) == antes, "ordem clara não deveria ir ao modelo"
 def resultado(de): return next((m["content"] for p in reversed(pedidos) for m in reversed(p["messages"]) if isinstance(m["content"], str) and m["content"].startswith("Resultado de " + de)), "")
 
 
@@ -59,22 +63,24 @@ perguntar("crie uma habilidade de legenda"); a.achar("Criei a habilidade", esper
 perguntar("quero uma legenda para o video"); time.sleep(8); assert "tres legendas" in pedidos[-1]["messages"][0]["content"], "a habilidade criada deveria entrar sozinha"
 
 # WhatsApp: a pessoa certa, o texto certo, enviado de verdade e sem perguntar de novo.
-modo["respostas"] = {"entre no meu whatsapp e envie um oi pra mestre splinter": "[[usar: whatsapp_enviar | mestre splinter | oi]]", "Resultado de whatsapp_enviar": "Enviei o oi."}
-perguntar("entre no meu whatsapp e envie um oi pra mestre splinter"); time.sleep(3); a.foto("4-enviando"); print(esperar("whatsapp_enviar")); a.achar("Enviei o oi", espera=10); a.foto("5-enviada")
-assert "Mensagem enviada no WhatsApp para Mestre Splinter: “oi”" in resultado("whatsapp_enviar"), resultado("whatsapp_enviar")
+mandar("entre no meu whatsapp e envie um oi pra mestre splinter", 25); a.achar("Mensagem enviada no WhatsApp para Mestre Splinter: “oi”", espera=20); a.foto("5-enviada")
 a.adb("shell", "input", "keyevent", "4"); time.sleep(3); a.achar("ENVIADA PARA Mestre Splinter: oi", rolar=False); a.foto("6-no-whatsapp")
 
 # Ler as pendentes, e perguntar antes quando o texto não é o que o dono falou.
-modo["respostas"] = {"veja as pendentes": "[[usar: whatsapp_ler]]", "Resultado de whatsapp_ler": "Li as pendentes.", "avise a ana paula": "[[usar: whatsapp_enviar | Ana Paula | vou atrasar]]", "Resultado de whatsapp_enviar": "Certo."}
+modo["respostas"] = {"veja as pendentes": "[[usar: whatsapp_ler]]", "Resultado de whatsapp_ler": "Li as pendentes.", "avise que vou atrasar": "[[usar: whatsapp_enviar | Ana Paula | vou atrasar]]", "Resultado de whatsapp_enviar": "Certo."}
 a.adb("shell", "input", "keyevent", "3"); a.abrir(); maos(); perguntar("veja as pendentes"); esperar("whatsapp_ler"); a.achar("Li as pendentes", espera=10)
 r = resultado("whatsapp_ler"); assert "Ana Paula" in r and "Família" in r and "Trabalho" not in r, r
-perguntar("avise a ana paula"); a.achar("vou atrasar", espera=20); a.foto("7-pergunta"); a.tocar("Cancelar"); a.achar("Certo.", espera=20); assert "não autorizou" in resultado("whatsapp_enviar")
+perguntar("avise que vou atrasar"); a.achar("Ana Paula", espera=20); a.foto("7-pergunta"); a.tocar("Cancelar"); a.achar("Certo.", espera=20); assert "não autorizou" in resultado("whatsapp_enviar")
 
 # Próximo vídeo: o dedo vai para cima, e não para o lado.
-modo["respostas"] = {"role para o proximo video": "[[usar: rolar_tela | baixo | 2]]", "Resultado de rolar_tela": "Passei dois."}
+modo["respostas"] = {"deslize dois videos pra mim": "[[usar: rolar_tela | baixo | 2]]", "Resultado de rolar_tela": "Passei dois."}
 a.adb("shell", "am", "start", "-W", "-n", "com.whatsapp/prova.falso.Videos"); time.sleep(3)
-a.adb("shell", "am", "start", "-n", a.APP + "/ai.kouran.pessoal.Painel"); time.sleep(5); perguntar("role para o proximo video"); esperar("rolar_tela"); a.achar("Passei dois", espera=10)
+a.adb("shell", "am", "start", "-n", a.APP + "/ai.kouran.pessoal.Painel"); time.sleep(5); perguntar("deslize dois videos pra mim"); esperar("rolar_tela"); a.achar("Passei dois", espera=10)
 assert "Video 3" in resultado("rolar_tela"), resultado("rolar_tela")
+mandar("rola a tela do tiktok pra baixo pro proximo video", 12); a.achar("Deslizei para baixo", espera=15); a.adb("shell", "input", "keyevent", "4"); time.sleep(3); a.achar("Video 4", rolar=False)
+# Dizer que fez sem fazer não passa: o app cobra a ferramenta.
+a.adb("shell", "input", "keyevent", "3"); a.abrir(); maos(); modo["respostas"] = {"me lembre de regar a horta": "Pronto, marquei o lembrete!", "Você disse que fez": "[[usar: calcular | 2+2]]", "Resultado de calcular": "Agora sim."}
+perguntar("me lembre de regar a horta"); a.achar("Agora sim", espera=40)
 
 # Conversa cheia: avisa, e a nova já sabe do assunto.
 modo["respostas"] = {"escreva muito": "palavra repetida " * 2_300}

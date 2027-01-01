@@ -6,16 +6,21 @@ import java.math.MathContext
 import java.util.Locale
 
 /** {@code foto} vai junto para os modelos que enxergam. */
-data class Feito(val texto: String, val fontes: List<Anexo> = emptyList(), val foto: Anexo? = null)
+data class Feito(val texto: String, val fontes: List<Anexo> = emptyList(), val foto: Anexo? = null,
+    /** Um passo na tela que deu certo, escrito de um jeito que sirva da próxima vez. */
+    val passo: String = "")
 
 /** Algo que o modelo pode pedir para o app fazer. {@code confirmar} recebe os dados e o que o dono escreveu, e devolve a pergunta quando a ação precisa do sim do dono. */
 class Ferramenta(val nome: String, val uso: String, val etapa: String, val confirmar: (String, String) -> String? = { _, _ -> null }, val usar: suspend (String) -> Feito)
 
 /** O modelo pede uma ferramenta escrevendo uma linha marcada. Funciona com qualquer modelo, inclusive o do celular. */
 object Ferramentas {
-    private val PEDIDO = Regex("\\[\\[\\s*usar\\s*:\\s*([\\p{L}_]+)\\s*(?:\\|\\s*(.*?))?\\s*]]", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
+    private val PEDIDO = Regex("\\[{1,2}\\s*usar\\s*:\\s*([\\p{L}_]+)\\s*(?:\\|\\s*(.*?))?\\s*](?:]|\\s*$)", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
 
-    fun pedida(resposta: String): Pair<String, String>? = PEDIDO.find(resposta)?.let { it.groupValues[1].lowercase() to it.groupValues[2].trim().take(2_000) }
+    fun pedida(resposta: String): Pair<String, String>? = PEDIDO.find(resposta)?.let { it.groupValues[1].lowercase() to it.groupValues[2].trim().take(12_000) }
+
+    /** Um pedido que sobrou no fim não é resposta. */
+    fun semPedido(t: String) = PEDIDO.replace(t, "").trim()
 
     fun explicar(quais: List<Ferramenta>) = if (quais.isEmpty()) "" else "Ferramentas do app. Quando uma delas for necessária, responda SÓ com a linha [[usar: nome | dados]], sem mais nada, e espere o resultado. " +
         "Use uma por vez, só quando o pedido precisar. Um pedido com vários passos usa várias, uma depois da outra, até terminar. Nunca diga que fez algo sem o resultado confirmar, e não peça permissão em texto: o app pergunta quando precisa.\n" + quais.joinToString("\n") { "- ${it.nome}: ${it.uso}" }

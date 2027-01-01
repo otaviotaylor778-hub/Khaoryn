@@ -2,6 +2,9 @@ package ai.kouran.pessoal.conversa
 
 data class Lembranca(val id: Long, val texto: String, val quando: Long)
 
+/** Um caminho na tela que já deu certo. */
+data class Licao(val pedido: String, val passos: String, val quando: Long, val id: Long = 0)
+
 /** Contas da memória, sem banco nem rede. O dono pediu que ela se atualize sozinha: ele vê cada mudança e pode desfazer. */
 object Memoria {
     private const val VERBO = "(?:lembr[ea](?:-se)?|n[aã]o (?:se )?esque[cç]a|memoriz[ea]|(?:guard|anot)[ea] na (?:sua )?mem[oó]ria|grav[ea] na (?:sua )?mem[oó]ria)"
@@ -47,6 +50,12 @@ object Memoria {
         val busca = palavras(pergunta)
         var sobra = letras
         return todas.sortedWith(compareByDescending<Lembranca> { l -> busca.count { it in l.texto.lowercase() } }.thenByDescending { it.quando }).takeWhile { sobra -= it.texto.length; sobra >= 0 }
+    }
+
+    /** O caminho de um pedido parecido com este, para não começar do zero. */
+    fun licao(pedido: String, todas: List<Licao>): Licao? {
+        val busca = palavras(pedido).map { it.take(5) }.ifEmpty { return null }
+        return todas.map { l -> val dela = palavras(l.pedido).map { it.take(5) }; l to busca.count { it in dela }.toDouble() / maxOf(busca.size, dela.size, 1) }.filter { it.second >= .5 }.maxByOrNull { it.second }?.first
     }
 
     fun falaDoPassado(pergunta: String) = PASSADO.containsMatchIn(pergunta) && palavras(pergunta).isNotEmpty()

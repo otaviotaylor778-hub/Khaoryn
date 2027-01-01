@@ -201,12 +201,12 @@ class Olho : AccessibilityService() {
             return olho.acao()
         }
 
-        private suspend fun agir(app: Kouran, feito: String, acao: suspend Olho.() -> Boolean): Feito = usar(app) {
+        private suspend fun agir(app: Kouran, feito: String, passo: String = "", acao: suspend Olho.() -> Boolean): Feito = usar(app) {
             val antes = esperar(4_000) { ler() } ?: return@usar Feito("Não há outro app aberto. Abra um com a ferramenta abrir.")
             if (antes.proibida.isNotEmpty()) return@usar Feito(antes.proibida)
             val deu = acao(); delay(1_100)
             val depois = ler()
-            Feito((if (deu) feito else "Não deu certo: não encontrei isso na tela.") + "\nTela agora, ${depois?.app ?: "nenhum app"}:\n" + (depois?.proibida?.ifEmpty { null } ?: depois?.texto.orEmpty()))
+            Feito((if (deu) feito else "Não deu certo: não encontrei isso na tela.") + "\nTela agora, ${depois?.app ?: "nenhum app"}:\n" + (depois?.proibida?.ifEmpty { null } ?: depois?.texto.orEmpty()), passo = if (deu) passo else "")
         }
 
         fun ferramentas(app: Kouran) = listOf(
@@ -224,14 +224,14 @@ class Olho : AccessibilityService() {
             },
             Ferramenta("tocar_na_tela", "toca em um botão pelo número ou pelo texto dele. Ex.: [[usar: tocar_na_tela | 12]] ou [[usar: tocar_na_tela | Pesquisar]]", "Tocando…", { b, pedido ->
                 val nome = vivo?.rotulo(b) ?: b
-                if (RegrasDoOlho.serio(nome) && !RegrasDoOlho.jaPediuToque(pedido, nome)) "Tocar em “${nome.take(80)}”" + (vivo?.raiz()?.packageName?.let { " no " + vivo?.nome(it.toString()) } ?: "") + "?" else null
-            }) { b -> agir(app, "Toquei em “$b”.") { achar(b)?.let { tocarEm(it) } == true } },
+                if (RegrasDoOlho.serio(nome) && !RegrasDoOlho.jaPediuToque(pedido, nome) && !(app.guardado.direto && RegrasDoOlho.mandouFazer(pedido, nome))) "Tocar em “${nome.take(80)}”" + (vivo?.raiz()?.packageName?.let { " no " + vivo?.nome(it.toString()) } ?: "") + "?" else null
+            }) { b -> val nome = vivo?.rotulo(b) ?: b; agir(app, "Toquei em “$nome”.", "tocar_na_tela | $nome") { achar(b)?.let { tocarEm(it) } == true } },
             Ferramenta("segurar_na_tela", "toca e segura. Ex.: [[usar: segurar_na_tela | 4]]", "Tocando…") { b -> agir(app, "Segurei em “$b”.") { achar(b)?.let { tocarEm(it, true) } == true } },
-            Ferramenta("escrever_na_tela", "escreve no campo do app de baixo, sem enviar. Ex.: [[usar: escrever_na_tela | bom dia]]", "Escrevendo…") { t -> agir(app, "Escrevi no campo, sem enviar.") { escreverEm(campo(), t) } },
-            Ferramenta("buscar_na_tela", "confirma a busca escrita no campo, como a tecla de lupa do teclado. [[usar: buscar_na_tela]]", "Buscando…") { agir(app, "Busca feita.") { campo()?.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id) == true } },
+            Ferramenta("escrever_na_tela", "escreve no campo do app de baixo, sem enviar. Ex.: [[usar: escrever_na_tela | bom dia]]", "Escrevendo…") { t -> agir(app, "Escrevi no campo, sem enviar.", "escrever_na_tela | (o texto do pedido)") { escreverEm(campo(), t) } },
+            Ferramenta("buscar_na_tela", "confirma a busca escrita no campo, como a tecla de lupa do teclado. [[usar: buscar_na_tela]]", "Buscando…") { agir(app, "Busca feita.", "buscar_na_tela") { campo()?.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id) == true } },
             Ferramenta("rolar_tela", "desliza o dedo na tela. “baixo” mostra o que vem depois e passa para o PRÓXIMO VÍDEO no TikTok, Reels e Shorts; “cima” volta; “esquerda” e “direita” trocam de aba. Pode repetir. Ex.: [[usar: rolar_tela | baixo]] ou [[usar: rolar_tela | baixo | 3]]", "Deslizando…") { d ->
                 val vezes = d.substringAfter('|', "1").trim().toIntOrNull()?.coerceIn(1, 15) ?: 1
-                agir(app, "Deslizei para ${d.substringBefore('|').trim()}" + if (vezes > 1) ", $vezes vezes." else ".") { var deu = true; repeat(vezes) { if (it > 0) delay(900); deu = deslizar(d.substringBefore('|')) && deu }; deu }
+                agir(app, "Deslizei para ${d.substringBefore('|').trim()}" + if (vezes > 1) ", $vezes vezes." else ".", "rolar_tela | $d") { var deu = true; repeat(vezes) { if (it > 0) delay(900); deu = deslizar(d.substringBefore('|')) && deu }; deu }
             },
             Ferramenta("botao_do_celular", "voltar, inicio, recentes ou notificacoes. Ex.: [[usar: botao_do_celular | voltar]]", "Tocando…") { b ->
                 usar(app) {
@@ -241,7 +241,7 @@ class Olho : AccessibilityService() {
             },
             Ferramenta("whatsapp_enviar", "manda de verdade uma mensagem no WhatsApp: acha a pessoa ou o grupo, escreve e envia. Use “mim” para a conversa do dono com ele mesmo. Ex.: [[usar: whatsapp_enviar | Mestre Splinter | oi]]", "Enviando no WhatsApp…", { d, pedido ->
                 val (quem, texto) = Zap.partes(d)
-                if (quem.isEmpty() || texto.isEmpty() || RegrasDoOlho.jaMandou(pedido, quem, texto)) null else "Enviar no WhatsApp para ${if (RegrasDoOlho.simesmo(quem)) "você mesmo" else quem}:\n\n“$texto”"
+                if (quem.isEmpty() || texto.isEmpty() || RegrasDoOlho.jaMandou(pedido, quem, texto) || app.guardado.direto && RegrasDoOlho.mandouPara(pedido, quem)) null else "Enviar no WhatsApp para ${if (RegrasDoOlho.simesmo(quem)) "você mesmo" else quem}:\n\n“$texto”"
             }) { d -> val (quem, texto) = Zap.partes(d); if (quem.isEmpty() || texto.isEmpty()) Feito("Preciso do nome da pessoa e do texto.") else usar(app) { Zap(this).enviar(quem, texto) } },
             Ferramenta("whatsapp_ler", "vê as conversas com mensagens pendentes no WhatsApp, sem abrir nenhuma; com um nome, abre a conversa e lê as últimas. Ex.: [[usar: whatsapp_ler]] ou [[usar: whatsapp_ler | Mestre Splinter]]", "Lendo o WhatsApp…") { quem -> usar(app) { Zap(this).ler(quem.trim()) } },
         )

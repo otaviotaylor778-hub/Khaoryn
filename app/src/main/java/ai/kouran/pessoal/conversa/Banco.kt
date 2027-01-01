@@ -15,7 +15,7 @@ data class Conversa(val id: Long, val titulo: String, val quando: Long, val fixa
 data class Mensagem(val id: Long, val papel: String, val texto: String, val quando: Long, val modelo: String = "", val inteira: Boolean = true, val anexos: List<Anexo> = emptyList())
 
 /** Histórico no armazenamento privado do app, fora dos backups do Android. Chame fora da linha da tela. */
-class Banco(contexto: Context, nome: String? = "conversas.db") : SQLiteOpenHelper(contexto, nome, null, 6) {
+class Banco(contexto: Context, nome: String? = "conversas.db") : SQLiteOpenHelper(contexto, nome, null, 7) {
     override fun onConfigure(db: SQLiteDatabase) { db.setForeignKeyConstraintsEnabled(true); db.enableWriteAheadLogging() }
 
     override fun onCreate(db: SQLiteDatabase) {
@@ -27,7 +27,10 @@ class Banco(contexto: Context, nome: String? = "conversas.db") : SQLiteOpenHelpe
         memoria(db)
         ajudantes(db)
         marcados(db)
+        licoes(db)
     }
+
+    private fun licoes(db: SQLiteDatabase) = db.execSQL("CREATE TABLE licao (id INTEGER PRIMARY KEY AUTOINCREMENT, pedido TEXT NOT NULL, passos TEXT NOT NULL, quando INTEGER NOT NULL)")
 
     private fun marcados(db: SQLiteDatabase) = db.execSQL("CREATE TABLE marcado (id INTEGER PRIMARY KEY AUTOINCREMENT, rotina INTEGER NOT NULL, texto TEXT NOT NULL, quando TEXT NOT NULL, ligado INTEGER NOT NULL)")
 
@@ -39,8 +42,19 @@ class Banco(contexto: Context, nome: String? = "conversas.db") : SQLiteOpenHelpe
         if (oldVersion < 3) db.execSQL("ALTER TABLE mensagem ADD COLUMN anexos TEXT NOT NULL DEFAULT ''")
         if (oldVersion < 4) { ajudantes(db); db.execSQL("ALTER TABLE conversa ADD COLUMN agente INTEGER NOT NULL DEFAULT 0") }
         if (oldVersion < 5) marcados(db)
+        if (oldVersion < 7) licoes(db)
         if (oldVersion < 6) { db.execSQL("ALTER TABLE conversa ADD COLUMN resumo TEXT NOT NULL DEFAULT ''"); db.execSQL("ALTER TABLE conversa ADD COLUMN resumida INTEGER NOT NULL DEFAULT 0"); db.execSQL("ALTER TABLE conversa ADD COLUMN origem INTEGER NOT NULL DEFAULT 0") }
     }
+
+    /** O caminho que deu certo em um pedido. O mesmo pedido, feito de novo, troca o caminho antigo. Ficam os 80 mais novos. */
+    fun aprender(l: Licao) {
+        writableDatabase.delete("licao", "pedido = ?", arrayOf(l.pedido))
+        writableDatabase.insertOrThrow("licao", null, ContentValues().apply { put("pedido", l.pedido); put("passos", l.passos); put("quando", l.quando) })
+        writableDatabase.execSQL("DELETE FROM licao WHERE id NOT IN (SELECT id FROM licao ORDER BY id DESC LIMIT 80)")
+    }
+    fun licoes(): List<Licao> = readableDatabase.rawQuery("SELECT id, pedido, passos, quando FROM licao ORDER BY id DESC", null).use { c -> buildList { while (c.moveToNext()) add(Licao(c.getString(1), c.getString(2), c.getLong(3), c.getLong(0))) } }
+    /** Sem número, apaga todas. */
+    fun desaprender(id: Long?) { if (id == null) writableDatabase.delete("licao", null, null) else writableDatabase.delete("licao", "id = ?", arrayOf(id.toString())) }
 
     /** Com {@code busca}, procura no título e no texto. Maiúsculas não importam. */
     fun conversas(busca: String = ""): List<Conversa> {

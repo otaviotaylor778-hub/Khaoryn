@@ -71,9 +71,13 @@ class Agenda(private val contexto: Context, private val banco: Banco) {
         if (m.quando.dias.isEmpty()) withContext(Dispatchers.IO) { banco.marcar(m.copy(ligado = false)) } else agendar(m)
         atualizar()
         if (!m.rotina) Avisos.lembrete(contexto, m)
-        else contexto.getSystemService(JobScheduler::class.java).schedule(JobInfo.Builder(20_000 + m.id.toInt(), ComponentName(contexto, FazerRotina::class.java)).setExpedited(true).setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
-            .setExtras(PersistableBundle().apply { putString("texto", m.texto); putLong("id", m.id) }).build())
+        else fazer(m.id, m.texto)
     }
+
+    /** Uma tarefa que começa agora e continua mesmo com o app fechado. */
+    fun jaFazer(texto: String) { val id = 500_000L + System.currentTimeMillis() / 1_000 % 90_000; fazer(id, texto) }
+    private fun fazer(id: Long, texto: String) { contexto.getSystemService(JobScheduler::class.java).schedule(JobInfo.Builder(20_000 + id.toInt(), ComponentName(contexto, FazerRotina::class.java)).setExpedited(true).setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+        .setExtras(PersistableBundle().apply { putString("texto", texto); putLong("id", id) }).build()) }
 
     fun adiar(id: Long, minutos: Int) { relogio.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, System.currentTimeMillis() + minutos * 60_000L, disparo(id, "-adiado").also { }) }
     suspend fun adiado(id: Long) { withContext(Dispatchers.IO) { banco.marcados().firstOrNull { it.id == id } }?.let { Avisos.lembrete(contexto, it) } }
@@ -108,8 +112,9 @@ class FazerRotina : JobService() {
         val texto = dados.extras.getString("texto").orEmpty(); val id = dados.extras.getLong("id")
         trabalho = linha.launch {
             try {
-                val (conversa, resposta) = (application as Kouran).cerebro.rotina(texto)
-                Avisos.rotina(this@FazerRotina, id, texto, resposta, conversa)
+                val app = application as Kouran; app.modelos.abrir()
+                // Vigia sem novidade não incomoda.
+                app.cerebro.rotina(texto)?.let { (conversa, resposta) -> Avisos.rotina(this@FazerRotina, id, texto, resposta, conversa) }
             } catch (parou: CancellationException) { throw parou
             } catch (falha: Falha) { Avisos.rotina(this@FazerRotina, id, texto, "Não consegui fazer agora. ${falha.motivo.explicacao}", 0) }
             jobFinished(dados, false)

@@ -28,6 +28,13 @@ class Celular(private val contexto: Context, private val agenda: () -> Agenda) {
     val ferramentas = listOf(
         Ferramenta("lembrete", "avisa na hora marcada. Ex.: [[usar: lembrete | 2027-01-05 08:00 | tomar água]] ou [[usar: lembrete | seg a sex 06:45 | acordar as crianças]]", "Marcando o lembrete…") { marcar(it, false) },
         Ferramenta("rotina", "faz um pedido ao KouranAI sozinho em horário fixo e avisa com a resposta. Ex.: [[usar: rotina | todo dia 07:00 | previsão do tempo e uma frase boa]]", "Criando a rotina…") { marcar(it, true) },
+        Ferramenta("trabalhar_sozinho", "faz uma tarefa demorada em segundo plano (pesquisar em várias fontes, comparar, preparar um resumo) e avisa com o resultado; o dono pode fechar o app. Ex.: [[usar: trabalhar_sozinho | pesquise os 3 melhores celulares até 1500 reais e compare]]", "Começando…") { t ->
+            if (t.length < 8) Feito("Faltou dizer a tarefa.") else { agenda().jaFazer(t); Feito("Tarefa começou em segundo plano. O resultado chega como notificação e fica nas conversas." + if (Avisos.pode(contexto)) "" else " As notificações estão desligadas: peça ao dono para ligar em Lembretes e rotinas.") }
+        },
+        Ferramenta("vigiar", "confere algo na internet nos horários marcados e só avisa se acontecer. Ex.: [[usar: vigiar | 08:00, 13:00, 19:00 | o dólar passou de 5,80]]", "Armando a vigia…") { d ->
+            val (horas, oque) = partes(d, 2); val certas = horas.split(",").mapNotNull { Quando.ler("todo dia " + it.trim(), LocalDateTime.now()) }.distinct().take(6)
+            if (certas.isEmpty() || oque.length < 4) Feito("Preciso dos horários e do que vigiar.") else { certas.forEach { agenda().guardar(Marcado(0, true, VIGIA + oque, it)) }; Feito("Vou conferir ${certas.size} vezes por dia se $oque, e só aviso quando acontecer. Fica em Lembretes e rotinas.") }
+        },
         Ferramenta("alarme", "cria um alarme no relógio do celular. Ex.: [[usar: alarme | 06:30 | academia]]", "Criando o alarme…") { d ->
             val (hora, nome) = partes(d, 2); val q = Quando.ler(hora, LocalDateTime.now())
             if (q == null) Feito("Não entendi o horário.") else abrir(Intent(AlarmClock.ACTION_SET_ALARM).putExtra(AlarmClock.EXTRA_HOUR, q.hora.hour).putExtra(AlarmClock.EXTRA_MINUTES, q.hora.minute).putExtra(AlarmClock.EXTRA_MESSAGE, nome).putExtra(AlarmClock.EXTRA_SKIP_UI, true)
@@ -41,7 +48,7 @@ class Celular(private val contexto: Context, private val agenda: () -> Agenda) {
             val (hora, nome, local) = partes(d, 3); val inicio = Quando.ler(hora, LocalDateTime.now())?.proxima(LocalDateTime.now())?.atZone(ZoneId.systemDefault())?.toInstant()?.toEpochMilli()
             if (inicio == null) Feito("Não entendi a data, ou ela já passou.") else abrir(Intent(Intent.ACTION_INSERT, CalendarContract.Events.CONTENT_URI).putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, inicio).putExtra(CalendarContract.EXTRA_EVENT_END_TIME, inicio + 3_600_000).putExtra(CalendarContract.Events.TITLE, nome).putExtra(CalendarContract.Events.EVENT_LOCATION, local), "Agenda aberta com o compromisso preenchido. Falta o dono salvar.")
         },
-        Ferramenta("abrir", "abre um app instalado. Para continuar mexendo nele, siga com as ferramentas de tela. Ex.: [[usar: abrir | YouTube]]", "Abrindo…") { Olho.esquecerTela(); abrirApp(it) },
+        Ferramenta("abrir", "abre um app instalado. Para continuar mexendo nele, siga com as ferramentas de tela. Ex.: [[usar: abrir | YouTube]]", "Abrindo…") { Olho.esquecerTela(); abrirApp(it).let { f -> if (f.texto.endsWith("aberto.")) f.copy(passo = "abrir | $it") else f } },
         Ferramenta("ligar", "abre o telefone com o número pronto. Ex.: [[usar: ligar | 71999990000]]", "Abrindo o telefone…") { d ->
             val numero = d.filter { it.isDigit() || it == '+' || it == '*' || it == '#' }
             if (numero.length < 3) Feito("Preciso do número. Não tenho acesso aos contatos.") else abrir(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", numero, null)), "Telefone aberto com o número. Falta o dono tocar em ligar.")
@@ -95,6 +102,7 @@ class Celular(private val contexto: Context, private val agenda: () -> Agenda) {
     } catch (_: CameraAccessException) { Feito("A câmera está em uso e a lanterna não respondeu.") }
 
     companion object {
+        const val VIGIA = "Vigiar: "
         fun simples(t: String) = Normalizer.normalize(t.lowercase(), Normalizer.Form.NFD).replace(Regex("\\p{M}+|[^a-z0-9 ]"), "").trim()
         /** O nome mais parecido, ou null quando nenhum se parece. */
         fun melhor(pedido: String, nomes: List<String>): String? {

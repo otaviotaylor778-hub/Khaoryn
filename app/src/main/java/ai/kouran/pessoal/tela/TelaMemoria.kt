@@ -26,6 +26,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -51,6 +52,7 @@ private val jeitos = listOf(
 @Composable
 fun TelaMemoria(lembrancas: List<Lembranca>, guardado: Guardado, cerebro: Cerebro, temQuem: Boolean, voltar: () -> Unit) {
     var ligada by remember { mutableStateOf(guardado.memoria) }
+    val aprendidas by cerebro.aprendidas.collectAsState()
     var retrato by remember { mutableStateOf(guardado.retrato) }
     var contando by remember { mutableStateOf(false) }
     val linha = rememberCoroutineScope()
@@ -99,6 +101,10 @@ fun TelaMemoria(lembrancas: List<Lembranca>, guardado: Guardado, cerebro: Cerebr
                     Text(l.texto, Modifier.weight(1f), Cores.branco, fontSize = 16.sp, lineHeight = 22.sp)
                     BotaoSolto(Icones.lixo, "Apagar lembrança") { apagando = l }
                 }
+            }
+            if (aprendidas.isNotEmpty()) {
+                item { Text("Caminhos que aprendi", Modifier.fillMaxWidth().padding(top = 8.dp), Cores.branco, fontSize = 17.sp); Text("Quando um pedido nos seus apps dá certo, guardo os passos para fazer mais rápido na próxima.", Modifier.fillMaxWidth(), Cores.suave, fontSize = 14.sp, lineHeight = 20.sp) }
+                items(aprendidas, key = { -it.id - 1 }) { l -> Quadro({}) { Text(l.pedido, Modifier.weight(1f), Cores.branco, fontSize = 15.sp, lineHeight = 21.sp, maxLines = 3); BotaoSolto(Icones.lixo, "Esquecer caminho") { cerebro.desaprender(l.id) } } }
             }
             if (lembrancas.isNotEmpty()) item { TextButton({ apagarTudo = true }, Modifier.padding(bottom = 20.dp)) { Text("Apagar toda a memória", color = Cores.perigo) } }
         }

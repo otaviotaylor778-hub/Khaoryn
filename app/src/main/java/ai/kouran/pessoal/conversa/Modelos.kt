@@ -4,6 +4,7 @@ import ai.kouran.pessoal.BuildConfig
 import ai.kouran.pessoal.anexo.Achados
 import ai.kouran.pessoal.anexo.Anexo
 import ai.kouran.pessoal.anexo.Tipo
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -78,6 +79,9 @@ object Escolha {
     private val GERACAO = Regex("(?:gemini|gemma|gpt|claude[a-z-]*|llama|qwen|glm|grok|kimi-k|deepseek-v|mistral[a-z-]*)-?(\\d{1,2}(?:\\.\\d{1,2})?)(?![0-9b])")
     private val CODIGO = Regex("```|\\b(?:c[oó]digo|program\\w+|script|bug|depur\\w+|compil\\w+|html|css|javascript|typescript|python|kotlin|java|sql|react|regex|algoritmo|site|aplicativo|app)\\b", RegexOption.IGNORE_CASE)
     private val RACIOCINIO = Regex("\\b(?:calcul\\w+|resolv\\w+|prove|demonstr\\w+|equa[cç]\\w+|matem[aá]tic\\w+|passo a passo|analis\\w+|compar\\w+|planej\\w+|plano|estrat[eé]g\\w+|vantagens|probabilidade)\\b", RegexOption.IGNORE_CASE)
+    private val FUNDO = Regex("\\b(?:pens[ea] (?:bem|muito|a fundo|direito|com calma)|a fundo|com profundidade|capriche?|seja rigoros[oa])\\b", RegexOption.IGNORE_CASE)
+    /** Perguntas difíceis valem a espera de ouvir mais de um modelo. */
+    fun dificil(pergunta: String) = FUNDO.containsMatchIn(pergunta) || pergunta.length >= 140 && tipo(pergunta) == Pedido.RACIOCINIO
     private val ESCRITA = Regex("\\b(?:escrev\\w+|redij\\w+|reda[cç]\\w+|reescrev\\w+|texto|carta|e-?mail|poema|hist[oó]ria|roteiro|artigo|legenda|resum\\w+|traduz\\w+|corrij\\w+|post)\\b", RegexOption.IGNORE_CASE)
 
     private val VE = Regex("gemini|gpt-4o|gpt-4\\.1|gpt-5|llama-4|gemma-[34]|pixtral|vision|-vl|llava|claude|mistral-(?:small|medium)|qwen.*omni")
@@ -290,6 +294,22 @@ class Modelos(private val cofre: Guarda, private val cliente: Cliente, private v
         if (ultima != null && !ultima.motivo.outroPodeTentar) throw ultima
         if (comImagem && tentativas == 0) throw Falha(Motivo.SEM_VISAO)
         throw if (fixo.value.isNotEmpty() && ultima != null) ultima else Falha(Motivo.NENHUM, ultima?.motivo?.name.orEmpty())
+    }
+
+    /**
+     * A mesma pergunta para até três modelos de serviços diferentes, ao mesmo tempo. Cada um erra de um jeito, e juntar as
+     * respostas corrige boa parte. Vazio quando não há dois serviços livres ou o dono fixou um modelo.
+     */
+    suspend fun conselho(falas: List<Fala>, tipo: Pedido): List<Resposta> {
+        if (fixo.value.isNotEmpty()) return emptyList()
+        val quais = fila(tipo).filter { it.second.situacao == Situacao.FUNCIONA }.distinctBy { it.first.servico }.take(3)
+        if (quais.size < 2) return emptyList()
+        return coroutineScope {
+            quais.map { (conta, modelo) -> async {
+                try { withTimeoutOrNull(75_000) { Resposta(cliente.conversar(conta.endereco, conta.chave, modelo.id, falas), modelo.nome, true) } }
+                catch (_: Cliente.Interrompida) { null } catch (falha: Falha) { anotar(conta, modelo, falha.motivo); null }
+            } }.awaitAll().filterNotNull()
+        }
     }
 
     /** Pesquisa na internet com o serviço da Groq que já faz isso sozinho. Null quando não há chave ou ele não trouxe nada. */

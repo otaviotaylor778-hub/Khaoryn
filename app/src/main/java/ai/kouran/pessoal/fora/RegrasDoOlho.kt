@@ -25,6 +25,12 @@ object RegrasDoOlho {
         return t.isNotBlank() && MANDA.containsMatchIn(p) && t in p && (simesmo(pessoa) && simesmo(pedido) || junto(pessoa).isNotBlank() && junto(pessoa) in p)
     }
 
+    private val FAZ = Regex("\\b(?:post[ea]\\w*|public\\w*|curt[ea]\\w*|coment\\w*|sig[ao]\\w*|segu[ei]\\w*|lig[au]\\w*|aceit\\w*|confirm\\w*|cancel\\w*|chama\\w*|compartilh\\w*)\\b")
+    /** No modo direto, basta o dono ter dito para quem: o texto pode ser escrito pela IA ("avise a Ana que vou atrasar"). A pessoa nunca é escolhida por ela. */
+    fun mandouPara(pedido: String, pessoa: String) = junto(pedido).let { p -> MANDA.containsMatchIn(p) && (simesmo(pessoa) && simesmo(pedido) || junto(pessoa).isNotBlank() && junto(pessoa) in p) }
+    /** No modo direto, um botão comum vale quando o dono deu uma ordem. Gastar, apagar e autorizar sempre perguntam. */
+    fun mandouFazer(pedido: String, botao: String) = junto(pedido).let { p -> MANDA.containsMatchIn(p) || TOCA.containsMatchIn(p) || FAZ.containsMatchIn(p) } && !GRAVE.containsMatchIn(Celular.simples(botao))
+
     /** "Toque em Enviar" já é o sim para o botão Enviar. Para gastar ou apagar, não basta. */
     fun jaPediuToque(pedido: String, botao: String) = junto(pedido).let { p -> TOCA.containsMatchIn(p) && junto(botao).isNotBlank() && junto(botao) in p } && !GRAVE.containsMatchIn(Celular.simples(botao))
 
