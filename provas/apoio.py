@@ -65,7 +65,7 @@ def abrir_ate(botao, aparece):
     raise SystemExit(f"{botao} não abriu {aparece}")
 
 
-def sem_teclado_da_tela(): adb("shell", "settings", "put", "secure", "show_ime_with_hard_keyboard", "0"); time.sleep(1)
+def sem_teclado_da_tela(): adb("shell", "settings", "put", "secure", "show_ime_with_hard_keyboard", "0"); adb("shell", "settings", "put", "secure", "autofill_service", "null"); time.sleep(1)
 
 
 def esconder_teclado():
@@ -123,4 +123,5 @@ def senha(campo, texto):
         adb("shell", "input", "text", texto); time.sleep(3)
         cheio = [len(n.get("text") or "") for n in tela() if n.get("password") == "true"]
         if len(texto) in cheio and (campo != "Repita a senha" or cheio.count(len(texto)) == 2): esconder_teclado(); return
+    print("\n".join(l for l in adb("logcat", "-d", "-t", "3000", ok=False).splitlines() if re.search(r"utofill|InputDispatcher|dropp|Dropp|InputMethodManager|FATAL", l))[-5000:])
     foto("falha-senha"); raise SystemExit(f"a senha não entrou em {campo}: {cheio}")
