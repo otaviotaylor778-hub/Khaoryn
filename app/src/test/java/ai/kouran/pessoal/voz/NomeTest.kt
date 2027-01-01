@@ -21,7 +21,7 @@ class NomeTest {
     private fun moldes() = (1..3).map { Nome.molde(som("molde$it", 20))!! }
     private fun Nome.Reconhecedor.passar(s: ShortArray): Int? { var i = 0; while (i + 320 <= s.size) { ouvir(s.copyOfRange(i, i + 320))?.let { return it }; i += 320 }; return null }
 
-    @Test fun atendePeloNomeDentroDeFrases() { val m = moldes(); for (i in 1..3) assertNotNull("sim$i", Nome.Reconhecedor(m).passar(som("sim$i"))) }
+    @Test fun atendePeloNomeDentroDeFrases() { val m = moldes(); for (i in 1..3) Nome.Reconhecedor(m).let { assertNotNull("sim$i, nota ${it.nota}", it.passar(som("sim$i"))) } }
     @Test fun naoAtendePorOutrasFrases() { val m = moldes(); for (i in 1..6) Nome.Reconhecedor(m).let { assertNull("nao$i, nota ${it.nota}", it.passar(som("nao$i"))) } }
     @Test fun silencioNaoChama() { assertNull(Nome.Reconhecedor(moldes()).passar(ShortArray(16_000 * 6) { (sorte.nextGaussian() * 40).toInt().toShort() })) }
 

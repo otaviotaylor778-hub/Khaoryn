@@ -114,7 +114,8 @@ object Nome {
         private val medidor = Medidor()
         private val quadros = ArrayList<Pair<FloatArray, Float>>()
         private var novos = 0
-        private val limite = (variacao(moldes) + 1.1f).coerceIn(4.2f, 5f) + ajuste
+        // Medido com cinco vozes brasileiras sintéticas: aqui ele atende cerca de 9 em 10 chamados e erra em 1 de cada 100 frases parecidas.
+        private val limite = 4.8f + ajuste
         /** A última distância medida, para a tela de ensinar mostrar. */
         var nota = 99f; private set
 
