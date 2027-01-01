@@ -73,7 +73,10 @@ assert "NucleoFlutuante" in a.adb("shell", "dumpsys", "activity", "services", a.
 partes = a.adb("shell", "dumpsys", "window", "windows").split("Window #"); bolha = next((p for p in partes if "appop=SYSTEM_ALERT_WINDOW" in p and a.APP in p), None)
 assert bolha, "o núcleo flutuante deveria estar na tela"
 x1, y1, x2, y2 = map(int, re.search(r"frame=\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]", bolha).groups()); time.sleep(8)
-a.adb("shell", "input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2)); time.sleep(5); a.foto("u-painel-flutuante")
+for _ in range(4):  # com o emulador sobrecarregado, o primeiro toque pode se perder
+    a.adb("shell", "input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2)); time.sleep(8)
+    if a.tem("Mensagem"): break
+a.foto("u-painel-flutuante")
 perguntar("o que esta na tela")
 for _ in range(40):  # ler a tela com o uiautomator desliga o serviço por um instante: espera pelo servidor
     if any("Resultado de ver_tela" in str(p["messages"][-1]["content"]) for p in pedidos): break
