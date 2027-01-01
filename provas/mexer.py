@@ -63,7 +63,7 @@ perguntar("crie uma habilidade de legenda"); a.achar("Criei a habilidade", esper
 perguntar("quero uma legenda para o video"); time.sleep(8); assert "tres legendas" in pedidos[-1]["messages"][0]["content"], "a habilidade criada deveria entrar sozinha"
 
 # WhatsApp: a pessoa certa, o texto certo, enviado de verdade e sem perguntar de novo.
-mandar("entre no meu whatsapp e envie um oi pra mestre splinter", 25); a.achar("Mensagem enviada no WhatsApp para Mestre Splinter: “oi”", espera=20); a.foto("5-enviada")
+mandar("entre no meu whatsapp e envie um oi pra mestre splinter", 45); a.achar("Mensagem enviada no WhatsApp para Mestre Splinter: “oi”", espera=20); a.foto("5-enviada")
 a.adb("shell", "input", "keyevent", "4"); time.sleep(3); a.achar("ENVIADA PARA Mestre Splinter: oi", rolar=False); a.foto("6-no-whatsapp")
 
 # Ler as pendentes, e perguntar antes quando o texto não é o que o dono falou.

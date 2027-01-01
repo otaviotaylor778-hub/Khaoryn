@@ -18,7 +18,7 @@ class Zap(private val olho: Olho) {
         val gerente = olho.packageManager
         val ir = gerente.getLaunchIntentForPackage("com.whatsapp") ?: gerente.getLaunchIntentForPackage("com.whatsapp.w4b") ?: return "O WhatsApp não está instalado."
         if (!olho.abrirApp(ir.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK))) return "O Android não deixou abrir o WhatsApp."
-        olho.esperar(9_000) { nos { escrito(it).isNotEmpty() }.takeIf { it.size > 3 } } ?: return "O WhatsApp não abriu. No Xiaomi, a permissão “Abrir novas janelas em segundo plano” do KouranAI pode estar desligada. Se ele estiver trancado com digital, destranque e peça de novo."
+        olho.esperar(20_000) { nos { escrito(it).isNotEmpty() }.takeIf { it.size > 3 } } ?: return "O WhatsApp não abriu. No Xiaomi, a permissão “Abrir novas janelas em segundo plano” do KouranAI pode estar desligada. Se ele estiver trancado com digital, destranque e peça de novo."
         delay(600)
         return null
     }
@@ -32,7 +32,7 @@ class Zap(private val olho: Olho) {
         val numero = quem.filter(Char::isDigit)
         if (numero.length in 10..13 && quem.none { it.isLetter() }) {
             if (!olho.abrirApp(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/" + if (numero.length <= 11) "55$numero" else numero)).setPackage(olho.packageManager.getLaunchIntentForPackage("com.whatsapp")?.`package` ?: "com.whatsapp.w4b"))) return "O WhatsApp não está instalado."
-            return if (olho.esperar(9_000) { caixa() } == null) "Este número não abriu uma conversa no WhatsApp." else null
+            return if (olho.esperar(20_000) { caixa() } == null) "Este número não abriu uma conversa no WhatsApp." else null
         }
         entrar()?.let { return it }
         var achado = RegrasDoOlho.pessoa(quem, pessoas().map(::escrito))
