@@ -20,6 +20,7 @@
 | 0.15.0 | Correções do primeiro teste: chaves novas do Gemini, WhatsApp, próximo vídeo, agentes e habilidades pela conversa, memória sozinha, continuação | WhatsApp e TikTok de verdade (a prova usa apps de mentira com os mesmos marcadores) |
 | 0.16.0 | Núcleo pela tela toda, ligação nova, cores e personalidade | Fluidez do voo |
 | 0.17.0 | Janela livre, opções e ativação pelo nome | Acerto com a voz do dono, bateria e se a HyperOS mantém a escuta |
+| 0.18.0 | Ordens diretas sem modelo (`acao/Ordens.kt`), conferência, pensar a fundo (até três modelos), caminhos aprendidos, trabalhar sozinho e vigiar | Se as respostas melhoram com as chaves do dono |
 
 A 0.7.0 juntou da 0.4.0 em diante. A 0.14.0 junta da 0.9.0 em diante e foi publicada em 01/01/2027, com as três provas aprovadas. **A 1.0 só sai depois da aprovação do dono no POCO.**
 

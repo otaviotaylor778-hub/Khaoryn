@@ -19,3 +19,6 @@ Aprovadas pelo dono em 31/12/2026, junto com o plano de 14 etapas.
 12. **Conversa cheia não esquece:** o começo vira resumo, e ele escolhe entre seguir ou abrir a continuação.
 13. **Entrar no app é começar uma conversa nova**, a menos que haja uma resposta que ele ainda não viu. A ligação tem a conversa dela.
 14. **O microfone só escuta sem parar se ele ligar.** Até ouvir o nome, o som é comparado no celular e jogado fora.
+15. **Obedecer na hora** (ligado de fábrica): o pedido dele vem primeiro, sem sermão nem confirmação repetida. Continuam perguntando: gastar, apagar, dar permissão e mandar mensagem a alguém que ele não citou. Apps de banco e telas com senha seguem fechados.
+16. **Ele diz que fez, tem que ter feito:** resposta que afirma uma ação sem ferramenta é cobrada uma vez.
+17. **Sozinho, só o que não mexe em nada:** tarefas em segundo plano e vigias pesquisam, calculam e avisam. Não tocam na tela nem mandam mensagens.

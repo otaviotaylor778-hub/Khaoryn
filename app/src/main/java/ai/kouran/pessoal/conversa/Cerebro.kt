@@ -66,6 +66,8 @@ class Cerebro(private val banco: Banco, private val modelos: Modelos, private va
     /** Em ligação, as respostas são curtas e boas de ouvir. */
     @Volatile var porTelefone = false
 
+    private val licoes = MutableStateFlow<List<Licao>>(emptyList())
+    val aprendidas: StateFlow<List<Licao>> = licoes.asStateFlow()
     private val memoria = MutableStateFlow<List<Lembranca>>(emptyList())
     val lembrancas: StateFlow<List<Lembranca>> = memoria.asStateFlow()
 
@@ -330,8 +332,6 @@ class Cerebro(private val banco: Banco, private val modelos: Modelos, private va
         return true
     }
 
-    private val licoes = MutableStateFlow<List<Licao>>(emptyList())
-    val aprendidas: StateFlow<List<Licao>> = licoes.asStateFlow()
     fun desaprender(id: Long?) { linha.launch { licoes.value = fora { banco.desaprender(id); banco.licoes() } } }
 
     /** Quando a conversa cresce demais, o começo vira um resumo. As mensagens continuam guardadas e pesquisáveis. */
