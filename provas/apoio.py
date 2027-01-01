@@ -79,6 +79,9 @@ def digitar(texto):
     for _ in range(8):
         if "result=7" in adb("shell", "am", "broadcast", "-a", "kouran.digitar", "--ez", "limpar", "true", "--es", "texto", base64.b64encode(texto.encode()).decode()): time.sleep(1); return
         time.sleep(1.5)
+    print(adb("shell", "am", "broadcast", "-a", "kouran.digitar", "--es", "texto", "YQ==", ok=False)[-300:])
+    print("\n".join(l.strip() for l in adb("shell", "dumpsys", "input_method", ok=False).splitlines() if re.search(r"mCurMethodId|mSelectedMethodId|mServedView|mNextServed|mInputShown|InputConnection|inputType=|mCurFocusedWindow|mBoundToMethod|mCurClient|fallback", l))[:3500])
+    print("\n".join(l for l in adb("logcat", "-d", "-t", "3000", ok=False).splitlines() if re.search(r"Teclado|kouran.digitar|InputMethodManagerService|ImeTracker|FATAL|AndroidRuntime", l))[-3500:])
     foto("falha-teclado"); raise SystemExit("o teclado de prova não escreveu: " + texto)
 
 
