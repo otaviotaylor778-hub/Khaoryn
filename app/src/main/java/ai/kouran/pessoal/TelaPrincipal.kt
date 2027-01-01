@@ -206,10 +206,11 @@ open class TelaPrincipal : ComponentActivity() {
     /** Fora da tela, o microfone fecha e a leitura para. A resposta escrita continua chegando. */
     override fun onStop() {
         super.onStop()
+        abertas--; NucleoFlutuante.appAberto = abertas > 0
         if (!isChangingConfigurations) (application as Kouran).run { porta.saiu(); voz.cancelar(); if (chamada.estado.value.fase == Fase.FIM) voz.calar() else chamada.pausar() }
     }
 
-    override fun onStart() { super.onStart(); (application as Kouran).run { porta.voltou(); protegerPrevia(guardado.trancado); chamada.voltar() } }
+    override fun onStart() { super.onStart(); abertas++; NucleoFlutuante.appAberto = true; (application as Kouran).run { porta.voltou(); protegerPrevia(guardado.trancado); chamada.voltar() } }
 
     /** Com o app trancado, a lista de apps recentes não mostra a conversa. */
     private fun protegerPrevia(sim: Boolean) { setRecentsScreenshotEnabled(!sim) }
@@ -243,4 +244,6 @@ open class TelaPrincipal : ComponentActivity() {
     private fun copiar(texto: String) = getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("KouranAI", texto))
 
     private fun enviar(texto: String) = startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, texto), null))
+
+    private companion object { /** Quantas telas do app estão visíveis. */ var abertas = 0 }
 }

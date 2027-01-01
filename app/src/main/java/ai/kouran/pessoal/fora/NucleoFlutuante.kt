@@ -20,6 +20,7 @@ import android.os.IBinder
 import android.provider.Settings
 import android.view.Gravity
 import android.view.MotionEvent
+import android.view.View
 import android.view.ViewConfiguration
 import android.view.WindowManager
 import kotlinx.coroutines.CoroutineScope
@@ -82,13 +83,18 @@ class NucleoFlutuante : Service() {
         }
         nova.setOnClickListener { Olho.guardarTela(); startActivity(Intent(this, Painel::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
         try { janelas.addView(nova, onde) } catch (_: WindowManager.BadTokenException) { stopSelf(); return }
-        vista = nova
+        vista = nova; nova.visibility = if (appAberto) View.GONE else View.VISIBLE
+        aoMudar = { nova.visibility = if (it) View.GONE else View.VISIBLE }
         linha.launch { app.cerebro.tela.collect { nova.mudar(it.estado) } }
     }
 
-    override fun onDestroy() { linha.cancel(); vista?.let { runCatching { janelas.removeView(it) } }; vista = null; super.onDestroy() }
+    override fun onDestroy() { aoMudar = {}; linha.cancel(); vista?.let { runCatching { janelas.removeView(it) } }; vista = null; super.onDestroy() }
 
     companion object {
+        private var aoMudar: (Boolean) -> Unit = {}
+        /** Com o KouranAI na tela, o núcleo flutuante sai da frente. */
+        var appAberto = false
+            set(sim) { field = sim; aoMudar(sim) }
         fun ligar(contexto: Context) { if ((contexto.applicationContext as Kouran).guardado.flutuante && Settings.canDrawOverlays(contexto)) contexto.startForegroundService(Intent(contexto, NucleoFlutuante::class.java)) }
         fun desligar(contexto: Context) { contexto.stopService(Intent(contexto, NucleoFlutuante::class.java)) }
     }

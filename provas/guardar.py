@@ -60,10 +60,12 @@ a.achar("compartilhado", rolar=False); a.foto("r-painel"); a.adb("shell", "input
 
 # O núcleo flutuante por cima dos ajustes do Android, e a leitura da tela de baixo.
 a.adb("shell", "appops", "set", a.APP, "SYSTEM_ALERT_WINDOW", "allow")
-a.adb("shell", "settings", "put", "secure", "enabled_accessibility_services", a.APP + "/ai.kouran.pessoal.fora.Olho"); a.adb("shell", "settings", "put", "secure", "accessibility_enabled", "1")
 a.abrir(); a.abrir_ate("Abrir menu", "Configurações"); a.abrir_ate("Configurações", "Guardar nome"); a.achar("Fora do app"); a.abrir_ate("Fora do app", "Widget"); a.tocar_chave("Núcleo flutuante"); time.sleep(4); a.foto("s-fora")
+# Forçar a parada do app desliga a leitura de tela, então ela é ligada só agora.
+a.adb("shell", "settings", "put", "secure", "enabled_accessibility_services", a.APP + "/ai.kouran.pessoal.fora.Olho"); a.adb("shell", "settings", "put", "secure", "accessibility_enabled", "1")
 # Os ajustes do Android escondem janelas flutuantes, então a prova usa o telefone.
 a.adb("shell", "am", "start", "-W", "-a", "android.intent.action.DIAL", "-d", "tel:12345"); time.sleep(5); a.foto("t-flutuante")
+print("leitura de tela:", re.findall(r"(?:Bound|Enabled) services:.*", a.adb("shell", "dumpsys", "accessibility"))[:2])
 assert "NucleoFlutuante" in a.adb("shell", "dumpsys", "activity", "services", a.APP), "o núcleo flutuante deveria estar ligado"
 partes = a.adb("shell", "dumpsys", "window", "windows").split("Window #"); bolha = next((p for p in partes if "appop=SYSTEM_ALERT_WINDOW" in p and a.APP in p), None)
 assert bolha, "o núcleo flutuante deveria estar na tela"
