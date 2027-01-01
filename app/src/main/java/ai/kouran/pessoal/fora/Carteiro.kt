@@ -89,7 +89,7 @@ class Carteiro : NotificationListenerService() {
         fun ligado(c: Context) = Settings.Secure.getString(c.contentResolver, "enabled_notification_listeners").orEmpty().split(':').any { ComponentName.unflattenFromString(it)?.packageName == c.packageName }
         private const val DESLIGADO = "O acesso às notificações está desligado. O dono liga em Configurações, Fora do app."
 
-        fun ferramentas(app: Kouran) = listOf(
+        fun ferramentas(app: Kouran): List<Ferramenta> = listOf(
             Ferramenta("notificacoes", "lê as notificações que estão agora na barra do celular: quem mandou, de que app e o texto. Use para “o que chegou”, “tem mensagem?”, “quem falou comigo”. [[usar: notificacoes]]", "Vendo as notificações…") {
                 val l = vivo?.avisos()
                 if (l == null) Feito(DESLIGADO) else if (l.isEmpty()) Feito("Não há notificações para ler. Avisos de banco e códigos de confirmação não aparecem aqui de propósito.")

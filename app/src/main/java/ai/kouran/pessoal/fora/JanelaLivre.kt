@@ -137,7 +137,7 @@ fun JanelaLivre(app: Kouran, acoes: AcoesDaJanela) = TemaKouran { CompositionLoc
     val estado = if (ouvindo) Estado.OUVINDO else if (escuta == Ouvindo.ENTENDENDO && !tela.ocupado) Estado.PENSANDO else voz.nucleo ?: tela.estado
     // Chamado pela voz, a conversa volta para a frente.
     LaunchedEffect(ouvindo) { if (ouvindo) aba = Aba.CONVERSA }
-    BoxWithConstraints(Modifier.fillMaxSize().padding(2.dp).clip(forma).background(Brush.verticalGradient(listOf(Cores.vidro, Cores.fundo.copy(alpha = .97f)))).border(1.5.dp, Brush.linearGradient(listOf(Cores.violeta, Cores.roxo.copy(alpha = .35f), Cores.lavanda.copy(alpha = .8f))), forma)) {
+    BoxWithConstraints(Modifier.fillMaxSize().padding(2.dp).clip(forma).background(Brush.verticalGradient(listOf(Cores.cartaoAlto.copy(alpha = .97f), Cores.fundo.copy(alpha = .97f)))).border(1.5.dp, Brush.linearGradient(listOf(Cores.violeta, Cores.roxo.copy(alpha = .35f), Cores.lavanda.copy(alpha = .8f))), forma)) {
         val pequena = maxHeight < 300.dp; val estreita = maxWidth < 260.dp
         Column(Modifier.fillMaxSize()) {
             Box(Modifier.fillMaxWidth().arrastar(acoes.lugar, acoes.mover, acoes.lembrar).semantics { contentDescription = "Arraste para mover a janela" }.padding(top = 8.dp, bottom = 2.dp), Alignment.Center) { Box(Modifier.size(44.dp, 4.dp).clip(RoundedCornerShape(2.dp)).background(Cores.lavanda.copy(alpha = .55f))) }
@@ -211,7 +211,7 @@ private fun Lista(dentro: @Composable () -> Unit) = Column(Modifier.fillMaxSize(
 @Composable
 private fun Item(icone: ImageVector, nome: String, detalhe: String, escolhido: Boolean, aoTocar: () -> Unit) {
     val forma = RoundedCornerShape(16.dp)
-    Row(Modifier.fillMaxWidth().clip(forma).background(if (escolhido) Cores.aceso else Cores.cartao).border(1.dp, if (escolhido) Cores.violeta else Cores.borda, forma).clickable(role = Role.Button, onClick = aoTocar).heightIn(min = 48.dp).padding(12.dp, 8.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().clip(forma).background(if (escolhido) Cores.aceso else SolidColor(Cores.cartao)).border(1.dp, if (escolhido) Cores.violeta else Cores.borda, forma).clickable(role = Role.Button, onClick = aoTocar).heightIn(min = 48.dp).padding(12.dp, 8.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
         Icon(if (escolhido) Icones.certo else icone, null, Modifier.size(18.dp), Cores.lavanda)
         Column(Modifier.weight(1f)) { Text(nome, color = Cores.branco, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis); if (detalhe.isNotEmpty()) Text(detalhe, color = Cores.suave, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
     }
@@ -221,7 +221,7 @@ private fun Item(icone: ImageVector, nome: String, detalhe: String, escolhido: B
 @Composable
 private fun Quadrado(icone: ImageVector, nome: String, aceso: Boolean = false, aoTocar: () -> Unit) {
     val forma = RoundedCornerShape(20.dp)
-    Column(Modifier.size(92.dp, 78.dp).clip(forma).background(if (aceso) Cores.aceso else Cores.cartaoAlto).border(1.dp, if (aceso) Cores.violeta else Cores.borda, forma).clickable(role = Role.Button, onClick = aoTocar).semantics { selected = aceso }.padding(6.dp), Arrangement.Center, Alignment.CenterHorizontally) {
+    Column(Modifier.size(92.dp, 78.dp).clip(forma).background(if (aceso) Cores.aceso else SolidColor(Cores.cartaoAlto)).border(1.dp, if (aceso) Cores.violeta else Cores.borda, forma).clickable(role = Role.Button, onClick = aoTocar).semantics { selected = aceso }.padding(6.dp), Arrangement.Center, Alignment.CenterHorizontally) {
         Icon(icone, null, Modifier.size(22.dp), if (aceso) Cores.branco else Cores.lavanda)
         Text(nome, Modifier.padding(top = 5.dp), Cores.branco, fontSize = 12.sp, lineHeight = 14.sp, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
