@@ -11,3 +11,11 @@ Aprovadas pelo dono em 31/12/2026, junto com o plano de 14 etapas.
 7. **Visual da referência do dono**, sem a letra K no símbolo e sem botões que não funcionam.
 8. **Mesma chave e mesmo identificador** (`ai.kouran.pessoal`) em toda versão. Atualizar nunca apaga dados.
 9. **Segredos fora do código**, das conversas e dos registros.
+
+## Mudanças pedidas pelo dono em 01/01/2027
+
+10. **Mensagem com pessoa e texto ditos por ele sai sem perguntar.** Se o texto ou a pessoa não estiverem nas palavras dele, o app mostra o que vai enviar e espera. Comprar, pagar, apagar e autorizar sempre perguntam.
+11. **A memória se atualiza sozinha**, só com o que ele disse, nunca com senha ou documento, e sempre com "Desfazer". Não tem limite: o que não cabe em uma pergunta é procurado.
+12. **Conversa cheia não esquece:** o começo vira resumo, e ele escolhe entre seguir ou abrir a continuação.
+13. **Entrar no app é começar uma conversa nova**, a menos que haja uma resposta que ele ainda não viu. A ligação tem a conversa dela.
+14. **O microfone só escuta sem parar se ele ligar.** Até ouvir o nome, o som é comparado no celular e jogado fora.

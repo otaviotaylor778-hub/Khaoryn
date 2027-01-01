@@ -17,10 +17,14 @@
 | 0.12.0 | 13: núcleo flutuante, painel, widget, leitura de tela | Permissões da HyperOS |
 | 0.13.0 | 14: tranca, cópia de segurança | Digital do aparelho |
 | 0.14.0 | 6 e 10: vozes naturais (Piper, Kokoro) e escuta no celular (Parakeet, Whisper) | Velocidade e qualidade da voz e da escuta |
+| 0.15.0 | Correções do primeiro teste: chaves novas do Gemini, WhatsApp, próximo vídeo, agentes e habilidades pela conversa, memória sozinha, continuação | WhatsApp e TikTok de verdade (a prova usa apps de mentira com os mesmos marcadores) |
+| 0.16.0 | Núcleo pela tela toda, ligação nova, cores e personalidade | Fluidez do voo |
+| 0.17.0 | Janela livre, opções e ativação pelo nome | Acerto com a voz do dono, bateria e se a HyperOS mantém a escuta |
 
 A 0.7.0 juntou da 0.4.0 em diante. A 0.14.0 junta da 0.9.0 em diante e foi publicada em 01/01/2027, com as três provas aprovadas. **A 1.0 só sai depois da aprovação do dono no POCO.**
 
 **POCO X6 Pro medido** (HyperOS OS3.0.10, Android 16): 7,7 GB de memória com 2,4 livres, tela de até 120 Hz, animações do Android **desligadas** e economia de bateria **ligada**. Por isso o movimento usa o relógio de quadros, nunca as animações do sistema.
 
-- `provas/` tem três roteiros: `instalar_e_atualizar.py`, `conversar.py` e `guardar.py`. O primeiro roda em um Android emulado a cada mudança: instala, guarda, derruba, mede, recusa outra chave e atualiza por cima.
+- **Ativação por voz:** `voz/Nome.kt` compara o som com moldes da voz do dono (MFCC e alinhamento no tempo). Foram testados antes o detector de palavras do sherpa (1 acerto em 280) e o Whisper (não escreve o nome); por isso o molde. Com cinco vozes sintéticas e quatro moldes: 90 a 94 acertos em 100 e 1 a 2 enganos em 155 frases, das quais metade foi escolhida por soar parecido.
+- `provas/` tem quatro roteiros: `instalar_e_atualizar.py`, `conversar.py`, `guardar.py` e `mexer.py`, este com um WhatsApp e um TikTok de mentira (`falso/`). O primeiro roda em um Android emulado a cada mudança: instala, guarda, derruba, mede, recusa outra chave e atualiza por cima.
 - Mudar o `versionName` no ramo `principal` compila, prova, assina com o segredo `KOURAN_ASSINATURA` e publica o APK. Autorizado pelo dono em 31/12/2026. Só a chave de `assinatura/certificado.txt` é aceita.
