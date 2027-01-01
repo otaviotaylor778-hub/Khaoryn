@@ -65,10 +65,7 @@ def abrir_ate(botao, aparece):
     raise SystemExit(f"{botao} não abriu {aparece}")
 
 
-def sem_teclado_da_tela():
-    """O teclado do Google, no Android emulado, às vezes engole o que o adb digita. Sem ele, as letras vão direto para o app. O roteiro de instalação continua usando o teclado."""
-    for t in adb("shell", "ime", "list", "-s").split(): adb("shell", "ime", "disable", t, ok=False)
-    time.sleep(2)
+def sem_teclado_da_tela(): adb("shell", "settings", "put", "secure", "show_ime_with_hard_keyboard", "0"); time.sleep(1)
 
 
 def esconder_teclado():
