@@ -8,7 +8,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: |
-          pip install -q sherpa-onnx sentencepiece numpy soundfile pypinyin 2>&1 | tail -1
+          pip install -q sherpa-onnx==1.13.8 sentencepiece numpy soundfile pypinyin 2>&1 | tail -1
           B=https://github.com/k2-fsa/sherpa-onnx/releases/download
           for m in kws-models/sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01 asr-models/sherpa-onnx-whisper-tiny asr-models/sherpa-onnx-whisper-base tts-models/vits-piper-pt_BR-faber-medium tts-models/vits-piper-pt_BR-edresson-low tts-models/vits-piper-pt_BR-cadu-medium tts-models/vits-piper-pt_BR-jeff-medium tts-models/vits-piper-pt_PT-tugao-medium; do curl -sfL $B/$m.tar.bz2 | tar xj || echo "sem $m"; done; ls
           python3 ensaio.py
