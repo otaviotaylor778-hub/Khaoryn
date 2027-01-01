@@ -73,6 +73,9 @@ import ai.kouran.pessoal.tela.TelaInicio
 import ai.kouran.pessoal.tela.TelaMemoria
 import ai.kouran.pessoal.tela.TelaModelos
 import ai.kouran.pessoal.tela.TelaTrancada
+import ai.kouran.pessoal.nucleo.Sinais
+import ai.kouran.pessoal.tela.Companheiro
+import ai.kouran.pessoal.tela.TelaPersonalizar
 import ai.kouran.pessoal.tela.TelaVozes
 import ai.kouran.pessoal.tela.TemaKouran
 import ai.kouran.pessoal.tela.Verificacao
@@ -86,7 +89,7 @@ import ai.kouran.pessoal.fora.Olho
 import java.io.IOException
 import java.lang.ref.WeakReference
 
-enum class Destino { INICIO, MODELOS, AJUSTES, APARELHO, MEDICAO, CHAMADA, MEMORIA, AGENTES, AGENDA, FORA, GUARDA, VOZES }
+enum class Destino { INICIO, MODELOS, AJUSTES, APARELHO, MEDICAO, CHAMADA, MEMORIA, AGENTES, AGENDA, FORA, GUARDA, VOZES, PERSONALIZAR }
 
 open class TelaPrincipal : ComponentActivity() {
     /** Verdadeiro quando o app aparece como uma folha por cima de outro. */
@@ -178,8 +181,9 @@ open class TelaPrincipal : ComponentActivity() {
             val acao = acaoDeFora; acaoDeFora = ""
             if (acao == "falar" || acao == "ligar") { if (!temQuem) destino = Destino.MODELOS else if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) falar(acao == "ligar") else { querLigar = acao == "ligar"; pedirMicrofone.launch(Manifest.permission.RECORD_AUDIO) } }
         }
+        var antigas by remember { mutableStateOf(false) }
         fun fecharMenu() { linha.launch { menu.close() } }
-        BackHandler(destino != Destino.INICIO && destino != Destino.MEDICAO) { if (destino == Destino.CHAMADA) app.chamada.desligar(); destino = if (destino == Destino.APARELHO || destino == Destino.FORA || destino == Destino.GUARDA || destino == Destino.VOZES) Destino.AJUSTES else Destino.INICIO }
+        BackHandler(destino != Destino.INICIO && destino != Destino.MEDICAO) { if (destino == Destino.CHAMADA) app.chamada.desligar(); destino = if (destino == Destino.APARELHO || destino == Destino.FORA || destino == Destino.GUARDA || destino == Destino.VOZES || destino == Destino.PERSONALIZAR) Destino.AJUSTES else Destino.INICIO }
         BackHandler(menu.isOpen) { fecharMenu() }
         Box(Modifier.fillMaxSize().background(Cores.ambiente)) {
             tela.pergunta?.let { p -> Confirmacao(p.texto) { p.resposta.complete(it) } }
@@ -188,24 +192,28 @@ open class TelaPrincipal : ComponentActivity() {
                     Menu(nome, conversas, tela.conversa, AcoesDoMenu(::fecharMenu, { app.cerebro.nova(); fecharMenu() }, { app.cerebro.abrir(it); fecharMenu() }, app.cerebro::atualizarLista, { app.cerebro.fixar(it.id, !it.fixada) },
                         { c, titulo -> app.cerebro.renomear(c.id, titulo) }, { app.cerebro.apagar(it.id) }, { destino = it; fecharMenu() }))
                 }, drawerState = menu, scrimColor = Cores.fundo.copy(alpha = .7f)) {
-                    TelaInicio(tela.copy(estado = voz.nucleo ?: tela.estado), anexos, rascunho, ajudantes.firstOrNull { it.id == tela.agente }?.let { "${it.nome} · $modelo" } ?: modelo, temQuem, voz, lendo, AcoesDaConversa(imagem,
+                    TelaInicio(tela.copy(estado = voz.nucleo ?: tela.estado), anexos, rascunho, ajudantes.firstOrNull { it.id == tela.agente }?.let { "${it.nome} · $modelo" } ?: modelo, temQuem, voz, lendo, { antigas = it }, AcoesDaConversa(imagem,
                         { if (!temQuem) { rascunho.edit { append(it) }; destino = Destino.MODELOS } else { app.voz.calar(); app.cerebro.enviar(it, anexos.toList()); anexos.clear(); if (app.guardado.leitura == Leitura.SEMPRE) app.voz.acompanhar() } }, { app.voz.calar(); app.cerebro.parar() }, app.cerebro::refazer, app.cerebro::corrigir, { app.cerebro.renomear(tela.conversa, it) },
                         app.cerebro::digitando, ::copiar, ::enviar, { linha.launch { menu.open() } }, { destino = Destino.MODELOS }, app.cerebro::nova,
                         { if (!temQuem) destino = Destino.MODELOS else if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) falar(false) else { querLigar = false; pedirMicrofone.launch(Manifest.permission.RECORD_AUDIO) } },
                         { if (!temQuem) destino = Destino.MODELOS else if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) falar(true) else { querLigar = true; pedirMicrofone.launch(Manifest.permission.RECORD_AUDIO) } }, app.voz, app.cerebro::desfazerMemoria, { destino = Destino.MEMORIA }, app.cerebro::seguirAqui, app.cerebro::continuarEmOutra, { app.cerebro.abrir(tela.origem) }))
                 }
                 Destino.MODELOS -> Modelos(app, abriu) { destino = Destino.INICIO }
+                Destino.PERSONALIZAR -> TelaPersonalizar(app.guardado) { destino = Destino.AJUSTES }
                 Destino.VOZES -> TelaVozes(app.vozes, app.guardado, app.falante) { destino = Destino.AJUSTES }
                 Destino.GUARDA -> TelaGuarda(app, { protegerPrevia(it) }) { destino = Destino.AJUSTES }
                 Destino.FORA -> TelaFora(app.guardado) { destino = Destino.AJUSTES }
                 Destino.AJUSTES -> TelaAjustes(nome, { app.guardado.nome = it; nome = it }, modelo, app.guardado, app.voz.falante, { destino = Destino.INICIO }) { destino = it }
-                Destino.CHAMADA -> TelaChamada(chamada, frase, app.chamada, { falar(true) }) { destino = Destino.INICIO }
+                Destino.CHAMADA -> TelaChamada(chamada, frase, tela.mensagens.lastOrNull { it.papel == "assistant" }?.modelo.orEmpty(), app.chamada, { falar(true) }) { destino = Destino.INICIO }
                 Destino.AGENTES -> TelaAgentes(ajudantes, app.cerebro, ::enviar, { destino = Destino.INICIO }) { app.cerebro.conversarCom(it); destino = Destino.INICIO }
                 Destino.AGENDA -> TelaAgenda(marcados, app.agenda) { destino = Destino.INICIO }
                 Destino.MEMORIA -> TelaMemoria(lembrancas, app.guardado, app.cerebro, temQuem) { destino = Destino.INICIO }
                 Destino.APARELHO -> TelaAparelho(app.guardado, { destino = Destino.AJUSTES }, { Diagnostico.montar(this@TelaPrincipal, display) }, ::copiar, ::enviar, { Som.volumeDeMidia(this@TelaPrincipal) < .4f }) { destino = Destino.MEDICAO }
                 Destino.MEDICAO -> Medicao(this@TelaPrincipal) { resultado -> resultado?.let { app.guardado.medicao = it }; destino = Destino.APARELHO }
             }
+            // Por cima de todas as telas, para poder chegar a qualquer canto delas.
+            if (destino != Destino.CHAMADA && destino != Destino.MEDICAO && destino != Destino.PERSONALIZAR)
+                Companheiro(voz.nucleo ?: tela.estado, destino == Destino.INICIO && !menu.isOpen && (tela.mensagens.isNotEmpty() || tela.ocupado), antigas, Sinais.agito)
         }
     }
 

@@ -57,6 +57,7 @@ fun TelaAjustes(nome: String, guardarNome: (String) -> Unit, modelo: String, gua
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words))
                 Button({ guardarNome(campo.text.toString().trim()); salvo = true }, Modifier.fillMaxWidth().heightIn(min = 50.dp)) { Text(if (salvo) "Nome guardado" else "Guardar nome") }
             }
+            Cartao { LinhaDeMenu(Icones.brilho, "Aparência e personalidade", "${Paleta.nome(guardado.tom, guardado.vivo)}, ${ai.kouran.pessoal.conversa.Personalidade.PRONTAS.firstOrNull { it.second == guardado.personalidade }?.first ?: "do seu jeito"}") { ir(Destino.PERSONALIZAR) } }
             CartaoDaVoz(guardado, falante)
             Cartao {
                 var parado by remember { mutableStateOf(guardado.nucleoParado) }

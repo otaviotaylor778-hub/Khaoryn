@@ -60,7 +60,7 @@ fun TelaAgentes(todos: List<Ajudante>, cerebro: Cerebro, compartilhar: (String) 
     Column(Modifier.fillMaxSize().safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
         Cabecalho("Agentes e habilidades", voltar)
         LazyColumn(Modifier.weight(1f).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            if (problema.isNotEmpty()) item { Text(problema, color = Cores.perigo, fontSize = 15.sp) }
+            if (problema.isNotEmpty()) item { Text(problema, Modifier.alvo(ALVO_ERRO), color = Cores.perigo, fontSize = 15.sp) }
             for (papel in Papel.entries) {
                 val agente = papel == Papel.AGENTE
                 item(papel.name) {

@@ -1,5 +1,9 @@
 package ai.kouran.pessoal
 
+import ai.kouran.pessoal.conversa.Personalidade
+import ai.kouran.pessoal.nucleo.Sinais
+import ai.kouran.pessoal.tela.Cores
+import ai.kouran.pessoal.tela.Paleta
 import ai.kouran.pessoal.voz.Leitura
 import android.content.Context
 import androidx.core.content.edit
@@ -35,6 +39,19 @@ class Guardado(contexto: Context) {
     var retratoDe
         get() = dados.getInt("retratoDe", 0)
         set(v) = dados.edit { putInt("retratoDe", v) }
+
+    /** Aparência e temperamento escolhidos pelo dono. */
+    var tom
+        get() = dados.getInt("tom", Paleta.ROXO)
+        set(v) = dados.edit { putInt("tom", v) }
+    var vivo
+        get() = dados.getFloat("vivo", 1f)
+        set(v) = dados.edit { putFloat("vivo", v) }
+    var personalidade
+        get() = Personalidade.ler(dados.getString("personalidade", "").orEmpty())
+        set(p) = dados.edit { putString("personalidade", p.escrever()) }
+    /** Repinta o app e o núcleo com o que está guardado. */
+    fun vestir() { Cores.paleta = Paleta(tom, vivo); Sinais.tom = Math.toRadians((tom - Paleta.ROXO).toDouble()).toFloat(); Sinais.vivo = vivo; Sinais.agito = personalidade.agito }
 
     var flutuante
         get() = dados.getBoolean("flutuante", false)

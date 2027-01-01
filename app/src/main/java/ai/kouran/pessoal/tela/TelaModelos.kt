@@ -75,7 +75,7 @@ fun TelaModelos(contas: List<Conta>, fixado: String, verificacao: Verificacao, a
                     LinearProgressIndicator({ if (verificacao.total == 0) 0f else verificacao.feitos.toFloat() / verificacao.total }, Modifier.fillMaxWidth())
                     Text("Testando ${verificacao.nome}: ${verificacao.feitos} de ${verificacao.total}", color = Cores.suave, fontSize = 14.sp)
                 }
-                if (verificacao.texto.isNotEmpty()) Text(verificacao.texto, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, if (verificacao.entrou) Cores.branco else Cores.perigo, fontSize = 15.sp, lineHeight = 21.sp)
+                if (verificacao.texto.isNotEmpty()) Text(verificacao.texto, (if (verificacao.entrou || verificacao.avisar) Modifier else Modifier.alvo(ALVO_ERRO)).semantics { liveRegion = LiveRegionMode.Polite }, if (verificacao.entrou) Cores.branco else Cores.perigo, fontSize = 15.sp, lineHeight = 21.sp)
                 Text("Onde criar uma chave: " + Servico.TODOS.take(4).joinToString { "${it.nome} (${it.pegarEm})" } + ". No Gemini, use um projeto sem cobrança ativada.", color = Cores.suave, fontSize = 13.sp, lineHeight = 18.sp)
             }
             noCelular()

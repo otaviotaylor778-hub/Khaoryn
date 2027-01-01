@@ -20,24 +20,35 @@ object Sinais {
     /** Só o ajuste do dono muda isto. */
     @Volatile var parado = false
         set(sim) { field = sim; vivos.forEach { it.acordar() } }
+    /** A cor escolhida pelo dono, em radianos a partir do roxo, e o quanto ela é viva. */
+    @Volatile var tom = 0f
+    @Volatile var vivo = 1f
+    @Volatile var agito = 1f
+    /** Sem placa gráfica, que só acontece no Android emulado, nada passeia. */
+    @Volatile var lento = false
+    /** O último volume ouvido e a última abertura da boca, para quem desenha o som de outro jeito. */
+    @Volatile var volume = 0f
+        private set
+    @Volatile var fala = 0f
+        private set
     internal fun entrar(v: NucleoView) { vivos += v }
     internal fun sair(v: NucleoView) { vivos -= v }
     private fun todos(acao: (Animacao) -> Unit) = vivos.forEach { it.pedir(acao) }
     fun gesto(qual: Gesto) = todos { it.gesticular(qual) }
     fun texto(letras: Int) = todos { it.texto(letras) }
-    fun nivel(valor: Float) = todos { it.nivel(valor) }
-    fun boca(abertura: Float?, largura: Float = 0f) = todos { it.boca(abertura, largura) }
+    fun nivel(valor: Float) { volume = valor; todos { it.nivel(valor) } }
+    fun boca(abertura: Float?, largura: Float = 0f) { fala = abertura ?: 0f; todos { it.boca(abertura, largura) } }
 }
 
 @Composable
-fun NucleoVivo(estado: Estado, modifier: Modifier = Modifier, compacto: Boolean = false, cumprimentar: Boolean = false, aoTocar: () -> Unit = {}) {
+fun NucleoVivo(estado: Estado, modifier: Modifier = Modifier, compacto: Boolean = false, cumprimentar: Boolean = false, decorativo: Boolean = false, aoTocar: () -> Unit = {}) {
     var falhou by remember { mutableStateOf(false) }
-    val nome = if (compacto) "" else "Núcleo do KouranAI"
+    val nome = if (compacto || decorativo) "" else "Núcleo do KouranAI"
     if (falhou) { Image(painterResource(R.drawable.singularidade), nome.ifEmpty { null }, modifier); return }
     var visto by remember { mutableStateOf<NucleoView?>(null) }
     AndroidView(
         { contexto -> NucleoView(contexto, compacto).also { v -> v.aoFalhar = { falhou = true }; if (cumprimentar) v.pedir { it.gesticular(Gesto.CUMPRIMENTAR) }; visto = v } },
-        modifier.semantics { if (!compacto) contentDescription = nome }, update = { it.mudar(estado); it.aoTocar = aoTocar },
+        modifier.semantics { if (nome.isNotEmpty()) contentDescription = nome }, update = { it.mudar(estado); it.aoTocar = aoTocar },
     )
     DisposableEffect(visto) {
         val atual = visto

@@ -34,6 +34,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import androidx.compose.ui.text.style.TextDecoration
@@ -112,7 +113,7 @@ private val atalhos = listOf(
 )
 
 @Composable
-fun TelaInicio(tela: Tela, anexos: List<Anexo>, rascunho: TextFieldState, modelo: String, temChave: Boolean, voz: EstadoDaVoz, lendo: Long, acoes: AcoesDaConversa) {
+fun TelaInicio(tela: Tela, anexos: List<Anexo>, rascunho: TextFieldState, modelo: String, temChave: Boolean, voz: EstadoDaVoz, lendo: Long, lendoAntigas: (Boolean) -> Unit, acoes: AcoesDaConversa) {
     val foco = remember { FocusRequester() }
     var renomeando by remember { mutableStateOf(false) }
     LaunchedEffect(rascunho) { snapshotFlow { rascunho.text.toString() }.drop(1).collectLatest { acoes.digitando(it.isNotEmpty()); kotlinx.coroutines.delay(1_200); acoes.digitando(false) } }
@@ -133,10 +134,12 @@ fun TelaInicio(tela: Tela, anexos: List<Anexo>, rascunho: TextFieldState, modelo
             if (comecou) BotaoRedondo(Icones.mais, "Nova conversa", aoTocar = acoes.nova)
         }
         Box(Modifier.weight(1f)) {
-            if (comecou) Conversa(tela, lendo, acoes) else Boasvindas(tela.estado, temChave, acoes) { rascunho.setTextAndPlaceCursorAtEnd(it); foco.requestFocus() }
+            if (comecou) Conversa(tela, lendo, acoes, lendoAntigas) else Boasvindas(tela.estado, temChave, acoes) { rascunho.setTextAndPlaceCursorAtEnd(it); foco.requestFocus() }
         }
-        if (voz.aviso.isNotEmpty()) AvisoDaVoz(voz, acoes.voz)
-        if (voz.etapa == Etapa.PARADA) Escrita(rascunho, anexos, tela.ocupado, foco, acoes) else Ouvindo(voz, acoes.voz)
+        Column(Modifier.alvo(ALVO_ESCRITA)) {
+            if (voz.aviso.isNotEmpty()) AvisoDaVoz(voz, acoes.voz)
+            if (voz.etapa == Etapa.PARADA) Escrita(rascunho, anexos, tela.ocupado, foco, acoes) else Ouvindo(voz, acoes.voz)
+        }
     }
     if (renomeando) PedirTexto("Renomear conversa", tela.titulo, "Salvar", 1, { renomeando = false }, acoes.renomear)
 }
@@ -173,7 +176,7 @@ private fun Pontinhos() = Row(horizontalArrangement = Arrangement.spacedBy(9.dp)
 
 @OptIn(FlowPreview::class)
 @Composable
-private fun Conversa(tela: Tela, lendo: Long, acoes: AcoesDaConversa) {
+private fun Conversa(tela: Tela, lendo: Long, acoes: AcoesDaConversa, lendoAntigas: (Boolean) -> Unit) {
     val lista = rememberLazyListState()
     var corrigindo by remember { mutableStateOf<Mensagem?>(null) }
     val total = tela.mensagens.size + (if (tela.ocupado || tela.aviso != null) 1 else 0) + (if (tela.guardou != null) 1 else 0) + if (!tela.ocupado && tela.cheia) 1 else 0
@@ -182,19 +185,21 @@ private fun Conversa(tela: Tela, lendo: Long, acoes: AcoesDaConversa) {
     LaunchedEffect(total) { if (total > 0) lista.animateScrollToItem(total - 1 + extra, 100_000) }
     // Acompanha a resposta só se a pessoa já estava no fim. Quem subiu para ler não é puxado de volta.
     LaunchedEffect(tela.escrevendo) { if (noFim && total > 0) lista.scrollToItem(total - 1 + extra, 100_000) }
+    LaunchedEffect(lista) { snapshotFlow { lista.layoutInfo.let { i -> (i.visibleItemsInfo.lastOrNull()?.index ?: 0) < i.totalItemsCount - 2 } }.collectLatest { lendoAntigas(it) } }
+    DisposableEffect(Unit) { onDispose { lendoAntigas(false) } }
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 14.dp), lista, verticalArrangement = Arrangement.spacedBy(16.dp)) {
         if (tela.origem != 0L) item("origem") { TextButton(acoes.abrirOrigem) { Icon(Icones.voltar, null, Modifier.size(16.dp), Cores.lavanda); Text("  Ver a conversa anterior", color = Cores.lavanda, fontSize = 14.sp) } }
         itemsIndexed(tela.mensagens, key = { _, m -> m.id }) { i, m ->
             if (m.papel == "user") MinhaFala(m, !tela.ocupado, acoes, { corrigindo = m }) { acoes.copiar(m.texto) }
-            else Resposta(m, i == tela.mensagens.lastIndex && !tela.ocupado, tela.estado, lendo == m.id || lendo == Voz.AGORA && i == tela.mensagens.lastIndex, acoes)
+            else Resposta(m, i == tela.mensagens.lastIndex && !tela.ocupado, lendo == m.id || lendo == Voz.AGORA && i == tela.mensagens.lastIndex, acoes)
         }
         if (tela.ocupado) item("escrevendo") {
-            Balao(vivo = true, tela.estado) {
+            Balao {
                 if (tela.escrevendo.isNullOrBlank()) Text(tela.etapa, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, Cores.suave, fontSize = 16.sp)
                 else { TextoRico(tela.escrevendo, acoes.copiar); if (tela.etapa.isNotEmpty()) Text(tela.etapa, color = Cores.suave, fontSize = 14.sp) }
             }
         } else if (tela.aviso != null) item("aviso") {
-            Balao(vivo = true, Estado.ERRO) {
+            Balao(Modifier.alvo(ALVO_ERRO)) {
                 Text(tela.aviso.texto, Modifier.semantics { liveRegion = LiveRegionMode.Assertive }, Cores.branco, fontSize = 16.sp, lineHeight = 23.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     TextButton(acoes.refazer) { Text("Tentar de novo", color = Cores.lavanda, fontSize = 15.sp) }
@@ -203,20 +208,21 @@ private fun Conversa(tela: Tela, lendo: Long, acoes: AcoesDaConversa) {
             }
         }
         if (tela.guardou != null) item("guardou") {
-            Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().alvo(ALVO_MEMORIA), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
                 Icon(Icones.memoria, null, Modifier.size(18.dp), Cores.lavanda)
                 Text("Memória atualizada: ${tela.guardou.texto}", Modifier.weight(1f).clickable(onClickLabel = "Ver a memória", onClick = acoes.abrirMemoria).padding(vertical = 10.dp), Cores.lavanda, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 TextButton(acoes.desfazerMemoria) { Text("Desfazer", color = Cores.suave, fontSize = 14.sp) }
             }
         }
         if (!tela.ocupado && tela.cheia) item("cheia") {
-            Cartao("Esta conversa está cheia") {
+            Cartao("Esta conversa está cheia", Modifier.alvo(ALVO_CHEIA)) {
                 Text("Ela passou do tamanho que um modelo consegue ler de uma vez. Nada se perde: posso seguir aqui com o começo resumido, ou abrir um novo chat que já sabe de tudo.", color = Cores.suave, fontSize = 15.sp, lineHeight = 21.sp)
                 Button(acoes.continuar, Modifier.fillMaxWidth().heightIn(min = 50.dp)) { Text("Continuar em um novo chat") }
                 TextButton(acoes.seguirAqui, Modifier.fillMaxWidth()) { Text("OK, seguir aqui", color = Cores.lavanda, fontSize = 15.sp) }
             }
         }
-        item("folga") { Box(Modifier.size(4.dp)) }
+        // O chão do núcleo: a última mensagem nunca fica embaixo dele.
+        item("folga") { Box(Modifier.fillMaxWidth().height(92.dp).alvo(ALVO_FIM)) }
     }
     corrigindo?.let { m -> PedirTexto("Editar mensagem", m.texto, "Enviar", 10, { corrigindo = null }) { acoes.corrigir(m, it) } }
 }
@@ -235,7 +241,7 @@ private fun MinhaFala(m: Mensagem, podeEditar: Boolean, acoes: AcoesDaConversa, 
 }
 
 @Composable
-private fun Resposta(m: Mensagem, ultima: Boolean, estado: Estado, lendo: Boolean, acoes: AcoesDaConversa) = Balao(ultima, estado) {
+private fun Resposta(m: Mensagem, ultima: Boolean, lendo: Boolean, acoes: AcoesDaConversa) = Balao {
     SelectionContainer { TextoRico(m.texto, acoes.copiar) }
     m.anexos.filter { it.tipo == Tipo.IMAGEM }.forEach { a ->
         Imagem(a, acoes.imagem.gaveta, Modifier.fillMaxWidth())
@@ -255,12 +261,11 @@ private fun Resposta(m: Mensagem, ultima: Boolean, estado: Estado, lendo: Boolea
     }
 }
 
-/** Fala do KouranAI. O núcleo vivo acompanha a mais recente; as antigas ficam só com o texto. */
+/** Fala do KouranAI. O núcleo não mora mais aqui: ele passeia por cima da conversa, no Companheiro. */
 @Composable
-private fun Balao(vivo: Boolean, estado: Estado, conteudo: @Composable () -> Unit) = Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp)) {
-    Box(Modifier.size(52.dp)) { if (vivo) NucleoVivo(estado, Modifier.size(52.dp), compacto = true) }
+private fun Balao(modifier: Modifier = Modifier, conteudo: @Composable () -> Unit) = Box(Modifier.fillMaxWidth().padding(end = 20.dp)) {
     val forma = RoundedCornerShape(6.dp, 20.dp, 20.dp, 20.dp)
-    Column(Modifier.widthIn(max = 640.dp).clip(forma).background(Cores.vidro).border(1.dp, Cores.borda, forma).padding(15.dp, 12.dp), Arrangement.spacedBy(8.dp)) { conteudo() }
+    Column(modifier.widthIn(max = 640.dp).clip(forma).background(Cores.vidro).border(1.dp, Cores.borda, forma).padding(15.dp, 12.dp), Arrangement.spacedBy(8.dp)) { conteudo() }
 }
 
 @Composable
@@ -313,7 +318,7 @@ private fun Ouvindo(voz: EstadoDaVoz, acoes: Voz) {
 }
 
 @Composable
-private fun AvisoDaVoz(voz: EstadoDaVoz, acoes: Voz) = Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp).clip(RoundedCornerShape(18.dp)).background(Cores.cartaoAlto).padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+private fun AvisoDaVoz(voz: EstadoDaVoz, acoes: Voz) = Row(Modifier.alvo(ALVO_ERRO).fillMaxWidth().padding(horizontal = 12.dp).clip(RoundedCornerShape(18.dp)).background(Cores.cartaoAlto).padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
     Text(voz.aviso, Modifier.weight(1f).padding(vertical = 10.dp).semantics { liveRegion = LiveRegionMode.Assertive }, Cores.branco, fontSize = 15.sp, lineHeight = 20.sp)
     if (voz.temGravacao) TextButton(acoes::tentarDeNovo) { Text("Tentar de novo", color = Cores.lavanda) }
     BotaoSolto(Icones.fechar, "Fechar aviso", aoTocar = acoes::esquecerAviso)

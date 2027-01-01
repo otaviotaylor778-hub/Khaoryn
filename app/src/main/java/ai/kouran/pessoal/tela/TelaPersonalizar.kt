@@ -1,0 +1,101 @@
+package ai.kouran.pessoal.tela
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import ai.kouran.pessoal.Guardado
+import ai.kouran.pessoal.conversa.Personalidade
+import ai.kouran.pessoal.nucleo.Estado
+import ai.kouran.pessoal.nucleo.Gesto
+import ai.kouran.pessoal.nucleo.NucleoVivo
+import ai.kouran.pessoal.nucleo.Sinais
+import kotlin.math.roundToInt
+
+/** As cores e o temperamento do KouranAI. Tudo muda na hora, com o núcleo à vista para conferir. */
+@Composable
+fun TelaPersonalizar(guardado: Guardado, voltar: () -> Unit) {
+    var tom by remember { mutableIntStateOf(guardado.tom) }
+    var vivo by remember { mutableFloatStateOf(guardado.vivo) }
+    var jeito by remember { mutableStateOf(guardado.personalidade) }
+    fun pintar(t: Int, v: Float) { tom = t; vivo = v; guardado.tom = t; guardado.vivo = v; guardado.vestir() }
+    fun mudar(p: Personalidade) { jeito = p; guardado.personalidade = p; guardado.vestir(); Sinais.gesto(if (p.energia > 2) Gesto.CELEBRAR else Gesto.ACENAR) }
+    Column(Modifier.fillMaxSize().safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Cabecalho("Aparência e personalidade", voltar)
+        NucleoVivo(Estado.REPOUSO, Modifier.size(190.dp), cumprimentar = true)
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp), Arrangement.spacedBy(16.dp), Alignment.CenterHorizontally) {
+            Cartao("Cores") {
+                Text(Paleta.nome(tom, vivo), color = Cores.lavanda, fontSize = 15.sp)
+                FlowRow(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Arrangement.spacedBy(12.dp)) {
+                    for (p in Paleta.PRONTAS) {
+                        val escolhida = Paleta.nome(tom, vivo) == p.nome; val amostra = remember(p) { Paleta(p.tom, p.vivo) }
+                        Column(Modifier.width(76.dp).clickable(role = Role.RadioButton, onClickLabel = "Usar ${p.nome}") { pintar(p.tom, p.vivo) }, Arrangement.spacedBy(6.dp), Alignment.CenterHorizontally) {
+                            Box(Modifier.size(52.dp).clip(CircleShape).background(Brush.linearGradient(listOf(amostra.roxo, amostra.violeta, amostra.lavanda))).border(if (escolhida) 3.dp else 1.dp, if (escolhida) Cores.branco else Cores.borda, CircleShape))
+                            Text(p.nome, color = if (escolhida) Cores.branco else Cores.suave, fontSize = 12.sp, maxLines = 1, textAlign = TextAlign.Center)
+                        }
+                    }
+                }
+                Text("Ou escolha a sua", color = Cores.suave, fontSize = 14.sp)
+                Canvas(Modifier.fillMaxWidth().height(14.dp).clip(RoundedCornerShape(7.dp))) { drawRect(Brush.horizontalGradient((0..12).map { Color.hsv((it * 30f) % 360, .75f, 1f) })) }
+                Slider(tom.toFloat(), { pintar(it.roundToInt() % 360, vivo) }, Modifier.semantics { contentDescription = "Cor"; stateDescription = "$tom graus" }, valueRange = 0f..359f)
+                Regua("Intensidade", "Cinza", "Viva", vivo) { pintar(tom, it) }
+            }
+            Cartao("Personalidade") {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for ((nome, p) in Personalidade.PRONTAS) {
+                        val escolhida = p == jeito; val forma = RoundedCornerShape(16.dp)
+                        Text(nome, Modifier.clip(forma).background(if (escolhida) Cores.roxo else Cores.cartaoAlto).border(1.dp, if (escolhida) Cores.violeta else Cores.borda, forma).clickable(role = Role.RadioButton) { mudar(p) }.padding(15.dp, 11.dp), Cores.branco, fontSize = 15.sp)
+                    }
+                }
+                Personalidade.TRACOS.forEachIndexed { i, (nome, pouco, muito) ->
+                    Regua(nome, pouco, muito, jeito.lista()[i] / 4f, 3) { v -> val n = (v * 4).roundToInt(); if (n != jeito.lista()[i]) mudar(Personalidade.de(jeito.lista().toMutableList().also { it[i] = n })) }
+                }
+                Text("Vale para a conversa, a voz e a ligação a partir da próxima resposta. Um pedido mais específico, com as suas palavras, fica em Memória, Jeito de falar.", color = Cores.suave, fontSize = 14.sp, lineHeight = 20.sp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun Regua(nome: String, pouco: String, muito: String, valor: Float, passos: Int = 0, aoMudar: (Float) -> Unit) = Column(Modifier.fillMaxWidth()) {
+    Text(nome, color = Cores.branco, fontSize = 15.sp)
+    Slider(valor, aoMudar, Modifier.semantics { contentDescription = nome }, steps = passos)
+    Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) { Text(pouco, color = Cores.suave, fontSize = 13.sp); Text(muito, color = Cores.suave, fontSize = 13.sp) }
+}

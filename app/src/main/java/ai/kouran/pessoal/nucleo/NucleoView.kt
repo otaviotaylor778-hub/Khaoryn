@@ -109,6 +109,7 @@ class NucleoView(contexto: Context, private val compacto: Boolean) : TextureView
             tela = E.eglCreateWindowSurface(monitor, achadas[0], superficie, intArrayOf(E.EGL_NONE), 0)
             check(E.eglMakeCurrent(monitor, tela, tela, ambiente)) { "OpenGL não abriu" }
             semPlaca = GLES30.glGetString(GLES30.GL_RENDERER).orEmpty().contains(Regex("swiftshader|llvmpipe|softpipe", RegexOption.IGNORE_CASE))
+            if (semPlaca) Sinais.lento = true
             pintor = Pintor(context, if (compacto) 0 else 2)
         }
 
@@ -132,6 +133,7 @@ class NucleoView(contexto: Context, private val compacto: Boolean) : TextureView
             if (antes != 0L && calmo && passou < 11_500_000L) return
             antes = agora
             while (true) (pedidos.poll() ?: break)(animacao)
+            animacao.agito = Sinais.agito
             animacao.passo(passou / 1e9f)
             val inicio = System.nanoTime()
             pintor?.pintar(animacao, l, a, compacto)

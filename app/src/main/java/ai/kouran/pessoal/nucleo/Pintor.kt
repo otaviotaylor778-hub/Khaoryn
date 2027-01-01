@@ -5,6 +5,8 @@ import android.opengl.GLES30 as G
 import ai.kouran.pessoal.R
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import kotlin.math.cos
+import kotlin.math.sin
 
 /** Desenha um quadro com OpenGL. Só pode ser usado na linha que tem a placa gráfica. */
 internal class Pintor(contexto: Context, qualidade: Int) {
@@ -54,6 +56,8 @@ internal class Pintor(contexto: Context, qualidade: Int) {
         f("t", n.t % 1000); f("giro", n.fase); f("energia", n.energia); f("desfaz", n.desfaz); f("foco", n.foco); f("zoom", n.zoom); f("detalhe", if (compacto) 0f else 1f)
         f("ouve", n.ouve); f("som", n.som); f("alerta", n.alerta); f("matiz", n.matiz); f("painel", n.painel); f("pulso", n.pulso); f("rosto", 1 - n.desfaz)
         f("cara", if (compacto) 1.32f else 1.06f); f("brilhos", n.brilhos)
+        val giraCor = Sinais.tom * (1 - n.alerta)
+        G.glUniform3f(corpo.u("tom"), cos(giraCor), sin(giraCor), Sinais.vivo)
         f2("olhar", n.olhar); f2("lugar", n.lugar); f2("inclina", n.inclina); f2("braco", n.bracos)
         G.glUniform4fv(corpo.u("olhoE"), 1, n.olhoE, 0); G.glUniform4fv(corpo.u("olhoD"), 1, n.olhoD, 0); G.glUniform4fv(corpo.u("boca"), 1, n.boca, 0)
         G.glUniform4fv(corpo.u("ondas"), 3, n.ondas, 0); G.glUniform4fv(corpo.u("osso"), 26, n.ossos, 0); G.glUniform2fv(corpo.u("raio"), 26, n.raios, 0)
@@ -66,8 +70,17 @@ internal class Pintor(contexto: Context, qualidade: Int) {
         G.glBindBuffer(G.GL_ARRAY_BUFFER, tampao[1]); G.glBufferData(G.GL_ARRAY_BUFFER, dados.size * 4, poeira, G.GL_DYNAMIC_DRAW); G.glVertexAttribPointer(0, 4, G.GL_FLOAT, false, 0, 0)
         val m = minOf(largura, altura).toFloat()
         G.glUniform2f(pontos.u("escala"), m / largura / n.zoom, m / altura / n.zoom); G.glUniform1f(pontos.u("tam"), m * .017f)
-        G.glUniform3f(pontos.u("tinta"), .74f + n.alerta * .26f, .40f - n.alerta * .2f, 1 - n.alerta * .5f)
+        val tinta = girar(floatArrayOf(.74f + n.alerta * .26f, .40f - n.alerta * .2f, 1 - n.alerta * .5f), giraCor, Sinais.vivo)
+        G.glUniform3f(pontos.u("tinta"), tinta[0], tinta[1], tinta[2])
         G.glBlendFunc(G.GL_ONE, G.GL_ONE); G.glDrawArrays(G.GL_POINTS, 0, n.poeira.total)
+    }
+
+    /** A mesma conta do desenho: gira a cor em volta do cinza. */
+    private fun girar(c: FloatArray, angulo: Float, vivo: Float): FloatArray {
+        val co = cos(angulo); val s = sin(angulo) * .57735f; val m = (c[0] + c[1] + c[2]) / 3 * (1 - co)
+        val r = floatArrayOf(c[0] * co + (c[2] - c[1]) * s + m, c[1] * co + (c[0] - c[2]) * s + m, c[2] * co + (c[1] - c[0]) * s + m)
+        val cinza = (r[0] + r[1] + r[2]) / 3
+        return FloatArray(3) { (cinza + (r[it] - cinza) * vivo).coerceIn(0f, 1f) }
     }
 
     private companion object {

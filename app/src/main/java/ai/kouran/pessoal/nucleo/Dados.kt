@@ -68,6 +68,9 @@ enum class Gesto(val dura: Float, val pose: (Float) -> Pose) {
     DUVIDA(3f, { t -> Braco(.70f, -.34f, .82f, -.17f + sin(t * 2) * .02f, 28f).let { Pose(it, it) } }),
     CELEBRAR(2.4f, { t -> Pose(Braco(.72f, 0f, .74f, .24f + abs(sin(t * 6)) * .05f, 78f), Braco(.72f, 0f, .74f, .24f + abs(sin(t * 6 + .5f)) * .05f, 78f)) }),
     INDICAR(3f, { t -> Pose(Braco(.72f, -.12f, .74f, -.34f - sin(t * 4) * .02f, -82f, Braco.INDICADOR, .1f)) }),
+    /** Mostram um ponto da tela: o braço inteiro se estica e o dedo sai do corpo, para baixo ou para cima. */
+    MOSTRAR_ABAIXO(3f, { t -> Pose(Braco(.74f, -.30f, .70f, -.52f - abs(sin(t * 4)) * .035f, -88f, Braco.INDICADOR, .1f)) }),
+    MOSTRAR_ACIMA(3f, { t -> Pose(Braco(.76f, .04f, .70f, .50f + abs(sin(t * 4)) * .035f, 90f, Braco.INDICADOR, .1f)) }),
     ESPREGUICAR(3.2f, { t -> Pose(Braco(.70f, .06f, .66f, .34f + sin(t) * .02f, 104f, Braco.RELAXADA), Braco(.70f, .06f, .66f, .34f + sin(t + .4f) * .02f, 104f, Braco.RELAXADA)) }),
     BRINCAR(3.6f, { t -> Pose(Braco(.70f, -.24f, .77f + sin(t * 3) * .02f, -.02f, 84 + sin(t * 3) * 10, floatArrayOf(.1f, .15f + .35f * (.5f + .5f * sin(t * 8)), .15f + .35f * (.5f + .5f * sin(t * 8 + .8f)), .15f + .35f * (.5f + .5f * sin(t * 8 + 1.6f)), .2f + .35f * (.5f + .5f * sin(t * 8 + 2.4f))))) }),
 }

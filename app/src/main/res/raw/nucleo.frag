@@ -4,7 +4,7 @@ precision highp float;
 out vec4 saida;
 uniform vec2 tela; uniform float t, giro, energia, desfaz, foco, zoom, detalhe, ouve, som, alerta, matiz, painel, pulso, rosto, cara, brilhos;
 uniform vec4 olhoE, olhoD, boca; uniform vec2 olhar, lugar, inclina; uniform vec4 ondas[3];
-uniform vec4 osso[26]; uniform vec2 raio[26]; uniform vec2 braco;
+uniform vec4 osso[26]; uniform vec2 raio[26]; uniform vec2 braco; uniform vec3 tom;
 const float R = .455;
 float acaso(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float ruido(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f);
@@ -118,6 +118,7 @@ void main(){
   if (brilhos > .01) for (int i = 0; i < 4; i++){ float f = float(i), k = .55 + f*.62 + step(1.5, f)*.75; vec2 c = vec2(cos(k), sin(k))*(.70 + .06*mod(f, 2.));
       cor += lavanda * estrela(p - c, .13*(.6 + .4*sin(t*4. + f*1.9))) * brilhos; }
   cor += lavanda * empurra * .16 * exp(-abs(r - R)*7.);
+  cor = cor*tom.x + cross(vec3(.57735), cor)*tom.y + vec3(.57735)*dot(vec3(.57735), cor)*(1. - tom.x); cor = mix(vec3(dot(cor, vec3(.3333))), cor, tom.z);
   cor = max(cor - .028, 0.); cor = 1. - exp(-cor * 1.32); cor = mix(vec3(dot(cor, vec3(.3,.4,.3))), cor, 1.12);
   float alfa = clamp(max(max(cor.r, cor.g), cor.b)*1.15 + dentro*.9, 0., 1.);
   vec2 beira = smoothstep(1., .84, abs(gl_FragCoord.xy/tela - .5)*2.); float some = beira.x*beira.y;

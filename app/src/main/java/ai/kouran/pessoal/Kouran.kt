@@ -37,7 +37,7 @@ class Kouran : Application() {
     val gaveta by lazy { Gaveta(this) }
     private val internet by lazy { if (BuildConfig.SERVIDOR_DE_PROVA.isEmpty()) Internet(modelos::pesquisar) else BuildConfig.SERVIDOR_DE_PROVA.let { Internet(modelos::pesquisar, it, it, it, it, it) } }
     private val desenhista by lazy { if (BuildConfig.SERVIDOR_DE_PROVA.isEmpty()) Desenhista() else Desenhista(BuildConfig.SERVIDOR_DE_PROVA, passo = 1_000) }
-    val cerebro by lazy { Cerebro(banco, modelos, gaveta, internet, desenhista, Celular(this) { agenda }.ferramentas + Olho.ferramentas(this)) { Sobre(guardado.nome, guardado.jeito, guardado.memoria) } }
+    val cerebro by lazy { Cerebro(banco, modelos, gaveta, internet, desenhista, Celular(this) { agenda }.ferramentas + Olho.ferramentas(this)) { Sobre(guardado.nome, listOf(guardado.personalidade.texto(), guardado.jeito).filter { it.isNotBlank() }.joinToString(" "), guardado.memoria) } }
     val falante by lazy { Falante(this, { guardado.voz }, { guardado.velocidade }, vozes) }
     val voz by lazy { Voz(this, cerebro, modelos, falante) { guardado.leitura } }
     val chamada by lazy { Chamada(this, cerebro, modelos, falante) }
@@ -49,6 +49,7 @@ class Kouran : Application() {
         Falhas.vigiar(this)
         guardado = Guardado(this)
         Sinais.parado = guardado.nucleoParado
+        guardado.vestir()
         guardado.registrarAbertura(BuildConfig.VERSION_CODE, BuildConfig.VERSION_NAME)
     }
 }

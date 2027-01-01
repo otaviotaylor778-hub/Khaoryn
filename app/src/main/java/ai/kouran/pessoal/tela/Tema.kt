@@ -21,12 +21,13 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -42,21 +43,22 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ai.kouran.pessoal.R
 
-/** Paleta e letra da referência do dono. */
+/** As cores de agora. Trocar a paleta repinta o app inteiro na hora. */
 object Cores {
-    val fundo = Color(0xFF0B0714)
-    val roxo = Color(0xFF7A3CFF)
-    val violeta = Color(0xFFB14FFF)
-    val lavanda = Color(0xFFD9B8FF)
-    val branco = Color(0xFFF5F1FF)
-    val suave = Color(0xFFB9A9D6)
-    val cartao = Color(0xFF150D26)
-    val cartaoAlto = Color(0xFF21123F)
-    val borda = Color(0xFF3B2666)
-    val perigo = Color(0xFFFF7A93)
-    val aceso = Brush.horizontalGradient(listOf(Color(0xFF6A2BF0), Color(0xFFA63CFF)))
-    val vidro = Brush.verticalGradient(listOf(Color(0xFF1D1138), Color(0xFF120A22)))
-    val ambiente = Brush.verticalGradient(0f to Color(0xFF140A28), .45f to fundo, 1f to Color(0xFF120826))
+    var paleta by mutableStateOf(Paleta())
+    val fundo get() = paleta.fundo
+    val roxo get() = paleta.roxo
+    val violeta get() = paleta.violeta
+    val lavanda get() = paleta.lavanda
+    val branco get() = paleta.branco
+    val suave get() = paleta.suave
+    val cartao get() = paleta.cartao
+    val cartaoAlto get() = paleta.cartaoAlto
+    val borda get() = paleta.borda
+    val perigo get() = paleta.perigo
+    val aceso get() = paleta.aceso
+    val vidro get() = paleta.vidro
+    val ambiente get() = paleta.ambiente
 }
 
 private val Inter = FontFamily(Font(R.font.inter_regular), Font(R.font.inter_medium, FontWeight.Medium), Font(R.font.inter_semibold, FontWeight.SemiBold))
@@ -68,7 +70,7 @@ fun TemaKouran(conteudo: @Composable () -> Unit) {
     MaterialTheme(
         colorScheme = darkColorScheme(
             primary = Cores.roxo, onPrimary = Cores.branco, secondary = Cores.violeta, background = Cores.fundo, onBackground = Cores.branco, surface = Cores.cartao,
-            onSurface = Cores.branco, onSurfaceVariant = Cores.suave, outline = Color(0xFF8B78B5), surfaceContainerHigh = Cores.cartaoAlto, error = Cores.perigo,
+            onSurface = Cores.branco, onSurfaceVariant = Cores.suave, outline = Cores.paleta.contorno, surfaceContainerHigh = Cores.cartaoAlto, error = Cores.perigo,
         ),
         typography = Typography(
             displaySmall = base.displaySmall.inter(), headlineMedium = base.headlineMedium.inter(), headlineSmall = base.headlineSmall.inter(), titleLarge = base.titleLarge.inter(),

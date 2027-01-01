@@ -35,6 +35,8 @@ class Animacao(private val compacto: Boolean = false, private val sorte: Random 
     val raios = FloatArray(52)
     val poeira = Poeira(if (compacto) 16 else 120, sorte)
 
+    /** O temperamento: acima de 1 inventa mais, abaixo fica mais quieto. */
+    var agito = 1f
     var estado = Estado.REPOUSO; private set
     var gesto: Gesto? = null; private set
     private var desde = 0f
@@ -94,7 +96,7 @@ class Animacao(private val compacto: Boolean = false, private val sorte: Random 
     private fun viver() {
         val livre = estado == Estado.REPOUSO || estado == Estado.CONVERSANDO || estado == Estado.EXPLICANDO || estado == Estado.OUVINDO
         if (!livre || t < proximaVida || t < tocado) return
-        proximaVida = t + 4 + sorte.nextFloat() * 6
+        proximaVida = t + (4 + sorte.nextFloat() * 6) / agito
         if (estado == Estado.OUVINDO) { alvoInclina = floatArrayOf(sorte.nextFloat() * 1.6f - .8f, .3f); return }
         if (estado != Estado.REPOUSO) { gesticular(FALANDO[sorte.nextInt(FALANDO.size)]); return }
         when (sorte.nextInt(8)) {
