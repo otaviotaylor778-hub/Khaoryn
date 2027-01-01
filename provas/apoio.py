@@ -81,11 +81,11 @@ def escrever(texto, campo=None):
         for i, palavra in enumerate(texto.split(" ")): adb("shell", "input", "text", ("%s" if i else "") + palavra); time.sleep(.8)
         for _ in range(3):
             campos = [n.get("text") for n in tela() if n.get("class", "").endswith("EditText")]
-            if texto in campos: return
+            if texto.lower() in [c.lower() for c in campos]: return
             time.sleep(1.5)
         print(f"digitei {texto!r}, chegou {campos!r}")
         if vez == 0: foto("digitando")
-        if vez and campo is None: tocar("Sua anotação")
+        if True: tocar(campo or "Sua anotação")
         adb("shell", "input", "keyevent", "123"); adb("shell", "input", "keyevent", *["67"] * (len(texto) + 5)); time.sleep(1)
     raise SystemExit("Não consegui digitar: " + texto)
 
