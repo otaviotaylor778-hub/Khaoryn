@@ -79,7 +79,7 @@ a.adb("shell", "am", "start", "-n", a.APP + "/ai.kouran.pessoal.Painel"); time.s
 assert "Video 3" in resultado("rolar_tela"), resultado("rolar_tela")
 mandar("rola a tela do tiktok pra baixo pro proximo video", 12); a.achar("Deslizei para baixo", espera=15); a.adb("shell", "input", "keyevent", "4"); time.sleep(3); a.achar("Video 4", rolar=False)
 # Dizer que fez sem fazer não passa: o app cobra a ferramenta.
-a.adb("shell", "input", "keyevent", "3"); a.abrir(); maos(); modo["respostas"] = {"me lembre de regar a horta": "Pronto, marquei o lembrete!", "Você disse que fez": "[[usar: calcular | 2+2]]", "Resultado de calcular": "Agora sim."}
+a.adb("shell", "input", "keyevent", "3"); a.abrir(); maos(); modo["respostas"] = {"me lembre de regar a horta": "Pronto, marquei o lembrete!", "você disse que fez": "[[usar: calcular | 2+2]]", "Resultado de calcular": "Agora sim."}
 perguntar("me lembre de regar a horta"); a.achar("Agora sim", espera=40)
 
 # Conversa cheia: avisa, e a nova já sabe do assunto.
