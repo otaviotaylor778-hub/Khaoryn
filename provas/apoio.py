@@ -68,11 +68,18 @@ def abrir_ate(botao, aparece):
 TECLADO = False
 
 
+def usar_teclado_de_prova():
+    nome = APP + "/ai.kouran.pessoal.TecladoDeProva"
+    for _ in range(5):
+        adb("shell", "ime", "enable", nome); adb("shell", "ime", "set", nome, ok=False); time.sleep(1)
+        if nome in adb("shell", "settings", "get", "secure", "default_input_method"): return
+    raise SystemExit("o teclado de prova não entrou")
+
+
 def sem_teclado_da_tela():
     """Troca o teclado do Google pelo teclado de prova, que escreve no app pelo mesmo caminho e não engole letras."""
     global TECLADO
-    nome = APP + "/ai.kouran.pessoal.TecladoDeProva"
-    adb("shell", "settings", "put", "secure", "autofill_service", "null"); adb("shell", "ime", "enable", nome); adb("shell", "ime", "set", nome); time.sleep(2); TECLADO = True
+    adb("shell", "settings", "put", "secure", "autofill_service", "null"); usar_teclado_de_prova(); TECLADO = True
 
 
 def digitar(texto):
@@ -117,6 +124,7 @@ def foto(nome):
 
 def abrir():
     adb("shell", "am", "force-stop", APP); adb("shell", "am", "start", "-W", "-f", "0x10008000", "-n", APP + "/ai.kouran.pessoal.TelaPrincipal")  # do zero, sem menu lembrado
+    if TECLADO: usar_teclado_de_prova()  # parar o app à força devolve o teclado do Google
     for _ in range(20):
         time.sleep(2)
         if APP in adb("shell", "dumpsys", "window", "displays", ok=False) and any(n.get("package") == APP and (n.get("text") or n.get("content-desc")) for n in tela()):
