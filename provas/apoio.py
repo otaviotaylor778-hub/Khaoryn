@@ -79,7 +79,8 @@ def usar_teclado_de_prova():
 def sem_teclado_da_tela():
     """Troca o teclado do Google pelo teclado de prova, que escreve no app pelo mesmo caminho e não engole letras."""
     global TECLADO
-    adb("shell", "settings", "put", "secure", "autofill_service", "null"); usar_teclado_de_prova(); TECLADO = True
+    # O Wi-Fi do Android emulado cai e volta sozinho. A rede móvel dele é estável.
+    adb("shell", "svc", "wifi", "disable"); adb("shell", "settings", "put", "secure", "autofill_service", "null"); usar_teclado_de_prova(); TECLADO = True
 
 
 def digitar(texto):
@@ -99,9 +100,13 @@ def esconder_teclado():
 def escrever(texto, campo=None):
     """O emulador às vezes engole letras. Digita aos poucos, confere, mostra o que chegou e repete. Nas últimas vezes, sem o teclado da tela."""
     if TECLADO:
-        digitar(texto)
-        if any(n.get("text") == texto for n in tela()): return
-        raise SystemExit("o texto não chegou ao campo: " + texto)
+        for _ in range(4):
+            digitar(texto)
+            for _ in range(3):
+                if any(n.get("text") == texto and n.get("class", "").endswith("EditText") for n in tela()): return
+                time.sleep(1.5)
+            tocar(campo or "Sua anotação")
+        foto("falha-texto"); raise SystemExit("o texto não chegou ao campo: " + texto)
     for vez in range(5):
         if vez == 2:
             for teclado in adb("shell", "ime", "list", "-s").split(): adb("shell", "ime", "disable", teclado, ok=False)

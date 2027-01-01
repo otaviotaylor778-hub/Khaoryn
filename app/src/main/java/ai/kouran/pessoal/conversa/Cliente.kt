@@ -134,15 +134,15 @@ class Cliente(base: OkHttpClient = padrao, private val primeiraPalavra: Long = 2
 
     /** Uma conexão que caiu antes de qualquer resposta (troca de antena, Wi-Fi piscando) merece outra chance antes de dizer "sem internet". */
     private suspend fun responder(primeira: Call, nova: () -> Call): Response {
-        try { return primeira.execute() } catch (erro: IOException) {
+        var chamada = primeira
+        for (espera in longArrayOf(900, 2_500, 0)) try { return chamada.execute() } catch (erro: IOException) {
             coroutineContext.ensureActive()
             if (erro is java.net.SocketTimeoutException) throw Falha(Motivo.DEMOROU, erro.javaClass.simpleName)
+            if (espera == 0L) throw Falha(Motivo.SEM_INTERNET, erro.javaClass.simpleName + " " + erro.message.orEmpty().take(120))
+            delay(espera)
+            chamada = nova()
         }
-        delay(900)
-        return try { nova().execute() } catch (erro: IOException) {
-            coroutineContext.ensureActive()
-            throw Falha(if (erro is java.net.SocketTimeoutException) Motivo.DEMOROU else Motivo.SEM_INTERNET, erro.javaClass.simpleName + " " + erro.message.orEmpty().take(120))
-        }
+        error("sem saída")
     }
 
     private fun corpo(resposta: Response, maximo: Long): String {
