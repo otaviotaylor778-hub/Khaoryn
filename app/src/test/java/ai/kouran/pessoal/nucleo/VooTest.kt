@@ -35,6 +35,6 @@ class VooTest {
     @Test fun textoBrancoSeLeEmTodasAsCores() { for (t in 0 until 360 step 5) Paleta(t, 1f).let { p -> assertTrue("tom $t", 1.05f / (p.roxo.luminance() + .05f) >= 3.9f && (p.branco.luminance() + .05f) / (p.fundo.luminance() + .05f) > 12) } }
     @Test fun aCorDeSempreNaoMudou() { assertEquals(androidx.compose.ui.graphics.Color(0xFFB14FFF).red, Paleta().violeta.red, .01f); assertEquals("Singularidade", Paleta.nome(262, 1f)); assertEquals("Sua cor", Paleta.nome(100, 1f)) }
     @Test fun personalidadeViraInstrucao() {
-        assertEquals("", Personalidade().texto()); assertTrue("brincalhão" in Personalidade(humor = 4).texto()); assertEquals(Personalidade(4, 1, 0, 3, 2, 4), Personalidade.ler("4,1,0,3,2,4")); assertEquals(Personalidade(), Personalidade.ler("lixo"))
+        assertTrue("sem formalidade" in Personalidade().texto()); assertTrue("brincalhão" in Personalidade(humor = 4).texto()); assertEquals(Personalidade(4, 1, 0, 3, 2, 4), Personalidade.ler("4,1,0,3,2,4")); assertEquals(Personalidade(), Personalidade.ler("lixo"))
     }
 }

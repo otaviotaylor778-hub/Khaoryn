@@ -141,7 +141,8 @@ object Nome {
     /** Junta tudo. {@code frases} trazem o nome no meio da fala, e {@code leitura} não tem o nome. */
     fun aprender(o: Ouvido, sozinhos: List<Array<FloatArray>>, frases: List<ShortArray>, leitura: ShortArray): Ensino {
         val todos = sozinhos + frases.mapNotNull { f -> melhor(o, f, sozinhos).second }
-        return Ensino(todos, melhor(o, leitura, todos).first.let { if (it > 40f) 12f else it })
+        // Uma leitura que por acaso não lembra nada o nome deixaria o limite frouxo demais.
+        return Ensino(todos, melhor(o, leitura, todos).first.let { if (it > 40f) 13f else it.coerceIn(9f, 14.2f) })
     }
     /** Acima disto, a gravação saiu diferente demais das outras. */
     const val DIFERENTES = 15f
