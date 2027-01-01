@@ -14,13 +14,23 @@ s = trazer("servico"); pedidos, modo = s.pedidos, s.modo
 def perguntar(texto): a.tocar("Mensagem"); time.sleep(1); a.escrever(texto, "Mensagem"); a.tocar("Enviar")
 def resultado(de): return next((m["content"] for p in reversed(pedidos) for m in reversed(p["messages"]) if isinstance(m["content"], str) and m["content"].startswith("Resultado de " + de)), "")
 
+
+def esperar(de, seg=60):
+    """Ler a tela com o uiautomator desliga o serviço de tela por um instante, então a espera é pelo lado do servidor."""
+    antes = len(pedidos); fim = time.time() + seg
+    while time.time() < fim:
+        if any(isinstance(p["messages"][-1]["content"], str) and p["messages"][-1]["content"].startswith("Resultado de " + de) for p in pedidos[max(0, antes - 1):]): time.sleep(7); return resultado(de)
+        time.sleep(1)
+    a.foto("falha-" + de); raise SystemExit("não terminou: " + de)
+
+
 def maos():
     """Parar o app à força desliga o serviço de tela: liga de novo."""
     a.adb("shell", "settings", "put", "secure", "enabled_accessibility_services", "null"); time.sleep(1)
     a.adb("shell", "settings", "put", "secure", "enabled_accessibility_services", a.APP + "/ai.kouran.pessoal.fora.Olho"); a.adb("shell", "settings", "put", "secure", "accessibility_enabled", "1"); time.sleep(3)
 
 
-a.adb("install", sys.argv[1]); a.adb("install", sys.argv[3]); a.sem_teclado_da_tela(); a.abrir(); time.sleep(3)
+a.adb("install", sys.argv[1]); a.adb("install", sys.argv[3]); a.adb("shell", "settings", "put", "global", "hide_error_dialogs", "1"); a.sem_teclado_da_tela(); a.abrir(); time.sleep(3)
 a.abrir_ate("Adicionar uma chave grátis para conversar", "Adicionar e testar")
 # Sem nada copiado, ou com um formato desconhecido, o app diz o que houve em vez de ficar calado.
 a.senha("Chave de API", "chavedesconhecida123"); a.tocar("Adicionar e testar"); a.achar("De onde é esta chave?", espera=10); a.foto("1-de-onde"); a.adb("shell", "input", "keyevent", "4"); time.sleep(2)
@@ -40,20 +50,20 @@ perguntar("quero uma legenda para o video"); time.sleep(8); assert "tres legenda
 
 # WhatsApp: a pessoa certa, o texto certo, enviado de verdade e sem perguntar de novo.
 modo["respostas"] = {"entre no meu whatsapp e envie um oi pra mestre splinter": "[[usar: whatsapp_enviar | mestre splinter | oi]]", "Resultado de whatsapp_enviar": "Enviei o oi."}
-perguntar("entre no meu whatsapp e envie um oi pra mestre splinter"); time.sleep(5); a.foto("4-enviando"); a.achar("Enviei o oi", espera=40); a.foto("5-enviada")
+perguntar("entre no meu whatsapp e envie um oi pra mestre splinter"); time.sleep(3); a.foto("4-enviando"); print(esperar("whatsapp_enviar")); a.achar("Enviei o oi", espera=10); a.foto("5-enviada")
 assert "Mensagem enviada no WhatsApp para Mestre Splinter: “oi”" in resultado("whatsapp_enviar"), resultado("whatsapp_enviar")
 a.adb("shell", "input", "keyevent", "4"); time.sleep(3); a.achar("ENVIADA PARA Mestre Splinter: oi", rolar=False); a.foto("6-no-whatsapp")
 
 # Ler as pendentes, e perguntar antes quando o texto não é o que o dono falou.
 modo["respostas"] = {"veja as pendentes": "[[usar: whatsapp_ler]]", "Resultado de whatsapp_ler": "Li as pendentes.", "avise a ana paula": "[[usar: whatsapp_enviar | Ana Paula | vou atrasar]]", "Resultado de whatsapp_enviar": "Certo."}
-a.adb("shell", "input", "keyevent", "3"); a.abrir(); maos(); perguntar("veja as pendentes"); a.achar("Li as pendentes", espera=40)
+a.adb("shell", "input", "keyevent", "3"); a.abrir(); maos(); perguntar("veja as pendentes"); esperar("whatsapp_ler"); a.achar("Li as pendentes", espera=10)
 r = resultado("whatsapp_ler"); assert "Ana Paula" in r and "Família" in r and "Trabalho" not in r, r
 perguntar("avise a ana paula"); a.achar("vou atrasar", espera=20); a.foto("7-pergunta"); a.tocar("Cancelar"); a.achar("Certo.", espera=20); assert "não autorizou" in resultado("whatsapp_enviar")
 
 # Próximo vídeo: o dedo vai para cima, e não para o lado.
 modo["respostas"] = {"role para o proximo video": "[[usar: rolar_tela | baixo | 2]]", "Resultado de rolar_tela": "Passei dois."}
 a.adb("shell", "am", "start", "-W", "-n", "com.whatsapp/prova.falso.Videos"); time.sleep(3)
-a.adb("shell", "am", "start", "-n", a.APP + "/ai.kouran.pessoal.Painel"); time.sleep(5); perguntar("role para o proximo video"); a.achar("Passei dois", espera=40)
+a.adb("shell", "am", "start", "-n", a.APP + "/ai.kouran.pessoal.Painel"); time.sleep(5); perguntar("role para o proximo video"); esperar("rolar_tela"); a.achar("Passei dois", espera=10)
 assert "Video 3" in resultado("rolar_tela"), resultado("rolar_tela")
 
 # Conversa cheia: avisa, e a nova já sabe do assunto.

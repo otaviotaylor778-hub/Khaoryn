@@ -156,7 +156,7 @@ class Olho : AccessibilityService() {
         if (faixa != null) return
         fun dp(n: Int) = (n * resources.displayMetrics.density).toInt()
         fun escrita(t: String, cor: Int) = TextView(this).apply { text = t; setTextColor(cor); textSize = 15f; setPadding(dp(14), dp(10), dp(14), dp(10)); maxLines = 1 }
-        val p = escrita("Trabalhando…", Cores.branco.toArgb()); val parar = escrita("Parar", Cores.lavanda.toArgb())
+        val p = escrita(app.cerebro.tela.value.etapa.ifEmpty { "Trabalhando…" }, Cores.branco.toArgb()); val parar = escrita("Parar", Cores.lavanda.toArgb())
         parar.setOnClickListener { app.cerebro.parar() }
         val f = LinearLayout(this).apply { addView(p); addView(parar); background = GradientDrawable().apply { cornerRadius = dp(24).toFloat(); setColor(Cores.cartaoAlto.toArgb()); setStroke(dp(1), Cores.roxo.toArgb()) } }
         val onde = WindowManager.LayoutParams(WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL, PixelFormat.TRANSLUCENT)
