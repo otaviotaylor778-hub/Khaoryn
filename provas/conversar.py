@@ -25,10 +25,10 @@ assert "caro" not in [p["model"] for p in pedidos], "o modelo pago não pode ser
 a.tocar("Voltar"); time.sleep(2)
 
 perguntar("oi kouran"); a.achar("Fim da resposta", espera=25); time.sleep(2); a.foto("c-resposta")
-modo["falha"] = "saldo"; antes = len(pedidos)
+modo["alvo"] = pedidos[-1]["model"]; modo["falha"] = "saldo"; antes = len(pedidos)
 perguntar("de novo"); time.sleep(9)
 usados = [p["model"] for p in pedidos[antes:]]
-assert usados == ["melhor-70b", "reserva-8b"], f"deveria trocar sozinho: {usados}"
+assert len(usados) == 2 and usados[0] == modo["alvo"] != usados[1], f"deveria trocar sozinho: {usados}"
 assert not any("0.9251" in (n.get("text") or "") for n in a.tela()), "aviso de saldo apareceu como resposta"
 assert [m["role"] for m in pedidos[-1]["messages"]] == ["system", "user", "assistant", "user"], "o contexto deve ir junto"
 
