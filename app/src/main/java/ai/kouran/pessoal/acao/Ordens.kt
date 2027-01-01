@@ -18,7 +18,7 @@ object Ordens {
     private val LANTERNA = Regex("^(liga|ligue|acende|acenda|desliga|desligue|apaga|apague) (?:a )?lanterna$")
     private val VOLUME = Regex("^(?:(?:coloca|coloque|bota|deixa|poe|muda|aumenta|abaixa|diminui) )?(?:o )?volume (?:em|para|pra|a|no) ?(\\d{1,3}) ?(?:por cento)?$")
     private val ABRIR = Regex("^(?:abre|abra|abrir) (?:o app |o aplicativo |o |a )?((?:[a-z0-9]+ ?){1,3})$")
-    private val ZAP = Regex("^(?:(?:entre|entra|abre|abra)(?: n?o)?(?: meu)? (?:whatsapp|zap) e )?(?:envi[ea]|mand[ea]|diz|diga|fala|fale) (?:um |uma )?(oi|ola|bom dia|boa tarde|boa noite|tudo bem|feliz aniversario|parabens|obrigado|obrigada|ok|ja cheguei|cheguei|to chegando|estou chegando) (?:pra|para|pro|para o|para a|pra a|a|ao) ((?:[\\p{L}0-9]+ ?){1,4}?)(?: (?:no|pelo) (?:meu )?(?:whatsapp|zap))?$")
+    private val ZAP = Regex("^(?:(?:entre|entra|abre|abra)(?: n?o)?(?: meu)? (?:whatsapp|zap) e )?(?:envi[ea]|mand[ea]|diz|diga|fala|fale) (?:um |uma )?(oi|ola|bom dia|boa tarde|boa noite|tudo bem|feliz aniversario|parabens|obrigado|obrigada|ok|ja cheguei|cheguei|to chegando|estou chegando) (?:pra|para|pro|para o|para a|pra a|a|ao) ((?:[\\p{L}0-9]+ ?){1,4}?)$")
     private val NUMEROS = mapOf("uma" to 1, "duas" to 2, "tres" to 3, "quatro" to 4, "cinco" to 5)
 
     private fun vezes(t: String) = t.ifEmpty { "1" }.let { it.toIntOrNull() ?: NUMEROS[it] ?: 1 }.coerceIn(1, 15)
@@ -35,7 +35,7 @@ object Ordens {
         LANTERNA.find(t)?.let { return Ordem("lanterna", if (it.groupValues[1].startsWith("des") || it.groupValues[1].startsWith("apa")) "desligar" else "ligar") }
         VOLUME.find(t)?.let { return Ordem("volume", it.groupValues[1]) }
         // Sem falar em WhatsApp, "diga oi para a Ana" pode ser só conversa.
-        if (Regex("\\b(?:whatsapp|zap)\\b").containsMatchIn(t)) ZAP.find(t)?.let { m -> val (dito, quem) = m.destructured; if ("grupo" !in quem) return Ordem("whatsapp_enviar", "${quem.trim()} | ${comAcento(dito)}") }
+        if (Regex("\\b(?:whatsapp|zap)\\b").containsMatchIn(t)) ZAP.find(t.replace(Regex(" (?:no|pelo) (?:meu )?(?:whatsapp|zap)$"), ""))?.let { m -> val (dito, quem) = m.destructured; if ("grupo" !in quem) return Ordem("whatsapp_enviar", "${quem.trim()} | ${comAcento(dito)}") }
         ABRIR.find(t)?.groupValues?.get(1)?.trim()?.takeIf { n -> n.split(' ').none { it in listOf("e", "que", "porta", "link", "mao", "isso", "conversa", "chat", "pagina", "site") } }?.let { return Ordem("abrir", it) }
         return null
     }
