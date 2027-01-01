@@ -146,7 +146,7 @@ vec4 imagem(vec2 p){ /* a imagem do dono, fiel, com luz viva por cima */
 
 vec4 main(vec2 xy){
   vec2 p = xy/raio; vec3 luz = mix(mix(c1, vec3(1.), .72), vec3(1., .78, .80), alerta);
-  float some = smoothstep(borda, borda*.90, max(abs(p.x), abs(p.y)));
+  float some = smoothstep(borda, borda*.955, length(p));
   if (corpo > 13.5) { vec4 f = imagem(p); vec3 au = aura < .5 ? vec3(0.) : auraDe(p, 5., smoothstep(.3, .7, f.a), luz)*(1. - f.a*.8); vec3 c = f.rgb + au*some; return vec4(c, clamp(f.a + max(max(au.r, au.g), au.b)*some*(1. - f.a), 0., 1.)); }
   vec2 m = gira(p, -giro); float d = dist(m), e = .012, px = 1.5/raio;
   float dentro = smoothstep(px, -px, d); vec3 cor = vec3(0.); float alfa = 0.;
@@ -166,6 +166,6 @@ vec4 main(vec2 xy){
     c += luz*(.011/(abs(d + .028) + .011))*(.35 + .65*pow(.5 + .5*sin(atan(p.y, p.x)*1. + t*.5), 2.))*.55;
     c += mix(luz, c1, .5)*pulso*.25; cor = c*dentro; alfa = dentro*.985; }
   cor += mix(c1, luz, .45)*.010/(abs(d) + .012)*(.55 + energia*.35)*(1. - dentro*.5);                       /* fio aceso do contorno */
-  vec3 au = auraDe(p, d, dentro, luz); if (detalhe > .5) au += tecnico(p, luz)*.9; cor += au*some*mix(1., .85, dentro);
+  vec3 au = auraDe(p, d, dentro, luz); if (detalhe > .5) au += tecnico(p, luz)*.9; cor += max(au - .03*(1. - dentro), vec3(0.))*some*mix(1., .85, dentro);
   cor = mix(cor, cor*vec3(1.25, .55, .6), alerta*.5); cor = cor/(1. + max(max(max(cor.r, cor.g), cor.b) - 1., 0.)*.55);
   alfa = clamp(alfa + max(max(cor.r, cor.g), cor.b)*(1. - alfa), 0., 1.); float fim = mix(some, 1., dentro); return vec4(min(cor, vec3(1.))*fim, alfa*fim); }

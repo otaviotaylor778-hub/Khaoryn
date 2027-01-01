@@ -88,7 +88,7 @@ for botao in ("Done", "Add", "Concluir", "Adicionar"):
     if a.tem(botao): a.tocar(botao); break
 a.achar("Ele ficou com o corpo", espera=30); a.foto("10-da-imagem")
 DICA = "Ex.: rabugento, mas de bom coração. Fala pouco e sempre com ironia."; 
-for _ in range(14):  # a tela é comprida; o dedo passa pela beirada para não mexer nas réguas
+for _ in range(30):  # a tela é comprida; o dedo passa pela beirada para não mexer nas réguas
     if a.tem(DICA): break
     a.adb("shell", "input", "swipe", "20", "1900", "20", "1100", "400"); time.sleep(1)
 a.adb("shell", "input", "swipe", "20", "1900", "20", "1500", "400"); time.sleep(1); a.tocar(DICA); a.escrever("fala so em rima", "Personalidade de Pesquisador"); time.sleep(2); a.foto("11-personalidade")

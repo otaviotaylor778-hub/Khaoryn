@@ -246,7 +246,7 @@ private class Lapis {
     /** Mãos soltas, que acompanham o mesmo repertório de gestos do Khaoryn. */
     private fun DrawScope.maos(f: Forma, n: Animacao, m: Offset, r: Float, c1: Color, c2: Color) {
         val t = n.t; val g = n.gesto; val alto = 1.02f * f.largo.coerceIn(.8f, 1.2f)
-        fun mao(l: Int, x: Float, y: Float, tam: Float = .15f) { val o = Offset(m.x + l * x * r, m.y + y * r); drawCircle(Brush.radialGradient(listOf(lerp(c1, Color.White, .4f), c1, c2), Offset(o.x - r * .05f, o.y - r * .06f), r * tam * 1.6f), r * tam, o); drawCircle(Color.White.copy(alpha = .35f), r * tam, o, style = Stroke(r * .018f)) }
+        fun mao(l: Int, x: Float, y: Float, tam: Float = .15f) { val o = Offset(m.x + l * x * r, m.y + y * r); drawCircle(Brush.radialGradient(listOf(c1.copy(alpha = .55f), Color.Transparent), o, r * tam * 2f), r * tam * 2f, o); drawCircle(Brush.radialGradient(listOf(lerp(c1, Color.White, .4f), c1, c2), Offset(o.x - r * .05f, o.y - r * .06f), r * tam * 1.6f), r * tam, o); drawCircle(Color.White.copy(alpha = .35f), r * tam, o, style = Stroke(r * .018f)) }
         val solta = .48f + .05f * sin(t * 1.9f)
         when (g) {
             Gesto.CELEBRAR, Gesto.ESPREGUICAR -> { mao(-1, alto, -.85f - .12f * abs(sin(t * 6))); mao(1, alto, -.85f - .12f * abs(sin(t * 6 + .5f))) }

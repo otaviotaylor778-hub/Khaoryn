@@ -47,6 +47,8 @@ class Internet(
         val prontos = juntar(tarefas.map { t -> async { tentar { t() } } }.map { it.await() })
         if (prontos != null) return@coroutineScope prontos
         val busca = limpar(pergunta)
+        // Notícia pede data: as manchetes do dia vão junto com o conteúdo dos sites.
+        if (Regex("not[ií]cia|manchete|novidade|aconteceu", RegexOption.IGNORE_CASE).containsMatchIn(pergunta)) juntar(listOf(async { tentar { manchetes(busca) } }, async { buscar(listOf(busca), 5, 9_000) }).map { it.await() })?.let { return@coroutineScope it }
         buscar(listOf(busca), 5, 9_000) ?: tentar { pesquisador(busca) } ?: juntar(listOf(async { tentar { manchetes(busca) } }, async { tentar { verbete(busca) } }).map { it.await() })
     }
 

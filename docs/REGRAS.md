@@ -27,5 +27,10 @@ Aprovadas pelo dono em 31/12/2026, junto com o plano de 14 etapas.
 20. **A personalidade escrita pelo dono manda no tom**, na conversa, na ligação e na janela. Cada agente pode ter a sua.
 21. **Notificações:** só lidas quando ele pede, ou para contar mensagem nova se ele ligar. Banco e códigos de confirmação nunca. Contatos e agenda do Android esperam autorização.
 22. **Crédito grátis de um serviço (Pollen)** só entra no automático se ele ligar.
-24. **Entender a intenção, não a letra.** Comandos, agentes e apps valem com erro de escrita, abreviação e som parecido (`conversa/Entender.kt`); o que o app não reconhece vai para a inteligência, que também pode chamar agentes. Pessoa só parecida nunca recebe mensagem sem o dono confirmar.
 23. **O automático escolhe por medida, não por nome.** Todo modelo liberado passa por provas com resposta conhecida em cinco trabalhos: mensagens, tarefas no celular, pesquisas, arquivos e código, contas. A varredura roda sozinha com chave nova, ao abrir o app e uma vez por dia, respeita um teto diário por serviço, espera quando o dono está conversando e nunca usa nada dele nas provas.
+24. **Entender a intenção, não a letra.** Comandos, agentes e apps valem com erro de escrita, abreviação e som parecido (`conversa/Entender.kt`); o que o app não reconhece vai para a inteligência, que também pode chamar agentes. Pessoa só parecida nunca recebe mensagem sem o dono confirmar.
+25. **Agente sai quando o dono quer.** Quem confirma é o Khaoryn, e o núcleo do agente some. Nenhum agente fala em nome do Khaoryn.
+26. **Pesquisa é relatório pronto na conversa**, com o melhor de vários sites. As páginas lidas ficam recolhidas embaixo. Quem programa entrega código, sem fontes.
+27. **Imagem de qualquer ideia.** O pedido é entendido pelo contexto da conversa. Só ficam de fora nudez, sexo e pessoa real em situação falsa.
+28. **Núcleo de agente no nível do núcleo do Khaoryn** (`res/raw/agente.agsl`). Imagem do dono vira corpo fiel, com luz e movimento por cima.
+29. **Chave do Tavily** serve só para pesquisar e mora no mesmo cofre. Sem ela, vale o modo aberto do serviço.
