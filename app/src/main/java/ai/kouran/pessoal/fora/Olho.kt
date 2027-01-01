@@ -22,6 +22,7 @@ import android.view.Gravity
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityWindowInfo
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.compose.ui.graphics.toArgb
@@ -46,7 +47,8 @@ class Olho : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent?) = Unit
     override fun onInterrupt() = Unit
 
-    fun raiz(): AccessibilityNodeInfo? = rootInActiveWindow?.takeIf { it.packageName != packageName }
+    /** O app de baixo, mesmo quando a janela do KouranAI está por cima recebendo o teclado. */
+    fun raiz(): AccessibilityNodeInfo? = rootInActiveWindow?.takeIf { it.packageName != packageName } ?: windows.firstOrNull { it.type == AccessibilityWindowInfo.TYPE_APPLICATION && it.root?.packageName.let { p -> p != null && p != packageName } }?.root
     private fun nome(pacote: String) = runCatching { packageManager.getApplicationLabel(packageManager.getApplicationInfo(pacote, 0)).toString() }.getOrDefault(pacote)
     private fun percorrer(no: AccessibilityNodeInfo?, fundo: Int = 0, visita: (AccessibilityNodeInfo) -> Unit) { if (no == null || fundo > 60 || !no.isVisibleToUser) return; visita(no); for (i in 0 until no.childCount) percorrer(no.getChild(i), fundo + 1, visita) }
     fun nos(de: AccessibilityNodeInfo? = raiz(), serve: (AccessibilityNodeInfo) -> Boolean): List<AccessibilityNodeInfo> = buildList { percorrer(de) { if (serve(it)) add(it) } }
@@ -167,7 +169,7 @@ class Olho : AccessibilityService() {
     // O serviço de acessibilidade pode abrir telas mesmo com o app fora da frente.
     fun abrirApp(ir: Intent) = runCatching { startActivity(ir.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
     private fun mostrarPainel(app: Kouran) {
-        if (NucleoFlutuante.appAberto) return
+        if (NucleoFlutuante.appAberto || NucleoFlutuante.voltarJanela()) return
         // No meio de uma ligação volta a tela inteira, onde a ligação está.
         abrirApp(Intent(app, if (app.chamada.estado.value.fase == Fase.FIM) Painel::class.java else TelaPrincipal::class.java).putExtra("seguir", true))
     }
@@ -190,6 +192,7 @@ class Olho : AccessibilityService() {
             ultima = null
             olho.comecar(app)
             if (NucleoFlutuante.appAberto) { Painel.esconder(); TelaPrincipal.sairDaFrente(); withTimeoutOrNull(3_000) { while (NucleoFlutuante.appAberto) delay(100) }; delay(350) }
+            if (NucleoFlutuante.recolher()) delay(250)
             olho.porFaixa(app)
             return olho.acao()
         }

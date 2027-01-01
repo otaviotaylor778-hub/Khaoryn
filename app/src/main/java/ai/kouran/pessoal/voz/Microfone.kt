@@ -9,6 +9,7 @@ import android.media.AudioRecord
 import android.media.MediaRecorder
 import android.media.audiofx.AcousticEchoCanceler
 import kotlinx.coroutines.Dispatchers
+import java.io.File
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.coroutineContext
@@ -50,8 +51,22 @@ object Microfone {
         throw SemSom(erro)
     }
 
+    /** Só na versão de prova: cada arquivo posto na pasta é "dito" uma vez, na ordem, com um chiado baixo entre eles. */
+    private suspend fun falas(pasta: File, aoOuvir: suspend (ShortArray) -> Boolean) {
+        val sorte = java.util.Random(4)
+        fun chiado(n: Int) = ShortArray(n) { (sorte.nextGaussian() * 30).toInt().toShort() }
+        while (true) {
+            val a = pasta.listFiles()?.filter { it.name.endsWith(".pcm") }?.minByOrNull { it.name }
+            val som = if (a == null) chiado(PEDACO * 5) else { val b = java.nio.ByteBuffer.wrap(a.readBytes()).order(java.nio.ByteOrder.LITTLE_ENDIAN).asShortBuffer(); a.delete(); chiado(Som.TAXA) + ShortArray(b.remaining()) { (b.get() + sorte.nextGaussian() * 30).toInt().coerceIn(-32_768, 32_767).toShort() } + chiado(Som.TAXA * 2) }
+            var i = 0
+            while (i + PEDACO <= som.size) { if (!aoOuvir(som.copyOfRange(i, i + PEDACO))) return; i += PEDACO; kotlinx.coroutines.delay(20) }
+        }
+    }
+
     /** Só na versão de prova: silêncio, um som parecido com voz e silêncio. */
     private suspend fun deMentira(chamada: Boolean, aoOuvir: suspend (ShortArray) -> Boolean) {
+        val fila = File("/sdcard/Android/data/${BuildConfig.APPLICATION_ID}/files/falas")
+        if (fila.isDirectory) return falas(fila, aoOuvir)
         val som = ShortArray(Som.TAXA / 2) + Sinal.teste(Som.TAXA, 1.5) + ShortArray(Som.TAXA * if (chamada) 120 else 20)
         var i = 0
         while (i + PEDACO <= som.size && aoOuvir(som.copyOfRange(i, i + PEDACO))) { i += PEDACO; kotlinx.coroutines.delay(20) }

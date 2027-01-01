@@ -85,11 +85,13 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import ai.kouran.pessoal.fora.Escuta
 import ai.kouran.pessoal.fora.Olho
+import ai.kouran.pessoal.tela.TelaEnsinar
 import java.io.IOException
 import java.lang.ref.WeakReference
 
-enum class Destino { INICIO, MODELOS, AJUSTES, APARELHO, MEDICAO, CHAMADA, MEMORIA, AGENTES, AGENDA, FORA, GUARDA, VOZES, PERSONALIZAR }
+enum class Destino { INICIO, MODELOS, AJUSTES, APARELHO, MEDICAO, CHAMADA, MEMORIA, AGENTES, AGENDA, FORA, GUARDA, VOZES, PERSONALIZAR, ENSINAR }
 
 open class TelaPrincipal : ComponentActivity() {
     /** Verdadeiro quando o app aparece como uma folha por cima de outro. */
@@ -109,7 +111,7 @@ open class TelaPrincipal : ComponentActivity() {
                 }
             }
         }
-        NucleoFlutuante.ligar(this)
+        NucleoFlutuante.ligar(this); Escuta.ligar(this)
     }
 
     /** Conversa pedida por uma notificação. */
@@ -183,7 +185,7 @@ open class TelaPrincipal : ComponentActivity() {
         }
         var antigas by remember { mutableStateOf(false) }
         fun fecharMenu() { linha.launch { menu.close() } }
-        BackHandler(destino != Destino.INICIO && destino != Destino.MEDICAO) { if (destino == Destino.CHAMADA) app.chamada.desligar(); destino = if (destino == Destino.APARELHO || destino == Destino.FORA || destino == Destino.GUARDA || destino == Destino.VOZES || destino == Destino.PERSONALIZAR) Destino.AJUSTES else Destino.INICIO }
+        BackHandler(destino != Destino.INICIO && destino != Destino.MEDICAO) { if (destino == Destino.CHAMADA) app.chamada.desligar(); destino = if (destino == Destino.ENSINAR) Destino.FORA else if (destino == Destino.APARELHO || destino == Destino.FORA || destino == Destino.GUARDA || destino == Destino.VOZES || destino == Destino.PERSONALIZAR) Destino.AJUSTES else Destino.INICIO }
         BackHandler(menu.isOpen) { fecharMenu() }
         Box(Modifier.fillMaxSize().background(Cores.ambiente)) {
             tela.pergunta?.let { p -> Confirmacao(p.texto) { p.resposta.complete(it) } }
@@ -202,7 +204,8 @@ open class TelaPrincipal : ComponentActivity() {
                 Destino.PERSONALIZAR -> TelaPersonalizar(app.guardado) { destino = Destino.AJUSTES }
                 Destino.VOZES -> TelaVozes(app.vozes, app.guardado, app.falante) { destino = Destino.AJUSTES }
                 Destino.GUARDA -> TelaGuarda(app, { protegerPrevia(it) }) { destino = Destino.AJUSTES }
-                Destino.FORA -> TelaFora(app.guardado) { destino = Destino.AJUSTES }
+                Destino.ENSINAR -> TelaEnsinar { if (app.guardado.escuta) Escuta.ligar(this@TelaPrincipal); destino = Destino.FORA }
+                Destino.FORA -> TelaFora(app.guardado, { destino = Destino.ENSINAR }) { destino = Destino.AJUSTES }
                 Destino.AJUSTES -> TelaAjustes(nome, { app.guardado.nome = it; nome = it }, modelo, app.guardado, app.voz.falante, { destino = Destino.INICIO }) { destino = it }
                 Destino.CHAMADA -> TelaChamada(chamada, frase, tela.mensagens.lastOrNull { it.papel == "assistant" }?.modelo.orEmpty(), app.chamada, { falar(true) }) { destino = Destino.INICIO }
                 Destino.AGENTES -> TelaAgentes(ajudantes, app.cerebro, ::enviar, { destino = Destino.INICIO }) { app.cerebro.conversarCom(it); destino = Destino.INICIO }

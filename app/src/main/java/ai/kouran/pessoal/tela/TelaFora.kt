@@ -36,17 +36,26 @@ import ai.kouran.pessoal.Guardado
 import ai.kouran.pessoal.fora.NucleoFlutuante
 import ai.kouran.pessoal.fora.Olho
 import ai.kouran.pessoal.fora.Widget
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material3.Slider
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.mutableFloatStateOf
+import ai.kouran.pessoal.fora.Escuta
+import ai.kouran.pessoal.fora.Ouvindo
 import kotlinx.coroutines.delay
 
 /** Tudo aqui nasce desligado. Cada permissão é dada pelo dono nos ajustes do Android. */
 @Composable
-fun TelaFora(guardado: Guardado, voltar: () -> Unit) {
+fun TelaFora(guardado: Guardado, ensinar: () -> Unit, voltar: () -> Unit) {
     val contexto = LocalContext.current
     var flutua by remember { mutableStateOf(guardado.flutuante) }
     var podeFlutuar by remember { mutableStateOf(Settings.canDrawOverlays(contexto)) }
     var olha by remember { mutableStateOf(Olho.ligado()) }
     // A permissão muda fora do app, então a tela confere enquanto está aberta.
-    LaunchedEffect(Unit) { while (true) { podeFlutuar = Settings.canDrawOverlays(contexto); olha = Olho.ligado(); if (flutua && podeFlutuar) NucleoFlutuante.ligar(contexto); delay(1_500) } }
+    LaunchedEffect(Unit) { while (true) { podeFlutuar = Settings.canDrawOverlays(contexto); olha = Olho.ligado(); Escuta.ligar(contexto); if (flutua && podeFlutuar) NucleoFlutuante.ligar(contexto); delay(1_500) } }
     Column(Modifier.fillMaxSize().safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
         Cabecalho("Fora do app", voltar)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp), Arrangement.spacedBy(16.dp)) {
@@ -58,8 +67,28 @@ fun TelaFora(guardado: Guardado, voltar: () -> Unit) {
                         if (!sim) NucleoFlutuante.desligar(contexto) else if (podeFlutuar) NucleoFlutuante.ligar(contexto) else contexto.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.fromParts("package", contexto.packageName, null)))
                     }, Modifier.semantics { contentDescription = "Núcleo flutuante" })
                 }
-                Text("Ele fica por cima dos outros apps. Toque para conversar, arraste para mudar de lugar.", color = Cores.suave, fontSize = 15.sp, lineHeight = 21.sp)
+                Text("Uma bolinha por cima dos outros apps. Toque para abrir a janela livre, que você move e estica. Segure para ver as opções: tamanho, esconder e aparecer só quando chamar.", color = Cores.suave, fontSize = 15.sp, lineHeight = 21.sp)
                 if (flutua && !podeFlutuar) Text("Falta permitir “Aparecer sobre outros apps” nos ajustes do Android.", color = Cores.perigo, fontSize = 14.sp)
+            }
+            Cartao {
+                var escuta by remember { mutableStateOf(guardado.escuta) }; var fino by remember { mutableFloatStateOf(guardado.ouvidoFino) }
+                val sabe = remember { Escuta.ensinado(contexto, Escuta.NOME) }; val ouvindo by Escuta.estado.collectAsState()
+                val pedir = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { deu -> if (deu) ensinar() }
+                fun aprender() { if (contexto.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) ensinar() else pedir.launch(Manifest.permission.RECORD_AUDIO) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Atender quando eu disser “KouranAI”", Modifier.weight(1f), Cores.branco, fontSize = 18.sp, lineHeight = 23.sp)
+                    Switch(escuta && sabe, { sim -> if (sim && !sabe) { guardado.escuta = true; aprender() } else { escuta = sim; guardado.escuta = sim; if (sim) Escuta.ligar(contexto) else Escuta.desligar(contexto) } }, Modifier.semantics { contentDescription = "Ativação por voz" })
+                }
+                Text("Com qualquer app aberto, diga “KouranAI, analise isso pra mim” ou “venha, KouranAI”. Diga “já chega” e ele some, mas continua esperando.", color = Cores.suave, fontSize = 15.sp, lineHeight = 21.sp)
+                if (escuta && sabe) Text(if (ouvindo == Ouvindo.DESLIGADA) "Esperando o microfone ficar livre." else "Escutando agora.", color = Cores.lavanda, fontSize = 14.sp)
+                if (escuta && sabe && !podeFlutuar) Text("Para a janela aparecer, falta permitir “Aparecer sobre outros apps”: ligue o núcleo flutuante acima.", color = Cores.perigo, fontSize = 14.sp, lineHeight = 19.sp)
+                Button({ aprender() }, Modifier.fillMaxWidth().heightIn(min = 50.dp)) { Text(if (sabe) "Ensinar de novo" else "Ensinar a minha voz") }
+                if (sabe) {
+                    Text("Sensibilidade", color = Cores.branco, fontSize = 15.sp)
+                    Slider(fino, { fino = it }, Modifier.semantics { contentDescription = "Sensibilidade" }, valueRange = -.6f..1f, onValueChangeFinished = { guardado.ouvidoFino = fino; Escuta.desligar(contexto) })
+                    Text("Para a direita ele atende mais fácil, mas pode aparecer sem ser chamado.", color = Cores.suave, fontSize = 13.sp, lineHeight = 18.sp)
+                }
+                Text("Até ouvir o nome, o som é comparado dentro do celular e jogado fora: nada é gravado nem enviado. O Android mostra o sinal verde do microfone e uma notificação o tempo todo, e isso gasta um pouco mais de bateria. Depois de reiniciar o celular, abra o KouranAI uma vez para voltar a escutar.", color = Cores.suave, fontSize = 14.sp, lineHeight = 20.sp)
             }
             Cartao("Ler a tela e tocar nela") {
                 Text(if (olha) "Ligado. Peça, por exemplo, “resuma o que está na tela” ou “toque em Pesquisar”." else "Desligado. Com isto, você pede em conversa e o KouranAI lê o app aberto ou toca nele.", color = Cores.branco, fontSize = 15.sp, lineHeight = 21.sp)

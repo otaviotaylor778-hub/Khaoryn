@@ -56,6 +56,33 @@ class Guardado(contexto: Context) {
     var flutuante
         get() = dados.getBoolean("flutuante", false)
         set(sim) = dados.edit { putBoolean("flutuante", sim) }
+    /** Lado da bolinha em dp, e se ela só aparece quando o dono chama. */
+    var bolha
+        get() = dados.getInt("bolha", 76)
+        set(v) = dados.edit { putInt("bolha", v) }
+    var soQuandoChamar
+        get() = dados.getBoolean("soQuandoChamar", false)
+        set(sim) = dados.edit { putBoolean("soQuandoChamar", sim) }
+    var janelaX
+        get() = dados.getInt("janelaX", -1)
+        set(v) = dados.edit { putInt("janelaX", v) }
+    var janelaY
+        get() = dados.getInt("janelaY", -1)
+        set(v) = dados.edit { putInt("janelaY", v) }
+    var janelaL
+        get() = dados.getInt("janelaL", 0)
+        set(v) = dados.edit { putInt("janelaL", v) }
+    var janelaA
+        get() = dados.getInt("janelaA", 0)
+        set(v) = dados.edit { putInt("janelaA", v) }
+    /** Ficar esperando o nome "KouranAI". Nasce desligado. */
+    var escuta
+        get() = dados.getBoolean("escuta", false)
+        set(sim) = dados.edit { putBoolean("escuta", sim) }
+    /** De -0,6 (mais rígido) a 0,6 (atende mais fácil). */
+    var ouvidoFino
+        get() = dados.getFloat("ouvidoFino", 0f)
+        set(v) = dados.edit { putFloat("ouvidoFino", v) }
     var flutuanteX
         get() = dados.getInt("flutuanteX", 0)
         set(v) = dados.edit { putInt("flutuanteX", v) }

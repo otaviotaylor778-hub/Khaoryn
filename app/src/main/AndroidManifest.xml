@@ -15,6 +15,8 @@
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <!-- Esperar o nome "KouranAI" com o app fechado. Nasce desligado. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <queries>
         <intent>
             <action android:name="android.intent.action.TTS_SERVICE" />
@@ -88,6 +90,10 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Assistente flutuante ligado pelo dono" />
         </service>
+        <service
+            android:name=".fora.Escuta"
+            android:exported="false"
+            android:foregroundServiceType="microphone" />
         <service
             android:name=".fora.Olho"
             android:exported="false"
