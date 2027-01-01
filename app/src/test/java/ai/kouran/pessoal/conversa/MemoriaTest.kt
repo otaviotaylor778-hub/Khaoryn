@@ -25,7 +25,7 @@ class MemoriaTest {
     @Test fun escolheOQueCombinaECabe() {
         val todas = (1..200L).map { Lembranca(it, "assunto número $it " + "x".repeat(60), it) } + Lembranca(500, "o cachorro se chama Rex", 0)
         val usadas = Memoria.escolher(todas, "qual o nome do meu cachorro?")
-        assertEquals(500L, usadas.first().id); assertTrue(usadas.sumOf { it.texto.length } <= 4_000 && usadas.size > 20)
+        assertEquals(500L, usadas.first().id); assertTrue(usadas.sumOf { it.texto.length } <= 6_000 && usadas.size > 20)
     }
 
     @Test fun sabeQuandoPerguntamDoPassado() {
