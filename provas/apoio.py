@@ -96,6 +96,10 @@ def usar_teclado_de_prova():
 def sem_teclado_da_tela():
     """Troca o teclado do Google pelo teclado de prova, que escreve no app pelo mesmo caminho e não engole letras."""
     global TECLADO
+    # Logo depois de ligar, o Android emulado ainda trabalha sozinho e tudo trava. Espera a carga cair.
+    for _ in range(18):
+        if float(adb("shell", "cat", "/proc/loadavg").split()[0]) < 4: break
+        time.sleep(10)
     # A rede do Android emulado cai e volta sozinha. O serviço de mentira chega pelo cabo do adb, que não cai.
     adb("reverse", "tcp:8099", "tcp:8099"); adb("shell", "settings", "put", "secure", "autofill_service", "null"); usar_teclado_de_prova(); TECLADO = True
 

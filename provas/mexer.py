@@ -40,7 +40,10 @@ def maos():
 a.adb("install", sys.argv[1]); a.adb("install", sys.argv[3]); a.sem_teclado_da_tela(); a.abrir(); time.sleep(3)
 a.abrir_ate("Adicionar uma chave grátis para conversar", "Adicionar e testar")
 # Sem nada copiado, ou com um formato desconhecido, o app diz o que houve em vez de ficar calado.
-a.senha("Chave de API", "chavedesconhecida123"); a.tocar("Adicionar e testar"); a.achar("De onde é esta chave?", espera=10); a.foto("1-de-onde"); a.adb("shell", "input", "keyevent", "4"); time.sleep(2)
+a.senha("Chave de API", "chavedesconhecida123"); a.tocar("Adicionar e testar"); a.achar("De onde é esta chave?", espera=10); a.foto("1-de-onde")
+for _ in range(5):
+    if not a.tem("De onde é esta chave?"): break
+    a.adb("shell", "input", "keyevent", "4"); time.sleep(3)
 for _ in range(3):
     a.senha("Chave de API", "prova-abc"); a.tocar("Adicionar e testar"); time.sleep(6)
     if pedidos: break
