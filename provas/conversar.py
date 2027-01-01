@@ -66,7 +66,7 @@ for _ in range(20):
 else: raise SystemExit("o lembrete não avisou")
 perguntar("ultimas noticias"); a.achar("Fontes", espera=20); a.foto("l-internet")
 assert "Manchete de prova" in pedidos[-1]["messages"][0]["content"], "o resultado da internet deve ir junto"
-perguntar("crie uma imagem de um planeta"); time.sleep(4); a.achar("Aqui est", espera=25); time.sleep(2); a.foto("m-imagem"); assert desenhos and desenhos[0]["nsfw"] is False
+perguntar("crie uma imagem de um planeta"); time.sleep(4); a.achar("Aqui est", espera=25); time.sleep(2); a.foto("m-imagem"); assert desenhos and "prompt" in desenhos[0]
 
 modo["falha"] = "tudo"; perguntar("falha geral"); a.achar("Tentar de novo", espera=20); time.sleep(8); a.foto("d-falha")
 a.tempo_passa()

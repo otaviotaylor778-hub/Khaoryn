@@ -485,9 +485,7 @@ class Cerebro(private val banco: Banco, private val modelos: Modelos, private va
             val cabem = mensagens.takeLast(200).takeLastWhile { sobra -= it.texto.length; sobra >= 0 }.ifEmpty { mensagens.takeLast(1).map { it.copy(texto = it.texto.take(LETRAS)) } }
             // Os serviços exigem que a primeira fala seja do dono. Quando o Khaoryn falou primeiro, entra uma marca no lugar.
             val falas = (if (cabem.first().papel == "user") emptyList() else listOf(Fala("user", "(continuação da conversa)"))) + cabem.map { Fala(it.papel, it.texto) }
-            return listOf(Fala("system", identidade(sobre) + if (sobre.porTelefone) "
-
-Vocês estão em uma ligação: fale como dois amigos ao telefone, com a sua personalidade, de improviso, em uma a três frases curtas, sem formalidade, listas, títulos, código, links nem emojis. Se o assunto for longo, diga o principal e pergunte se quer mais." else "")) + falas
+            return listOf(Fala("system", identidade(sobre) + if (sobre.porTelefone) "\n\nVocês estão em uma ligação: fale como dois amigos ao telefone, com a sua personalidade, de improviso, em uma a três frases curtas, sem formalidade, listas, títulos, código, links nem emojis. Se o assunto for longo, diga o principal e pergunte se quer mais." else "")) + falas
         }
 
         fun identidade(sobre: Sobre) = "Você é o Khaoryn, o assistente pessoal" + (if (sobre.nome.isBlank()) "" else " de ${sobre.nome}") + ". Responda em português do Brasil, a menos que peçam outra língua. " +
