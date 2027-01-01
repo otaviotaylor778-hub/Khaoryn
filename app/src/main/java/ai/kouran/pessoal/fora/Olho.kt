@@ -51,6 +51,7 @@ class Olho : AccessibilityService() {
     private fun percorrer(no: AccessibilityNodeInfo?, fundo: Int = 0, visita: (AccessibilityNodeInfo) -> Unit) { if (no == null || fundo > 60 || !no.isVisibleToUser) return; visita(no); for (i in 0 until no.childCount) percorrer(no.getChild(i), fundo + 1, visita) }
     fun nos(de: AccessibilityNodeInfo? = raiz(), serve: (AccessibilityNodeInfo) -> Boolean): List<AccessibilityNodeInfo> = buildList { percorrer(de) { if (serve(it)) add(it) } }
 
+    @Suppress("DEPRECATION") // O jeito novo de ler o botão de ligar só existe no Android 16.
     fun ler(): TelaLida? {
         val r = raiz() ?: return null
         val pacote = r.packageName?.toString().orEmpty(); val app = nome(pacote)
