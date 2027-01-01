@@ -1,5 +1,5 @@
 """Mãos e olhos das provas: toca, digita e lê a tela do Android emulado."""
-import re, subprocess, time
+import base64, re, subprocess, time
 import xml.etree.ElementTree as ET
 
 APP = FOTOS = ""
@@ -65,7 +65,21 @@ def abrir_ate(botao, aparece):
     raise SystemExit(f"{botao} não abriu {aparece}")
 
 
-def sem_teclado_da_tela(): adb("shell", "settings", "put", "secure", "show_ime_with_hard_keyboard", "0"); adb("shell", "settings", "put", "secure", "autofill_service", "null"); time.sleep(1)
+TECLADO = False
+
+
+def sem_teclado_da_tela():
+    """Troca o teclado do Google pelo teclado de prova, que escreve no app pelo mesmo caminho e não engole letras."""
+    global TECLADO
+    nome = APP + "/ai.kouran.pessoal.TecladoDeProva"
+    adb("shell", "settings", "put", "secure", "autofill_service", "null"); adb("shell", "ime", "enable", nome); adb("shell", "ime", "set", nome); time.sleep(2); TECLADO = True
+
+
+def digitar(texto):
+    for _ in range(8):
+        if "result=7" in adb("shell", "am", "broadcast", "-a", "kouran.digitar", "--ez", "limpar", "true", "--es", "texto", base64.b64encode(texto.encode()).decode()): time.sleep(1); return
+        time.sleep(1.5)
+    foto("falha-teclado"); raise SystemExit("o teclado de prova não escreveu: " + texto)
 
 
 def esconder_teclado():
@@ -74,6 +88,10 @@ def esconder_teclado():
 
 def escrever(texto, campo=None):
     """O emulador às vezes engole letras. Digita aos poucos, confere, mostra o que chegou e repete. Nas últimas vezes, sem o teclado da tela."""
+    if TECLADO:
+        digitar(texto)
+        if any(n.get("text") == texto for n in tela()): return
+        raise SystemExit("o texto não chegou ao campo: " + texto)
     for vez in range(5):
         if vez == 2:
             for teclado in adb("shell", "ime", "list", "-s").split(): adb("shell", "ime", "disable", teclado, ok=False)
@@ -117,11 +135,9 @@ def tocar_chave(nome):
 
 def senha(campo, texto):
     """Digita em um campo de senha e confere quantas letras entraram."""
-    for vez in range(6):
-        esconder_teclado(); tocar(campo); time.sleep(2.5)
-        if vez: adb("shell", "input", "keyevent", "123"); adb("shell", "input", "keyevent", *["67"] * 14); time.sleep(3)
-        adb("shell", "input", "text", texto); time.sleep(3)
+    for vez in range(3):
+        tocar(campo); time.sleep(2); digitar(texto)
         cheio = [len(n.get("text") or "") for n in tela() if n.get("password") == "true"]
-        if len(texto) in cheio and (campo != "Repita a senha" or cheio.count(len(texto)) == 2): esconder_teclado(); return
+        if len(texto) in cheio and (campo != "Repita a senha" or cheio.count(len(texto)) == 2): return
     print("\n".join(l for l in adb("logcat", "-d", "-t", "3000", ok=False).splitlines() if re.search(r"utofill|InputDispatcher|dropp|Dropp|InputMethodManager|FATAL", l))[-5000:])
     foto("falha-senha"); raise SystemExit(f"a senha não entrou em {campo}: {cheio}")

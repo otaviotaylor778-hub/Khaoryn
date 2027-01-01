@@ -69,8 +69,6 @@ jobs:
           arch: x86_64
           target: google_apis
           profile: pixel_7
-          # Com teclado físico, as letras do adb não passam pelo teclado do Google, que às vezes as engole. O roteiro instalar usa o da tela.
-          enable-hw-keyboard: ${{ matrix.roteiro != 'instalar' }}
           ram-size: ${{ matrix.memoria }}
           disk-size: 6G
           disable-animations: false
