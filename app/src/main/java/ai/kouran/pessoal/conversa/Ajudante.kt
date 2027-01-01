@@ -34,34 +34,37 @@ object Ajudantes {
     private val CHAMAR = Regex("\\b(?:cham[ea]r?|traga|traz|trazer|convid[ea]r?|coloca|coloque|bot[ae]|poe|quero (?:falar|conversar) com|deixa eu falar com|passa pr[oa]|cade|vem|ativ[ae]r?) (?:(?:o|a|os|as|pra ca|ai|meu|minha|agente) )*")
     private val SAIR = Regex("\\b(?:pode sair|pode ir|tir[ae]r?|dispens[ae]r?|sai|tchau|encerr[ae]r?|obrigad[oa] .* pode sair)\\b")
 
-    /** "Chame o planejador pra conversa": o agente que o dono chamou, ou null. */
+    /** "Chame o planejador pra conversa": o agente que o dono chamou, ou null. Vale também com o nome escrito errado. */
     fun chamado(todos: List<Ajudante>, texto: String): Ajudante? {
-        val t = Celular.simples(texto).replace(Regex("\\s+"), " ")
-        if (Regex("\\b(?:whatsapp|zap|telefone|liga(?:r|cao)?|sms)\\b").containsMatchIn(t)) return null
+        val t = Entender.consertar(texto)
+        if (Regex("\\b(?:whatsapp|telefone|liga(?:r|cao)?|sms)\\b").containsMatchIn(t)) return null
+        val agentes = todos.filter { it.papel == Papel.AGENTE }.sortedByDescending { it.nome.length }
         for (m in CHAMAR.findAll(t)) {
-            val resto = t.substring(m.range.last + 1)
-            todos.filter { it.papel == Papel.AGENTE }.sortedByDescending { it.nome.length }.firstOrNull { a -> val n = Celular.simples(a.nome); n.isNotEmpty() && resto.startsWith(n) && resto.getOrNull(n.length).let { it == null || !it.isLetterOrDigit() } }?.let { return it }
+            val resto = t.substring(m.range.last + 1).trimStart()
+            // O nome vem logo depois do verbo. Primeiro o certo, depois o mais parecido.
+            agentes.firstOrNull { Entender.achar(it.nome, resto.split(' ').take(Celular.simples(it.nome).split(' ').size).joinToString(" "))?.first == 0 && Entender.perto(resto.split(' ').take(Celular.simples(it.nome).split(' ').size).joinToString(" "), it.nome) == 0 }?.let { return it }
+            val perto = agentes.mapNotNull { a -> Entender.perto(resto.split(' ').take(Celular.simples(a.nome).split(' ').size).joinToString(" "), a.nome)?.let { a to it } }.sortedBy { it.second }
+            if (perto.size == 1 || perto.size > 1 && perto[0].second < perto[1].second) return perto[0].first
         }
         return null
     }
     /** Todos os agentes chamados de uma vez: "chame o Planejador e o Professor", "traga todos os agentes". */
     fun chamados(todos: List<Ajudante>, texto: String): List<Ajudante> {
-        val t = Celular.simples(texto).replace(Regex("\\s+"), " "); val agentes = todos.filter { it.papel == Papel.AGENTE }
-        if (Regex("\\b(?:whatsapp|zap|telefone|sms)\\b").containsMatchIn(t)) return emptyList()
+        val t = Entender.consertar(texto); val agentes = todos.filter { it.papel == Papel.AGENTE }
+        if (Regex("\\b(?:whatsapp|telefone|sms)\\b").containsMatchIn(t)) return emptyList()
         if (Regex("\\b(?:cham[ea]r?|traga|traz|convid[ea]r?|coloca|coloque|bot[ae]|reun[aei]\\w*|junt[ae]\\w*) (?:todos|todo mundo|a equipe|a galera|a turma|os agentes)\\b").containsMatchIn(t)) return agentes
         val um = chamado(todos, texto) ?: return emptyList()
         val resto = t.substring(CHAMAR.find(t)!!.range.first)
         return (listOf(um) + citados(agentes, resto)).distinct()
     }
-    private fun dito(nome: String, t: String) = Celular.simples(nome).let { n -> n.isNotEmpty() && Regex("(?<![a-z0-9])" + Regex.escape(n) + "(?![a-z0-9])").containsMatchIn(t) }
     /** Os que têm o nome no texto, na ordem em que aparecem. */
-    fun citados(quais: List<Ajudante>, texto: String): List<Ajudante> { val t = Celular.simples(texto).replace(Regex("\\s+"), " "); return quais.filter { dito(it.nome, t) }.sortedBy { t.indexOf(Celular.simples(it.nome)) } }
+    fun citados(quais: List<Ajudante>, texto: String): List<Ajudante> { val t = Celular.simples(texto).replace(Regex("\\s+"), " "); return quais.mapNotNull { a -> Entender.achar(a.nome, t)?.let { a to it.first } }.sortedBy { it.second }.map { it.first } }
     private val TODOS = Regex("\\b(?:todos|todo mundo|voces|cada um|galera|pessoal|gente|equipe|turma)\\b")
     private val EU_MESMO = Regex("(?<![a-z0-9])${ai.kouran.pessoal.Chamado.NOME}(?![a-z0-9])")
 
     /** Quem sai com esta frase. "Todo mundo pode sair" esvazia a conversa. */
     fun saindo(presentes: List<Ajudante>, texto: String): List<Ajudante> {
-        val t = Celular.simples(texto); if (t.length > 80 || !SAIR.containsMatchIn(t)) return emptyList()
+        val t = Entender.consertar(texto); if (t.length > 80 || !SAIR.containsMatchIn(t)) return emptyList()
         return if (TODOS.containsMatchIn(t) || "agentes" in t) presentes else if ("agente" in t && presentes.size == 1) presentes else citados(presentes, texto)
     }
 

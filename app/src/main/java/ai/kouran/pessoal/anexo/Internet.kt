@@ -104,7 +104,7 @@ class Internet(
         private val ATUAL = Regex("\\b(?:not[ií]cias?|[uú]ltimas novidades|manchetes?|quem ganhou|quanto (?:foi|ficou) o jogo|resultado do jogo|placar|que aconteceu (?:hoje|ontem)|(?:atual|atualmente|neste momento|essa semana|esta semana)|lan[cç]amentos?|pre[cç]o d[aeo]s?|quem [eé] o (?:presidente|governador|prefeito|t[eé]cnico))\\b", RegexOption.IGNORE_CASE)
 
         fun links(texto: String) = LINK.findAll(texto).map { it.value.trimEnd('.', ',', ';', '!', '?') }.distinct().toList()
-        fun precisa(pergunta: String) = links(pergunta).isNotEmpty() || listOf(CLIMA, MOEDA, PEDIDO, ATUAL).any { it.containsMatchIn(pergunta) }
+        fun precisa(pergunta: String) = links(pergunta).isNotEmpty() || listOf(CLIMA, MOEDA, PEDIDO, ATUAL).any { it.containsMatchIn(pergunta) || it.containsMatchIn(ai.kouran.pessoal.conversa.Entender.consertar(pergunta)) }
         fun limpar(pergunta: String) = pergunta.replace(Regex("^\\s*(?:${ai.kouran.pessoal.Chamado.NOME}[,:]?\\s*)?(?:por favor,?\\s*)?(?:pesquis[ea]|procur[ea]|busque)\\s*(?:na (?:internet|web)|no google|online)?\\s*(?:sobre|por|:)?\\s*", RegexOption.IGNORE_CASE), "").trim().take(300).ifEmpty { pergunta.take(300) }
         fun cidade(pergunta: String) = Regex("\\b(?:em|para|de|no|na)\\s+(\\p{Lu}[\\p{L}'-]+(?:\\s+(?:d[aeo]s?\\s+)?\\p{Lu}[\\p{L}'-]+)*)").findAll(pergunta).lastOrNull()?.groupValues?.get(1)
         /** Onde o dono mora, se ele pediu para lembrar. */

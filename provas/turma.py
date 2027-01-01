@@ -54,6 +54,10 @@ antes = perguntar("professor explica fracao"); p = esperar(1, antes); assert len
 antes = perguntar("o que voces acham disso"); p = esperar(3, antes, 120); a.achar("Planejador e Professor"); assert len(p) == 3 and "agente “" not in sistema(p[2]), len(p); a.foto("2-todos-falam")
 antes = perguntar("pode sair professor"); esperar(1, antes); assert a.tem("Planejador · Automático"); a.foto("3-saiu-um")
 
+# Sem dizer o nome: a inteligência escolhe o agente, e ele já responde.
+a.tocar("Nova conversa"); time.sleep(2); modo["respostas"] = {"preciso de alguem que entenda de texto": "[[usar: chamar_agente | escritr]]"}
+antes = perguntar("preciso de alguem que entenda de texto"); time.sleep(.5); modo["respostas"] = {}; p = esperar(2, antes); assert len(p) >= 2 and "agente “" not in sistema(p[0]) and "agente “Escritor”" in sistema(p[1]), [sistema(x)[-200:] for x in p]; a.foto("3b-pelo-sentido")
+
 # Pegar o núcleo e soltar em outro lugar não pode travar nem abrir nada.
 a.adb("shell", "input", "swipe", "230", "2050", "800", "900", "1500"); time.sleep(1); a.foto("4-arrastado"); assert a.adb("shell", "pidof", a.APP).strip(), "o app fechou"
 

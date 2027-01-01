@@ -55,8 +55,8 @@ a.achar("2 modelos grátis funcionam", espera=20); a.foto("2-chave"); a.tocar("E
 maos()
 
 # Agente chamado pela conversa: ele entra sem o dono escrever mais nada.
-modo["respostas"] = {"chame o planejador pra conversa": "Oi, sou o Planejador."}
-perguntar("chame o planejador pra conversa"); a.achar("Oi, sou o Planejador", espera=20); a.achar("Planejador ·"); a.foto("3-agente")
+modo["respostas"] = {"xame o planejadro pra conversa": "Oi, sou o Planejador."}
+perguntar("xame o planejadro pra conversa"); a.achar("Oi, sou o Planejador", espera=20); a.achar("Planejador ·"); a.foto("3-agente")
 assert "Planejador" in pedidos[-1]["messages"][0]["content"] and "acabou de chamar" in pedidos[-1]["messages"][0]["content"]
 modo["respostas"] = {"crie uma habilidade de legenda": "[[usar: criar_habilidade | Legenda curta | quando pedir legenda de video | Escreva tres legendas com ate doze palavras.]]", "Resultado de criar_habilidade": "Criei a habilidade."}
 modo["respostas"]["coringa."] = "[[usar: criar_habilidade | Coringa domestica | quando falar de caes | Escreva sobre caes.]]"; modo["respostas"]["Resultado de criar_habilidade"] = "Criei a habilidade."

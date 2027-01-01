@@ -27,4 +27,5 @@ Aprovadas pelo dono em 31/12/2026, junto com o plano de 14 etapas.
 20. **A personalidade escrita pelo dono manda no tom**, na conversa, na ligação e na janela. Cada agente pode ter a sua.
 21. **Notificações:** só lidas quando ele pede, ou para contar mensagem nova se ele ligar. Banco e códigos de confirmação nunca. Contatos e agenda do Android esperam autorização.
 22. **Crédito grátis de um serviço (Pollen)** só entra no automático se ele ligar.
+24. **Entender a intenção, não a letra.** Comandos, agentes e apps valem com erro de escrita, abreviação e som parecido (`conversa/Entender.kt`); o que o app não reconhece vai para a inteligência, que também pode chamar agentes. Pessoa só parecida nunca recebe mensagem sem o dono confirmar.
 23. **O automático escolhe por medida, não por nome.** Todo modelo liberado passa por provas com resposta conhecida em cinco trabalhos: mensagens, tarefas no celular, pesquisas, arquivos e código, contas. A varredura roda sozinha com chave nova, ao abrir o app e uma vez por dia, respeita um teto diário por serviço, espera quando o dono está conversando e nunca usa nada dele nas provas.

@@ -108,7 +108,7 @@ class Celular(private val contexto: Context, private val agenda: () -> Agenda) {
         fun melhor(pedido: String, nomes: List<String>): String? {
             val p = simples(pedido).removePrefix("o ").removePrefix("app ").ifEmpty { return null }
             return nomes.firstOrNull { simples(it) == p } ?: nomes.filter { simples(it).startsWith(p) }.minByOrNull { it.length } ?: nomes.filter { p in simples(it) || simples(it).length >= 4 && simples(it) in p }.minByOrNull { it.length }
-                ?: nomes.firstOrNull { simples(it).replace(" ", "") == p.replace(" ", "") }
+                ?: nomes.firstOrNull { simples(it).replace(" ", "") == p.replace(" ", "") } ?: ai.kouran.pessoal.conversa.Entender.qual(p, nomes)
         }
     }
 }

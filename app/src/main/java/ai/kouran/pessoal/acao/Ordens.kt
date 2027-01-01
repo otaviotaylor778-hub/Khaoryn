@@ -25,7 +25,7 @@ object Ordens {
 
     fun ler(texto: String): Ordem? {
         if (texto.length > 120 || '\n' in texto || '?' in texto) return null
-        var t = Celular.simples(texto).replace(Regex("\\s+"), " ")
+        var t = ai.kouran.pessoal.conversa.Entender.consertar(texto)
         t = GENTILEZA.replace(t, "").trim()
         PROXIMO.find(t)?.let { return Ordem("rolar_tela", "baixo | ${vezes(it.groupValues[1])}") }
         if (ANTERIOR.matches(t)) return Ordem("rolar_tela", "cima")
@@ -47,7 +47,7 @@ object Ordens {
 object Conferencia {
     private val PEDIU = Regex("\\b(?:abr[ae]|envi[ea]|mand[ea]|lig[au]e?|desligue?|toqu?e|cliqu?e|rol[ae]|escrev[ae] n|entr[ae] n|marqu?e|cri[ea] (?:um|uma) (?:lembrete|alarme|rotina|habilidade|skill|agente)|me (?:lembr[ea]|avis[ea])|vej[ae] (?:minhas|quais|no|na|o que)|toca|coloque?|apagu?e|procure|pesquise?)\\b")
     /** O pedido é uma tarefa no celular, e não uma conversa. */
-    fun pedeAcao(pedido: String) = PEDIU.containsMatchIn(Celular.simples(pedido))
+    fun pedeAcao(pedido: String) = PEDIU.containsMatchIn(ai.kouran.pessoal.conversa.Entender.consertar(pedido))
     private val FEZ = Regex("\\b(?:enviei|mandei|abri|liguei|desliguei|toquei|cliquei|rolei|marquei|criei (?:o|a|um|uma) (?:lembrete|alarme|rotina|habilidade|skill|agente)|mensagem (?:foi )?enviada|(?:lembrete|alarme) (?:foi )?(?:marcado|criado)|pronto marquei)\\b")
     private val DEVOLVEU = Regex("\\b(?:nao (?:consigo|posso|tenho (?:como|acesso|capacidade|permissao))|como (?:uma )?(?:ia|modelo|inteligencia)|sou (?:so |apenas )?(?:uma ia|um modelo)|infelizmente nao)\\b")
 
@@ -68,7 +68,7 @@ object Conferencia {
 
     /** O que dizer ao modelo para ele tentar de verdade, ou null quando a resposta está honesta. */
     fun cobrar(pedido: String, resposta: String): String? {
-        val p = Celular.simples(pedido); val r = Celular.simples(resposta)
+        val p = ai.kouran.pessoal.conversa.Entender.consertar(pedido); val r = Celular.simples(resposta)
         if (!PEDIU.containsMatchIn(p) || r.length > 900) return null
         if (FEZ.containsMatchIn(r)) return "Você disse que fez, mas nenhuma ferramenta foi usada, então nada aconteceu. Use agora a ferramenta certa, respondendo só com a linha [[usar: …]]. Se nenhuma serve, diga com clareza que não foi feito."
         if (DEVOLVEU.containsMatchIn(r)) return "Você tem ferramentas neste celular: releia a lista e tente de verdade, respondendo só com a linha [[usar: …]]. Para mexer em qualquer app, use abrir, ver_tela, tocar_na_tela e escrever_na_tela. Só diga que não dá se nenhuma servir, e explique o que falta."

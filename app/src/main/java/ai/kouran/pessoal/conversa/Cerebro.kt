@@ -110,6 +110,7 @@ class Cerebro(private val banco: Banco, private val modelos: Modelos, private va
             val qual = Memoria.parecida(fato, memoria.value)
             if (qual == null) Feito("Não há nada parecido na memória.") else { memoria.value = fora { banco.esquecer(qual.id); banco.lembrancas() }; Feito("Apagado da memória: ${qual.texto}") }
         },
+        Ferramenta("chamar_agente", "põe um agente nesta conversa quando o dono quiser a ajuda de um, mesmo sem dizer o nome certo ou com o nome errado (“quero alguém que entenda de código” é o Programador). Os que existem e o que fazem estão na lista de agentes. Ex.: [[usar: chamar_agente | Programador]]", "Chamando…", cabe = { it.trim().split(Regex("\\s+")).size >= 2 }) { Feito("Não há agente com esse nome.") },
         criadora("criar_habilidade", Papel.HABILIDADE, "cria uma habilidade (skill): instruções que entram sozinhas quando o assunto combina. Com um nome que já existe, atualiza. Escreva instruções completas e práticas. Ex.: [[usar: criar_habilidade | Legendas curtas | quando pedir legenda para Instagram ou TikTok | Escreva 3 opções com até 12 palavras…]]"),
         criadora("criar_agente", Papel.AGENTE, "cria um agente que o dono pode chamar pelo nome para a conversa. Ex.: [[usar: criar_agente | Nutricionista | monta cardápios simples | Você é…]]"),
     ) + extras
@@ -191,6 +192,7 @@ class Cerebro(private val banco: Banco, private val modelos: Modelos, private va
             val novos = Ajudantes.chamados(equipe.value, limpo); val saem = if (novos.isEmpty()) Ajudantes.saindo(la, limpo) else emptyList()
             val ficam = (la + novos).distinct() - saem.toSet()
             val vez = Ajudantes.vez(ficam, novos, agora.value.agente, limpo).let { if (porTelefone) it.take(1) else it }
+            chegando = novos.map { it.id }.toSet()
             mudarTurma(ficam.map { it.id }, vez.last())
             agora.update { it.copy(vez = vez.first()) }
             var id = agora.value.conversa
@@ -276,7 +278,7 @@ class Cerebro(private val banco: Banco, private val modelos: Modelos, private va
             val licao = Memoria.licao(pergunta.texto, licoes.value)
             var falas = contexto(prontas, dono.copy(licao = licao, lembrancas = if (dono.memoria) Memoria.escolher(memoria.value, pergunta.texto) else emptyList(), trechos = passado, porTelefone = porTelefone,
                 internet = if (achados != null) Pesquisa.ACHOU else if (precisa) Pesquisa.FALHOU else Pesquisa.NAO_PRECISOU, achados = achados?.texto.orEmpty(),
-                resumo = agora.value.resumo, agente = agente?.let { "você é o agente “${it.nome}”. ${it.instrucoes}" + if (Ajudantes.chamado(equipe.value, pergunta.texto)?.id == it.id) "\nO dono acabou de chamar você para esta conversa. Se ele ainda não disse o que quer, apresente-se em uma frase, diga no que pode ajudar com base no que vocês já conversaram e faça uma pergunta para começar." else "" }.orEmpty() + (if (outros.isEmpty()) "" else "\nTambém estão nesta conversa: " + (outros.map { "${it.nome} (${it.descricao})" } + if (agente != null) listOf("Khaoryn, o assistente principal") else emptyList()).joinToString("; ") + ". Fale só por você, com a sua opinião, sem repetir o que eles já disseram. Pode concordar, discordar e chamar pelo nome."), habilidades = Ajudantes.combinam(equipe.value, pergunta.texto), ferramentas = if (Conferencia.conversaFiada(pergunta.texto)) "" else Ferramentas.explicar(ferramentas)))
+                resumo = agora.value.resumo, agente = agente?.let { "você é o agente “${it.nome}”. ${it.instrucoes}" + if (it.id in chegando) "\nO dono acabou de chamar você para esta conversa. Se ele ainda não disse o que quer, apresente-se em uma frase, diga no que pode ajudar com base no que vocês já conversaram e faça uma pergunta para começar." else "" }.orEmpty() + (if (outros.isEmpty()) "" else "\nTambém estão nesta conversa: " + (outros.map { "${it.nome} (${it.descricao})" } + if (agente != null) listOf("Khaoryn, o assistente principal") else emptyList()).joinToString("; ") + ". Fale só por você, com a sua opinião, sem repetir o que eles já disseram. Pode concordar, discordar e chamar pelo nome."), habilidades = Ajudantes.combinam(equipe.value, pergunta.texto), ferramentas = if (Conferencia.conversaFiada(pergunta.texto)) "" else Ferramentas.explicar(ferramentas) + "\nAgentes que existem: " + equipe.value.filter { it.papel == Papel.AGENTE }.joinToString("; ") { "${it.nome} (${it.descricao})" }))
             if (fotos.isNotEmpty()) falas = fora { falas.dropLast(1) + Fala("user", "", JSONArray().put(JSONObject().put("type", "text").put("text", falas.last().texto)).also { p -> fotos.mapNotNull(gaveta::embutida).forEach { p.put(JSONObject().put("type", "image_url").put("image_url", JSONObject().put("url", it))) } }) }
             val fontes = achados?.fontes.orEmpty().toMutableList()
             var mostrado = 0L
@@ -318,6 +320,12 @@ class Cerebro(private val banco: Banco, private val modelos: Modelos, private va
                 val (qual, dados) = Ferramentas.pedida(resposta.texto) ?: break
                 if (++passos > 30) throw Falha(Motivo.RECUSOU, "ferramentas demais")
                 val f = ferramentas.firstOrNull { it.nome == qual }
+                if (qual == "chamar_agente" && quem == 0L && f!!.cabe(pergunta.texto)) Entender.qual(dados.substringBefore('|').trim(), equipe.value.filter { it.papel == Papel.AGENTE }.map { it.nome })?.let { nome ->
+                    val novo = equipe.value.first { it.papel == Papel.AGENTE && it.nome == nome }
+                    chegando = chegando + novo.id; mudarTurma((agora.value.presentes + novo.id).distinct(), novo.id)
+                    agora.update { it.copy(vez = novo.id, escrevendo = "", etapa = "Pensando…", estado = Estado.PENSANDO) }
+                    return responder(conversa, novo.id, emGrupo, temMais)
+                }
                 val dito = Ferramentas.semPedido(Memoria.separar(resposta.texto).first)
                 if (dito.length > 60 && (f == null || qual in recusadas || !f.cabe(pergunta.texto) || Conferencia.copiou(f.uso, dados, pergunta.texto))) break
                 if (dito.length > 200) antes = dito
@@ -462,6 +470,8 @@ class Cerebro(private val banco: Banco, private val modelos: Modelos, private va
     }
 
     private var continua = false
+    /** Quem acabou de ser chamado e ainda vai se apresentar. */
+    private var chegando = emptySet<Long>()
     /** Em grupo, cada modelo precisa saber quem disse o quê: só as falas dele são dele, e as dos outros chegam com o nome. */
     private fun comAutores(l: List<Mensagem>, eu: Ajudante?, outros: List<Ajudante>, emGrupo: Boolean): List<Mensagem> {
         if (outros.isEmpty() && eu == null) return l
@@ -533,7 +543,7 @@ class Cerebro(private val banco: Banco, private val modelos: Modelos, private va
         }
 
         fun identidade(sobre: Sobre) = "Você é o Khaoryn, o assistente pessoal" + (if (sobre.nome.isBlank()) "" else " de ${sobre.nome}") + ". Responda em português do Brasil, a menos que peçam outra língua. " +
-            "Seja direto, claro e simpático, com respostas do tamanho que a pergunta pede. Converse como gente: mensagem curta pede resposta curta. Não abra com saudação pronta, não liste o que sabe fazer, não comente a data nem ofereça ajuda no fim. Se vier só uma palavra solta ou algo que dá para entender de vários jeitos, pergunte em uma frase o que ele quis dizer, sem inventar assunto. Quando não souber ou não tiver certeza, diga. Não invente fatos, fontes nem ações: no celular, você só faz o que as ferramentas abaixo permitem. " +
+            "Seja direto, claro e simpático, com respostas do tamanho que a pergunta pede. Converse como gente: mensagem curta pede resposta curta. Não abra com saudação pronta, não liste o que sabe fazer, não comente a data nem ofereça ajuda no fim. Se vier só uma palavra solta ou algo que dá para entender de vários jeitos, pergunte em uma frase o que ele quis dizer, sem inventar assunto. O dono escreve rápido, com erros, gírias e abreviações, e a voz dele pode chegar mal transcrita: entenda a intenção pelo som, pelo contexto e pelo que vocês vinham falando, e faça o que ele quis, sem corrigir a escrita nem exigir a palavra certa. Só pergunte quando dois sentidos levarem a coisas bem diferentes. Quando não souber ou não tiver certeza, diga. Não invente fatos, fontes nem ações: no celular, você só faz o que as ferramentas abaixo permitem. " +
             when (sobre.internet) {
                 Pesquisa.ACHOU -> "O app pesquisou agora na internet para esta pergunta, e o resultado está no fim destas instruções. "
                 Pesquisa.FALHOU -> "O app tentou pesquisar na internet para esta pergunta e não conseguiu: diga isso e não apresente dados antigos como atuais. "
