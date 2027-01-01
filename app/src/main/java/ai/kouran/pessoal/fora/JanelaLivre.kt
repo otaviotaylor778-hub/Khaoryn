@@ -179,14 +179,17 @@ fun JanelaLivre(app: Kouran, acoes: AcoesDaJanela) = TemaKouran { CompositionLoc
                     }
                 }
             }
-            if (aba == Aba.CONVERSA && tela.pergunta == null && !pequena) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 10.dp, vertical = 4.dp), Arrangement.spacedBy(8.dp)) {
+            // O núcleo passeia só acima daqui.
+            if (aba == Aba.CONVERSA) Column(Modifier.alvo(ALVO_ESCRITA)) {
+            if (tela.pergunta == null && !pequena) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 10.dp, vertical = 4.dp), Arrangement.spacedBy(8.dp)) {
                 Ficha(Icones.busca, "Analisar a tela", !tela.ocupado) { mandar(ANALISAR) }
                 Ficha(Icones.conversa, "Mensagens", !tela.ocupado) { mandar(MENSAGENS) }
                 Ficha(Icones.telefone, "Ligar", true) { acoes.abrirApp("ligar") }
                 Ficha(Icones.mais, "Nova conversa", true) { app.cerebro.nova() }
                 Ficha(Icones.camadas, "Mais", true) { ir(Aba.OPCOES) }
             }
-            if (aba == Aba.CONVERSA) Escrita(app, tela.ocupado, voz.etapa == Etapa.OUVINDO, acoes, ::mandar)
+            Escrita(app, tela.ocupado, voz.etapa == Etapa.OUVINDO, acoes, ::mandar)
+            }
         }
         // O mesmo núcleo que acompanha a conversa no app, do tamanho que cabe nesta janela.
         if (aba == Aba.CONVERSA && tela.pergunta == null) Companheiro(estado, true, false, Sinais.agito, if (pequena) 58.dp else 82.dp)
@@ -328,7 +331,7 @@ private fun Falas(app: Kouran, recado: String) {
 @Composable
 private fun Escrita(app: Kouran, ocupado: Boolean, ouvindo: Boolean, acoes: AcoesDaJanela, mandar: (String) -> Unit) {
     val rascunho = rememberTextFieldState(); val forma = RoundedCornerShape(24.dp)
-    Row(Modifier.fillMaxWidth().alvo(ALVO_ESCRITA).padding(start = 26.dp, end = 26.dp, top = 4.dp, bottom = 10.dp).clip(forma).background(Cores.cartao).border(1.dp, Cores.borda, forma).padding(4.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(start = 26.dp, end = 26.dp, top = 4.dp, bottom = 10.dp).clip(forma).background(Cores.cartao).border(1.dp, Cores.borda, forma).padding(4.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
         BasicTextField(rascunho, Modifier.weight(1f).padding(start = 12.dp).pointerAntes { NucleoFlutuante.mexeu(); acoes.focar(true) }.onFocusChanged { if (it.isFocused) acoes.focar(true) }.semantics { contentDescription = "Mensagem na janela" }, textStyle = TextStyle(Cores.branco, 15.sp),
             lineLimits = TextFieldLineLimits.MultiLine(1, 3), cursorBrush = SolidColor(Cores.violeta), keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             decorator = { campo -> Box { if (rascunho.text.isEmpty()) Text("Peça algo…", color = Cores.suave, fontSize = 15.sp); campo() } })

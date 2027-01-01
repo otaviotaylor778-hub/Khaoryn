@@ -81,10 +81,22 @@ partes = a.adb("shell", "dumpsys", "window", "windows").split("Window #"); bolha
 assert bolha, "o núcleo flutuante deveria estar na tela"
 x1, y1, x2, y2 = map(int, re.search(r"frame=\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]", bolha).groups()); time.sleep(8)
 a.JANELAS = ["--windows"]
-for _ in range(4):  # com o emulador sobrecarregado, o primeiro toque pode se perder
+for _ in range(6):  # com o emulador sobrecarregado, o primeiro toque pode se perder
     a.adb("shell", "input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2)); time.sleep(8)
     if a.tem("Mensagem na janela"): break
-a.foto("u-janela"); a.tocar("Opções do núcleo"); a.foto("u-opcoes"); a.tocar("Pequena"); a.tocar("Média"); a.tocar("Opções do núcleo")
+    a.travou()
+a.foto("u-janela"); a.tocar("Opções do núcleo"); a.achar("Notificações", rolar=False); a.foto("u-opcoes"); a.tocar("Voltar na janela"); time.sleep(2)
+
+
+def janela():
+    """O lugar da janela livre: a maior das janelas do app por cima dos outros."""
+    l = [tuple(map(int, re.search(r"frame=\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]", p).groups())) for p in a.adb("shell", "dumpsys", "window", "windows").split("Window #") if "appop=SYSTEM_ALERT_WINDOW" in p and a.APP in p]
+    return max(l, key=lambda q: (q[2] - q[0]) * (q[3] - q[1]))
+
+
+# Tamanho livre: o canto da esquerda estica sem tirar a direita do lugar.
+e, c, d, b = janela(); a.adb("shell", "input", "swipe", str(e + 25), str(b - 25), str(e - 15), str(b + 215), "900"); time.sleep(3); e2, c2, d2, b2 = janela(); a.foto("u-esticada")
+assert b2 - c2 > b - c + 120 and e2 < e and abs(d2 - d) < 6 and c2 == c, f"deveria esticar: {(e, c, d, b)} -> {(e2, c2, d2, b2)}"
 a.tocar("Mensagem na janela"); time.sleep(1); a.escrever("o que esta na tela", "Mensagem na janela"); a.tocar("Enviar da janela")
 for _ in range(40):  # ler a tela com o uiautomator desliga o serviço por um instante: espera pelo servidor
     if any("Resultado de ver_tela" in str(p["messages"][-1]["content"]) for p in pedidos): break

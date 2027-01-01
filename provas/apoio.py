@@ -22,8 +22,9 @@ def travou():
     for n in adb("shell", "ls", "/data/anr", ok=False).split():
         if n in VISTOS: continue
         VISTOS.add(n); t = adb("shell", "cat", "/data/anr/" + n, ok=False)
-        if "kouran" not in t[:3000]: continue
+        if "kouran" not in t[:3000]: print("outro parado:", n, t[:160].replace("\n", " ")); continue
         i = t.find('"main" prio'); print("TRAVOU", n, re.findall(r"Subject:.*|CPU usage from.*|Load:.*", t)[:3], "\n" + t[i:i + 2600])
+    print("linha principal:", adb("shell", "dumpsys", "activity", "processes", APP, ok=False).count("notResponding=true"))
     if not SEM_REDE: adb("reverse", "tcp:8099", "tcp:8099", ok=False)
 
 
