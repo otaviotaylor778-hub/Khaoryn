@@ -156,6 +156,8 @@ private class Lapis {
 
     private fun DrawScope.rosto(f: Forma, n: Animacao, r: Float) {
         val cor = f.rosto(); val escuro = lerp(Color(f.cor2), Color.Black, .55f); val e = n.expressao
+        // A sobrancelha diz o que o olho sozinho não diz: brava desce para o meio, triste sobe.
+        fun sobrancelha(lado: Int, o: FloatArray) { val k = o[3]; if (abs(k) < .2f || o[1] < .016f) return; val x = lado * r * .32f; val y = -r * (.16f + (o[1] * 2.6f).coerceAtMost(.26f)) - r * .06f; val d = k * r * .30f; drawLine(cor, Offset(x - lado * r * .15f, y - d), Offset(x + lado * r * .15f, y + d), r * .055f, StrokeCap.Round) }
         fun olho(lado: Int, o: FloatArray) {
             val x = lado * r * .32f; val y = -r * .10f; val w = r * .17f * (o[0] / .088f); val abre = o[1]; val curva = o[2]
             withTransform({ translate(x, y); rotate(-Math.toDegrees(o[3].toDouble()).toFloat() * lado * -1, Offset.Zero) }) {
@@ -184,7 +186,7 @@ private class Lapis {
                     drawCircle(Color(f.cor2), p, onde); drawCircle(escuro, p * .6f, onde); drawCircle(Color.White, p * .24f, Offset(onde.x - p * .32f, onde.y - p * .36f)) } }
             Olhos.VISOR -> { val h = r * .19f; drawRoundRect(Color(0xF0080A14), Offset(-r * .62f, -r * .10f - h), Size(r * 1.24f, h * 2), CornerRadius(h)); drawRoundRect(cor.copy(alpha = .5f), Offset(-r * .62f, -r * .10f - h), Size(r * 1.24f, h * 2), CornerRadius(h), style = Stroke(r * .02f))
                 for ((lado, o) in listOf(-1 to n.olhoE, 1 to n.olhoD)) withTransform({ translate(lado * r * .27f + n.olhar[0] * r * .08f, -r * .10f); rotate(Math.toDegrees(o[3].toDouble()).toFloat() * lado, Offset.Zero) }) { arco(r * .13f, o[2] * r * 2.4f, r * (.05f + o[1] * 1.6f).coerceAtMost(.13f), cor) } }
-            else -> { olho(-1, n.olhoE); olho(1, n.olhoD) }
+            else -> { olho(-1, n.olhoE); olho(1, n.olhoD); sobrancelha(-1, n.olhoE); sobrancelha(1, n.olhoD) }
         }
         if (e == Expressao.ENVERGONHADA || e == Expressao.APAIXONADA) for (l in listOf(-1, 1)) drawOval(Color(0xFFFF6B8B).copy(alpha = .5f), Offset(l * r * .52f - r * .13f, r * .10f), Size(r * .26f, r * .12f))
         boca(f, n, r, cor, escuro)
@@ -196,7 +198,7 @@ private class Lapis {
 
     private fun DrawScope.boca(f: Forma, n: Animacao, r: Float, cor: Color, escuro: Color) {
         if (f.boca == Boca.NENHUMA) return
-        val b = n.boca; val w = r * b[0] * 3.3f; val abre = r * b[1] * 5.2f; val riso = r * b[2] * 4.2f; val y = r * .34f; val x = b[3] * r * 3
+        val b = n.boca; val w = r * b[0] * 3.3f; val abre = r * b[1] * 3.7f; val riso = r * b[2] * 4.2f; val y = r * .34f; val x = b[3] * r * 3
         withTransform({ translate(x, y) }) { when (f.boca) {
             Boca.ONDA -> { risco.rewind(); val alto = abre * 1.5f + r * .012f; for (i in 0..24) { val u = i / 24f * 2 - 1; val py = sin(u * 9 + n.t * 12) * alto * (1 - u * u) + riso * (1 - u * u) * .6f; if (i == 0) risco.moveTo(u * r * .32f, py) else risco.lineTo(u * r * .32f, py) }; drawPath(risco, cor, style = Stroke(r * .05f, cap = StrokeCap.Round, join = StrokeJoin.Round)) }
             Boca.PIXEL -> { val l = r * .085f; for (i in -2..2) { val sobe = if (abs(i) == 2) riso * .8f else 0f; val h = l + abre; drawRect(cor, Offset(i * l * 1.1f - l / 2, -sobe - h / 2), Size(l, h)) } }
@@ -217,7 +219,7 @@ private class Lapis {
             Acessorio.ANTENA -> { val b = sin(t * 2.6f) * r * .10f; risco.rewind(); risco.moveTo(0f, -r * .86f); risco.quadraticTo(b * .2f, -r * 1.1f, b, -r * 1.30f); drawPath(risco, c2, style = Stroke(r * .05f, cap = StrokeCap.Round)); drawCircle(c1.copy(alpha = .4f + .3f * sin(t * 5)), r * .17f, Offset(b, -r * 1.34f)); drawCircle(Color.White, r * .085f, Offset(b, -r * 1.34f)) }
             Acessorio.OCULOS -> { for (l in listOf(-1, 1)) { drawCircle(Color.White.copy(alpha = .12f), r * .27f, Offset(l * r * .33f, -r * .10f)); drawCircle(cor, r * .27f, Offset(l * r * .33f, -r * .10f), style = Stroke(r * .05f)); drawLine(cor, Offset(l * r * .60f, -r * .12f), Offset(l * r * .88f, -r * .22f), r * .045f, StrokeCap.Round) }; drawLine(cor, Offset(-r * .06f, -r * .12f), Offset(r * .06f, -r * .12f), r * .05f, StrokeCap.Round) }
             Acessorio.COROA -> { risco.rewind(); risco.moveTo(-r * .44f, -r * .74f); risco.lineTo(-r * .50f, -r * 1.16f); risco.lineTo(-r * .22f, -r * .96f); risco.lineTo(0f, -r * 1.28f); risco.lineTo(r * .22f, -r * .96f); risco.lineTo(r * .50f, -r * 1.16f); risco.lineTo(r * .44f, -r * .74f); risco.close(); drawPath(risco, Brush.verticalGradient(listOf(Color(0xFFFFE58A), Color(0xFFE0A100)), -r * 1.28f, -r * .74f)); for (l in -1..1) drawCircle(c1, r * .05f, Offset(l * r * .25f, -r * .85f)) }
-            Acessorio.CARTOLA -> { drawRoundRect(Color(0xFF17131F), Offset(-r * .38f, -r * 1.42f), Size(r * .76f, r * .66f), CornerRadius(r * .06f)); drawRect(c1, Offset(-r * .38f, -r * .96f), Size(r * .76f, r * .12f)); drawRoundRect(Color(0xFF221B2E), Offset(-r * .62f, -r * .84f), Size(r * 1.24f, r * .12f), CornerRadius(r * .06f)) }
+            Acessorio.CARTOLA -> { drawRoundRect(Color(0xFF17131F), Offset(-r * .38f, -r * 1.42f), Size(r * .76f, r * .66f), CornerRadius(r * .06f)); drawRect(c1, Offset(-r * .38f, -r * .96f), Size(r * .76f, r * .12f)); drawRoundRect(Color(0xFF221B2E), Offset(-r * .62f, -r * .84f), Size(r * 1.24f, r * .12f), CornerRadius(r * .06f)); drawRoundRect(c1.copy(alpha = .7f), Offset(-r * .38f, -r * 1.42f), Size(r * .76f, r * .58f), CornerRadius(r * .06f), style = Stroke(r * .025f)) }
             Acessorio.FONE -> { drawArc(c2, 200f, 140f, false, Offset(-r * .98f, -r * 1.08f), Size(r * 1.96f, r * 1.96f), style = Stroke(r * .11f, cap = StrokeCap.Round)); for (l in listOf(-1, 1)) { drawRoundRect(c2, Offset(l * r * .96f - r * .13f, -r * .34f), Size(r * .26f, r * .52f), CornerRadius(r * .12f)); drawRoundRect(c1.copy(alpha = .5f + .5f * n.som.coerceIn(0f, 1f)), Offset(l * r * .96f - r * .05f, -r * .22f), Size(r * .10f, r * .28f), CornerRadius(r * .05f)) } }
             Acessorio.CHIFRES -> for (l in listOf(-1, 1)) { risco.rewind(); risco.moveTo(l * r * .30f, -r * .74f); risco.quadraticTo(l * r * .52f, -r * 1.05f, l * r * .44f, -r * 1.34f); risco.quadraticTo(l * r * .78f, -r * 1.06f, l * r * .62f, -r * .58f); risco.close(); drawPath(risco, Brush.verticalGradient(listOf(Color(0xFFFFF0E0), c2), -r * 1.3f, -r * .6f)) }
             Acessorio.AUREOLA -> { val y = -r * (1.24f + .04f * sin(t * 2)); drawOval(Color(0xFFFFE58A).copy(alpha = .35f), Offset(-r * .50f, y - r * .15f), Size(r, r * .30f), style = Stroke(r * .15f)); drawOval(Color(0xFFFFF3C4), Offset(-r * .50f, y - r * .15f), Size(r, r * .30f), style = Stroke(r * .05f)) }

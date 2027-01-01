@@ -22,3 +22,8 @@ Aprovadas pelo dono em 31/12/2026, junto com o plano de 14 etapas.
 15. **Obedecer na hora** (ligado de fábrica): o pedido dele vem primeiro, sem sermão nem confirmação repetida. Continuam perguntando: gastar, apagar, dar permissão e mandar mensagem a alguém que ele não citou. Apps de banco e telas com senha seguem fechados.
 16. **Ele diz que fez, tem que ter feito:** resposta que afirma uma ação sem ferramenta é cobrada uma vez.
 17. **Sozinho, só o que não mexe em nada:** tarefas em segundo plano e vigias pesquisam, calculam e avisam. Não tocam na tela nem mandam mensagens.
+18. **O nome dele é Khaoryn** no app todo. O identificador, a chave e o repositório continuam os mesmos, para atualizar sem perder nada.
+19. **Habilidade ele cria sozinho, sem perguntar**, mas só no meio de um pedido de verdade. Agente, só quando o dono fala em agente. Depois de um "não", ele não insiste na mesma resposta.
+20. **A personalidade escrita pelo dono manda no tom**, na conversa, na ligação e na janela. Cada agente pode ter a sua.
+21. **Notificações:** só lidas quando ele pede, ou para contar mensagem nova se ele ligar. Banco e códigos de confirmação nunca. Contatos e agenda do Android esperam autorização.
+22. **Crédito grátis de um serviço (Pollen)** só entra no automático se ele ligar.

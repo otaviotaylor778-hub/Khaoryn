@@ -51,4 +51,15 @@ class MemoriaTest {
         val falas = Cerebro.contexto(listOf(Mensagem(1, "assistant", "Oi!", 0), Mensagem(2, "user", "vamos", 0)), Sobre(resumo = "Ele quer abrir uma loja"))
         assertEquals(listOf("system", "user", "assistant", "user"), falas.map { it.papel }); assertTrue("abrir uma loja" in falas[0].texto)
     }
+
+    @Test fun variosAgentesNaMesmaConversa() {
+        val t = Ajudantes.DE_FABRICA
+        fun n(l: List<Ajudante>) = l.map { it.nome }
+        val plan = t.first { it.nome == "Planejador" }; val prof = t.first { it.nome == "Professor" }; val dois = listOf(plan, prof)
+        assertEquals(listOf("Planejador", "Professor"), n(Ajudantes.chamados(t, "chame o planejador e o professor pra conversa"))); assertEquals(5, Ajudantes.chamados(t, "chama todos os agentes").size); assertEquals(emptyList<String>(), n(Ajudantes.chamados(t, "chame um táxi")))
+        assertEquals(listOf(0L), Ajudantes.vez(emptyList(), emptyList(), -5, "oi")); assertEquals("quem chegou fala", listOf(plan.id, prof.id), Ajudantes.vez(dois, dois, 0, "x"))
+        assertEquals(listOf(prof.id), Ajudantes.vez(dois, emptyList(), plan.id, "professor, explica isso")); assertEquals("segue quem estava falando", listOf(plan.id), Ajudantes.vez(dois, emptyList(), plan.id, "e depois?"))
+        assertEquals(listOf(plan.id, prof.id, 0L), Ajudantes.vez(dois, emptyList(), 0, "o que vocês acham?")); assertEquals(listOf(0L), Ajudantes.vez(dois, emptyList(), plan.id, "Khaoryn, resume"))
+        assertEquals(listOf("Professor"), n(Ajudantes.saindo(dois, "pode sair, professor"))); assertEquals(2, Ajudantes.saindo(dois, "todo mundo pode sair").size); assertEquals(0, Ajudantes.saindo(dois, "quero sair de casa às oito").size)
+    }
 }

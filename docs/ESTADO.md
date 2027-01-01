@@ -21,11 +21,15 @@
 | 0.16.0 | Núcleo pela tela toda, ligação nova, cores e personalidade | Fluidez do voo |
 | 0.17.0 | Janela livre, opções e ativação pelo nome | Acerto com a voz do dono, bateria e se a HyperOS mantém a escuta |
 | 0.18.0 | Ordens diretas sem modelo (`acao/Ordens.kt`), conferência, pensar a fundo (até três modelos), caminhos aprendidos, trabalhar sozinho e vigiar | Se as respostas melhoram com as chaves do dono |
+| 0.19.0 | Nome Khaoryn, ouvido novo, janela com tamanho livre e todas as opções, mais modelos, imagens pelo Pollinations, notificações, personalidade escrita | Acerto do nome com a voz do dono, Pollinations de verdade, resposta pelas notificações do WhatsApp |
+| 0.20.0 | Corpo próprio para cada agente (`nucleo/Forma.kt`, `NucleoDeAgente.kt`), imagem como corpo, vários agentes na conversa, arrastar, 27 expressões | **Não compilada ainda**: as provas sem Android passam, o resto espera o GitHub Actions |
+
+**01/01/2027, 16h:** o GitHub parou de rodar tarefas neste repositório privado (limite grátis ou pagamento da conta). A 0.19.0 compilou e passou em três das quatro provas; a de guardar parou no canto da janela, já corrigido e ainda não provado. Nenhuma das duas foi assinada nem publicada. Próximo passo: provar `versao-20`, que contém as duas, e publicar.
 
 A 0.7.0 juntou da 0.4.0 em diante. A 0.14.0 junta da 0.9.0 em diante e foi publicada em 01/01/2027, com as três provas aprovadas. **A 1.0 só sai depois da aprovação do dono no POCO.**
 
 **POCO X6 Pro medido** (HyperOS OS3.0.10, Android 16): 7,7 GB de memória com 2,4 livres, tela de até 120 Hz, animações do Android **desligadas** e economia de bateria **ligada**. Por isso o movimento usa o relógio de quadros, nunca as animações do sistema.
 
-- **Ativação por voz:** `voz/Nome.kt` compara o som com moldes da voz do dono (MFCC e alinhamento no tempo). Foram testados antes o detector de palavras do sherpa (1 acerto em 280) e o Whisper (não escreve o nome); por isso o molde. Com cinco vozes sintéticas e quatro moldes: 90 a 94 acertos em 100 e 1 a 2 enganos em 155 frases, das quais metade foi escolhida por soar parecido.
+- **Ativação por voz (0.19):** trechos do som são projetados pelos pesos de `res/raw/ouvido.bin` e comparados com moldes do dono; o limite sai da leitura dele. Com cinco vozes sintéticas, deixando uma de fora: nome sozinho perto de 100%, dentro de frases difíceis 82%, com 3,5% de engano em frases escolhidas para confundir. O método antigo, nas mesmas condições, acertava cerca de 60% com 12%. Histórico do método antigo: MFCC e alinhamento no tempo. Foram testados antes o detector de palavras do sherpa (1 acerto em 280) e o Whisper (não escreve o nome); por isso o molde. Com cinco vozes sintéticas e quatro moldes: 90 a 94 acertos em 100 e 1 a 2 enganos em 155 frases, das quais metade foi escolhida por soar parecido.
 - `provas/` tem quatro roteiros: `instalar_e_atualizar.py`, `conversar.py`, `guardar.py` e `mexer.py`, este com um WhatsApp e um TikTok de mentira (`falso/`). O primeiro roda em um Android emulado a cada mudança: instala, guarda, derruba, mede, recusa outra chave e atualiza por cima.
 - Mudar o `versionName` no ramo `principal` compila, prova, assina com o segredo `KOURAN_ASSINATURA` e publica o APK. Autorizado pelo dono em 31/12/2026. Só a chave de `assinatura/certificado.txt` é aceita.

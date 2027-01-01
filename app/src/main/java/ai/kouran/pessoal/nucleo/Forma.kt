@@ -57,9 +57,9 @@ data class Forma(
         fun inventar(semente: Long): Forma {
             val s = Random(semente)
             fun <T> um(l: List<T>) = l[s.nextInt(l.size)]
-            val m = (320f + s.nextFloat() * 290f) % 360; val corpo = um(Corpo.entries - Corpo.IMAGEM)
-            return Forma(corpo, tinta(m, .6f + s.nextFloat() * .35f, .85f + s.nextFloat() * .15f), tinta(m + 25 + s.nextFloat() * 110, .6f + s.nextFloat() * .4f, .55f + s.nextFloat() * .4f), if (s.nextInt(3) == 0) 0xFF101018.toInt() else 0xFFFFFFFF.toInt(),
-                um(Olhos.entries), um(Boca.entries - Boca.NENHUMA), um(Acessorio.entries), um(Aura.entries - Aura.NENHUMA), um(Textura.entries), 4 + s.nextInt(8), .2f + s.nextFloat() * .35f, s.nextFloat(), .85f + s.nextFloat() * .35f, 1f, if (corpo in listOf(Corpo.ENGRENAGEM, Corpo.FLOR, Corpo.ESTRELA)) .3f else 0f, .7f + s.nextFloat())
+            val m = (320f + s.nextFloat() * 290f) % 360; val corpo = um(Corpo.entries - Corpo.IMAGEM); val textura = um(Textura.entries)
+            return Forma(corpo, tinta(m, .6f + s.nextFloat() * .35f, .85f + s.nextFloat() * .15f), tinta(m + 25 + s.nextFloat() * 110, .6f + s.nextFloat() * .4f, .55f + s.nextFloat() * .4f), if (s.nextInt(3) == 0 && textura != Textura.NEON) 0xFF101018.toInt() else 0xFFFFFFFF.toInt(),
+                um(Olhos.entries), um(Boca.entries - Boca.NENHUMA), um(Acessorio.entries), um(Aura.entries - Aura.NENHUMA), textura, 4 + s.nextInt(8), .2f + s.nextFloat() * .35f, s.nextFloat(), .85f + s.nextFloat() * .35f, 1f, if (corpo in listOf(Corpo.ENGRENAGEM, Corpo.FLOR, Corpo.ESTRELA)) .3f else 0f, .7f + s.nextFloat())
         }
 
         /** Os agentes que vêm com o app têm cada um a sua cara. */
@@ -102,7 +102,7 @@ object Contorno {
             Corpo.FLOR -> 1 - f.recorte * (1 - abs(cos(a * n / 2)).pow(.6f + f.macio))
             Corpo.ENGRENAGEM -> { val dente = ((cos(onde * VOLTA) + .15f) * (5f - 3.6f * f.macio)).coerceIn(-1f, 1f); 1 - f.recorte * .5f * (1 - dente) }
             Corpo.CUBO -> { val p = 2.2f + (1 - f.macio) * 9; (abs(sin(a)).pow(p) + abs(cos(a)).pow(p)).pow(-1 / p) * .84f }
-            Corpo.GOTA -> .76f + .36f * max(0f, cos(a)).pow(5)
+            Corpo.GOTA -> .74f + .50f * max(0f, cos(a)).pow(12) + .05f * max(0f, cos(a))
             Corpo.CHAMA -> { val alto = max(0f, cos(a)); .74f + .34f * alto.pow(4) + (sin(a * 5 + t * 5) * .5f + sin(a * 9 - t * 7.3f) * .5f) * .09f * (.25f + alto) }
             Corpo.NUVEM -> .80f + .17f * abs(sin(a * n / 2 + .4f))
             Corpo.GATO -> max(.86f, .86f + .40f * max(perto(.62f, .30f), perto(VOLTA - .62f, .30f)))
