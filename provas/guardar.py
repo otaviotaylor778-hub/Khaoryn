@@ -12,11 +12,13 @@ s = trazer("servico"); pedidos, vozes, desenhos, modo = s.pedidos, s.vozes, s.de
 
 
 def perguntar(texto):
-    a.tocar("Mensagem"); time.sleep(1); a.escrever(texto, "Mensagem")
-    for _ in range(4):  # o emulador sobrecarregado às vezes perde o toque
+    a.tocar("Mensagem"); time.sleep(1); a.escrever(texto, "Mensagem"); antes = len(pedidos)
+    for _ in range(3):  # o emulador sobrecarregado às vezes perde o toque; conferir pela tela desligaria o serviço que a lê
         a.tocar("Enviar")
+        for _ in range(12):
+            if len(pedidos) > antes or modo.get("sem_rede"): return
+            time.sleep(1)
         if not a.tem("Enviar"): return
-        time.sleep(3)
 def botao_do_android(*nomes, espera=25):
     fim = time.time() + espera
     while time.time() < fim:
@@ -68,7 +70,7 @@ a.achar("compartilhado", rolar=False); a.foto("r-painel"); a.adb("shell", "input
 
 # O núcleo flutuante por cima dos ajustes do Android, e a leitura da tela de baixo.
 a.adb("shell", "appops", "set", a.APP, "SYSTEM_ALERT_WINDOW", "allow")
-a.abrir(); a.abrir_ate("Abrir menu", "Configurações"); a.abrir_ate("Configurações", "Guardar nome"); a.achar("Fora do app"); a.abrir_ate("Fora do app", "Widget"); a.tocar_chave("Núcleo flutuante"); time.sleep(4); a.foto("s-fora")
+a.abrir(); a.abrir_ate("Abrir menu", "Configurações"); a.abrir_ate("Configurações", "Guardar nome"); a.achar("Fora do app"); a.abrir_ate("Fora do app", "Núcleo flutuante"); a.tocar_chave("Núcleo flutuante"); time.sleep(4); a.foto("s-fora")
 # Forçar a parada do app desliga a leitura de tela, então ela é ligada só agora.
 a.adb("shell", "settings", "put", "secure", "enabled_accessibility_services", a.APP + "/ai.kouran.pessoal.fora.Olho"); a.adb("shell", "settings", "put", "secure", "accessibility_enabled", "1")
 # Os ajustes do Android escondem janelas flutuantes, então a prova usa o telefone.

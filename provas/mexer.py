@@ -12,11 +12,13 @@ s = trazer("servico"); pedidos, modo = s.pedidos, s.modo
 
 
 def perguntar(texto):
-    a.tocar("Mensagem"); time.sleep(1); a.escrever(texto, "Mensagem")
-    for _ in range(4):  # o emulador sobrecarregado às vezes perde o toque
+    a.tocar("Mensagem"); time.sleep(1); a.escrever(texto, "Mensagem"); antes = len(pedidos)
+    for _ in range(3):  # o emulador sobrecarregado às vezes perde o toque; conferir pela tela desligaria o serviço que a lê
         a.tocar("Enviar")
+        for _ in range(12):
+            if len(pedidos) > antes or modo.get("sem_rede"): return
+            time.sleep(1)
         if not a.tem("Enviar"): return
-        time.sleep(3)
 def resultado(de): return next((m["content"] for p in reversed(pedidos) for m in reversed(p["messages"]) if isinstance(m["content"], str) and m["content"].startswith("Resultado de " + de)), "")
 
 
@@ -87,7 +89,7 @@ def dizer(*nomes):
 
 a.adb("shell", f"mkdir -p {LA}; chmod -R 777 /sdcard/Android/data/{a.APP}", ok=False); a.adb("shell", "pm", "grant", a.APP, "android.permission.RECORD_AUDIO"); a.adb("shell", "pm", "grant", a.APP, "android.permission.POST_NOTIFICATIONS", ok=False); a.adb("shell", "appops", "set", a.APP, "SYSTEM_ALERT_WINDOW", "allow")
 a.abrir_ate("Abrir menu", "Configurações"); a.abrir_ate("Configurações", "Guardar nome"); a.foto("11-ajustes"); a.abrir_ate("Aparência e personalidade", "Oceano"); a.tocar("Oceano"); a.foto("12-oceano"); a.tocar("Singularidade"); a.tocar("Voltar")
-a.achar("Fora do app"); a.abrir_ate("Fora do app", "Widget"); a.achar("Ensinar a minha voz"); a.abrir_ate("Ensinar a minha voz", "Começar"); dizer("1", "2", "3", "4"); a.tocar("Começar"); time.sleep(20); a.achar("Aprendi sua voz", espera=40); a.foto("13-aprendeu"); a.tocar("Concluir"); time.sleep(2)
+a.achar("Fora do app"); a.abrir_ate("Fora do app", "Núcleo flutuante"); a.achar("Ensinar a minha voz"); a.abrir_ate("Ensinar a minha voz", "Começar"); dizer("1", "2", "3", "4"); a.tocar("Começar"); time.sleep(20); a.achar("Aprendi sua voz", espera=40); a.foto("13-aprendeu"); a.tocar("Concluir"); time.sleep(2)
 for _ in range(6):
     if a.tem("Ativação por voz"): break
     a.adb("shell", "input", "swipe", "500", "900", "500", "1400", "300"); time.sleep(1)
