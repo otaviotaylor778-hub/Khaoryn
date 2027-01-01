@@ -1,5 +1,5 @@
 """Cópia de segurança, painel, núcleo flutuante e leitura de tela em um Android emulado, com um serviço de mentira nesta máquina."""
-import importlib.util, os, sys, time
+import importlib.util, os, re, sys, time
 
 
 def trazer(nome):
@@ -62,10 +62,12 @@ a.achar("compartilhado", rolar=False); a.foto("r-painel"); a.adb("shell", "input
 a.adb("shell", "appops", "set", a.APP, "SYSTEM_ALERT_WINDOW", "allow")
 a.adb("shell", "settings", "put", "secure", "enabled_accessibility_services", a.APP + "/ai.kouran.pessoal.fora.Olho"); a.adb("shell", "settings", "put", "secure", "accessibility_enabled", "1")
 a.abrir(); a.abrir_ate("Abrir menu", "Configurações"); a.abrir_ate("Configurações", "Guardar nome"); a.achar("Fora do app"); a.abrir_ate("Fora do app", "Widget"); a.tocar_chave("Núcleo flutuante"); time.sleep(4); a.foto("s-fora")
-a.adb("shell", "am", "start", "-W", "-a", "android.settings.SETTINGS"); time.sleep(4); a.foto("t-flutuante")
+# Os ajustes do Android escondem janelas flutuantes, então a prova usa o telefone.
+a.adb("shell", "am", "start", "-W", "-a", "android.intent.action.DIAL", "-d", "tel:12345"); time.sleep(5); a.foto("t-flutuante")
 assert "NucleoFlutuante" in a.adb("shell", "dumpsys", "activity", "services", a.APP), "o núcleo flutuante deveria estar ligado"
-janela = a.adb("shell", "dumpsys", "window", "windows"); print("\n".join(l.strip() for l in janela.splitlines() if a.APP in l)[:1500]); assert "APPLICATION_OVERLAY" in janela.upper(), "o núcleo flutuante deveria estar na tela"
-time.sleep(6); d = int(__import__("re").search(r"(\d+)", a.adb("shell", "wm", "density").splitlines()[-1]).group(1)) / 160
-a.adb("shell", "input", "tap", str(int(38 * d)), str(int(500 + 38 * d))); time.sleep(5); a.foto("u-painel-flutuante")
+partes = a.adb("shell", "dumpsys", "window", "windows").split("Window #"); bolha = next((p for p in partes if "appop=SYSTEM_ALERT_WINDOW" in p and a.APP in p), None)
+assert bolha, "o núcleo flutuante deveria estar na tela"
+x1, y1, x2, y2 = map(int, re.search(r"frame=\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]", bolha).groups()); time.sleep(8)
+a.adb("shell", "input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2)); time.sleep(5); a.foto("u-painel-flutuante")
 perguntar("o que esta na tela"); time.sleep(12); a.achar("Li a tela", espera=30); a.foto("v-tela-lida")
 print("::notice title=Prova de guardar e de fora do app::Cópia com senha, volta em app vazio, senha errada, painel, núcleo flutuante e leitura de tela.")

@@ -121,5 +121,6 @@ void main(){
   cor = max(cor - .028, 0.); cor = 1. - exp(-cor * 1.32); cor = mix(vec3(dot(cor, vec3(.3,.4,.3))), cor, 1.12);
   float alfa = clamp(max(max(cor.r, cor.g), cor.b)*1.15 + dentro*.9, 0., 1.);
   vec2 beira = smoothstep(1., .84, abs(gl_FragCoord.xy/tela - .5)*2.); float some = beira.x*beira.y;
+  some *= mix(smoothstep(1., .74, length(gl_FragCoord.xy/tela - .5)*2.), 1., detalhe); // pequeno, some em roda, sem parecer um quadrado
   saida = vec4(max(cor, 0.), alfa) * some;
 }
