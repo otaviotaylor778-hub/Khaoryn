@@ -1,6 +1,6 @@
 name: Verificar
 on: {workflow_dispatch: {}}
-permissions: {contents: read}
+permissions: {contents: write}
 jobs:
   ensaio:
     runs-on: ubuntu-24.04
@@ -10,5 +10,5 @@ jobs:
       - run: |
           pip install -q sherpa-onnx==1.13.8 sentencepiece numpy soundfile pypinyin 2>&1 | tail -1
           B=https://github.com/k2-fsa/sherpa-onnx/releases/download
-          for m in kws-models/sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01 asr-models/sherpa-onnx-whisper-tiny asr-models/sherpa-onnx-whisper-base tts-models/vits-piper-pt_BR-faber-medium tts-models/vits-piper-pt_BR-edresson-low tts-models/vits-piper-pt_BR-cadu-medium tts-models/vits-piper-pt_BR-jeff-medium tts-models/vits-piper-pt_PT-tugao-medium; do curl -sfL $B/$m.tar.bz2 | tar xj || echo "sem $m"; done; ls
-          python3 ensaio.py
+          for m in pt_BR-faber-medium pt_BR-edresson-low pt_BR-cadu-medium pt_BR-jeff-medium pt_PT-tugao-medium; do curl -sfL $B/tts-models/vits-piper-$m.tar.bz2 | tar xj; done
+          python3 ensaio.py && cd sons && git init -q -b ensaio-sons && git add -A && git -c user.name=ci -c user.email=ci@localhost commit -qm sons && git push -q -f "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" ensaio-sons
