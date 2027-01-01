@@ -70,8 +70,8 @@ TECLADO = False
 
 def usar_teclado_de_prova():
     nome = APP + "/ai.kouran.pessoal.TecladoDeProva"
-    for _ in range(5):
-        adb("shell", "ime", "enable", nome); adb("shell", "ime", "set", nome, ok=False); time.sleep(1)
+    for _ in range(12):  # logo depois de instalar, o Android ainda não conhece o teclado
+        adb("shell", "ime", "enable", nome, ok=False); adb("shell", "ime", "set", nome, ok=False); time.sleep(1)
         if nome in adb("shell", "settings", "get", "secure", "default_input_method"): return
     raise SystemExit("o teclado de prova não entrou")
 
