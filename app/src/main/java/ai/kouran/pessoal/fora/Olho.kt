@@ -2,115 +2,242 @@ package ai.kouran.pessoal.fora
 
 import ai.kouran.pessoal.Kouran
 import ai.kouran.pessoal.Painel
+import ai.kouran.pessoal.TelaPrincipal
 import ai.kouran.pessoal.acao.Celular
 import ai.kouran.pessoal.acao.Feito
 import ai.kouran.pessoal.acao.Ferramenta
+import ai.kouran.pessoal.tela.Cores
+import ai.kouran.pessoal.voz.Fase
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
 import android.content.Intent
+import android.graphics.Bitmap
 import android.graphics.Path
+import android.graphics.PixelFormat
 import android.graphics.Rect
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
-import android.os.SystemClock
+import android.view.Display
+import android.view.Gravity
+import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import android.widget.LinearLayout
+import android.widget.TextView
+import androidx.compose.ui.graphics.toArgb
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
-/** O que estava escrito em uma tela. {@code proibida} explica por que o conteúdo não foi lido. */
-data class TelaLida(val app: String, val texto: String, val proibida: String = "")
-
-/** Regras de quando ler e agir, sem nada do Android, para serem testadas à parte. */
-object RegrasDoOlho {
-    private val DINHEIRO = Regex("bank|banco|banc[oa]|nubank|com\\.nu\\.|\\bnu\\b|itau|bradesco|santander|caixa|\\binter\\b|c6bank|picpay|mercadopago|pagbank|pagseguro|paypal|wallet|carteira|invest|corretora|binance|cripto|crypto|neon|will", RegexOption.IGNORE_CASE)
-    private val SERIO = Regex("envi|mand|publi|post|compr|pag|transf|exclu|apag|delet|remov|cancel|confirm|assin|contrat|lig[au]|chamar|aceit|permit|autoriz|send|buy|pay|delete|remove|confirm|accept|allow|submit|sair|desinstal|format", RegexOption.IGNORE_CASE)
-    fun deDinheiro(pacote: String, nome: String) = DINHEIRO.containsMatchIn(pacote) || DINHEIRO.containsMatchIn(Celular.simples(nome))
-    /** Botões que mandam, gastam, apagam ou autorizam pedem o sim do dono todas as vezes. */
-    fun serio(botao: String) = SERIO.containsMatchIn(Celular.simples(botao))
-}
-
-/** Lê a tela e toca nela, só quando o dono pede. Fica desligado até ele ligar nos ajustes do Android. Não guarda nem acompanha nada sozinho. */
+/** Lê a tela e mexe nela, só quando o dono pede. Fica desligado até ele ligar nos ajustes do Android. Não guarda nem acompanha nada sozinho. */
 class Olho : AccessibilityService() {
+    private val linha = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    /** Os botões da última leitura, pelo número que o modelo viu. */
+    private var numerados = emptyList<AccessibilityNodeInfo>()
+
     override fun onServiceConnected() { super.onServiceConnected(); vivo = this }
-    override fun onUnbind(intent: Intent?): Boolean { vivo = null; return super.onUnbind(intent) }
+    override fun onUnbind(intent: Intent?): Boolean { vivo = null; tirarFaixa(); linha.cancel(); return super.onUnbind(intent) }
     override fun onAccessibilityEvent(event: AccessibilityEvent?) = Unit
     override fun onInterrupt() = Unit
 
-    private fun raiz(): AccessibilityNodeInfo? = rootInActiveWindow?.takeIf { it.packageName != packageName }
+    fun raiz(): AccessibilityNodeInfo? = rootInActiveWindow?.takeIf { it.packageName != packageName }
     private fun nome(pacote: String) = runCatching { packageManager.getApplicationLabel(packageManager.getApplicationInfo(pacote, 0)).toString() }.getOrDefault(pacote)
     private fun percorrer(no: AccessibilityNodeInfo?, fundo: Int = 0, visita: (AccessibilityNodeInfo) -> Unit) { if (no == null || fundo > 60 || !no.isVisibleToUser) return; visita(no); for (i in 0 until no.childCount) percorrer(no.getChild(i), fundo + 1, visita) }
+    fun nos(de: AccessibilityNodeInfo? = raiz(), serve: (AccessibilityNodeInfo) -> Boolean): List<AccessibilityNodeInfo> = buildList { percorrer(de) { if (serve(it)) add(it) } }
 
     fun ler(): TelaLida? {
         val r = raiz() ?: return null
         val pacote = r.packageName?.toString().orEmpty(); val app = nome(pacote)
         if (RegrasDoOlho.deDinheiro(pacote, app)) return TelaLida(app, "", "Não leio apps de banco ou de pagamento.")
-        val linhas = LinkedHashSet<String>(); var senha = false
+        val linhas = LinkedHashSet<String>(); val botoes = ArrayList<AccessibilityNodeInfo>(); var senha = false
         percorrer(r) { no ->
             if (no.isPassword) { senha = true; return@percorrer }
-            val t = (no.text ?: no.contentDescription)?.toString()?.trim().orEmpty()
-            if (t.isNotEmpty()) linhas += t.take(600) + if (no.isEditable) " (campo de texto)" else if (no.isClickable) " (botão)" else ""
+            val t = escrito(no)
+            val campo = no.isEditable
+            if (t.isEmpty() && !campo) return@percorrer
+            val marca = if (campo || no.isClickable || no.isCheckable) { botoes += no; "[${botoes.size}] " } else ""
+            linhas += marca + t.take(400).ifEmpty { "vazio" } + if (campo) " (campo de texto)" else if (no.isCheckable) (if (no.isChecked) " (ligado)" else " (desligado)") else if (marca.isNotEmpty()) " (botão)" else ""
         }
         if (senha) return TelaLida(app, "", "Esta tela tem um campo de senha, então não li.")
-        return TelaLida(app, linhas.joinToString("\n").take(14_000))
+        numerados = botoes
+        return TelaLida(app, linhas.joinToString("\n").take(7_000))
     }
+
+    /** O nome do botão pedido, seja por número ou por texto. */
+    private fun rotulo(pedido: String) = numero(pedido)?.let { escrito(it) } ?: pedido
+    private fun numero(pedido: String) = Regex("^\\[?(\\d{1,3})]?$").find(pedido.trim())?.groupValues?.get(1)?.toInt()?.let { numerados.getOrNull(it - 1) }
 
     private fun achar(texto: String): AccessibilityNodeInfo? {
-        val nos = ArrayList<AccessibilityNodeInfo>(); percorrer(raiz()) { if (!it.isPassword && !(it.text ?: it.contentDescription).isNullOrBlank()) nos += it }
-        val qual = Celular.melhor(texto, nos.map { (it.text ?: it.contentDescription).toString() }) ?: return null
-        return nos.first { (it.text ?: it.contentDescription).toString() == qual }
+        numero(texto)?.let { if (it.refresh()) return it }
+        val todos = nos { !it.isPassword && escrito(it).isNotEmpty() }
+        val qual = Celular.melhor(texto, todos.map(::escrito)) ?: return null
+        return todos.first { escrito(it) == qual }
     }
 
-    private fun tocar(texto: String): Boolean {
-        val no = achar(texto) ?: return false
+    suspend fun tocarEm(no: AccessibilityNodeInfo, longo: Boolean = false): Boolean {
         var alvo: AccessibilityNodeInfo? = no
-        while (alvo != null && !alvo.isClickable) alvo = alvo.parent
-        if (alvo?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true) return true
+        while (alvo != null && !(if (longo) alvo.isLongClickable else alvo.isClickable)) alvo = alvo.parent
+        if (alvo?.performAction(if (longo) AccessibilityNodeInfo.ACTION_LONG_CLICK else AccessibilityNodeInfo.ACTION_CLICK) == true) return true
         val r = Rect().also(no::getBoundsInScreen)
-        return dispatchGesture(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(Path().apply { moveTo(r.exactCenterX(), r.exactCenterY()) }, 0, 60)).build(), null, null)
+        return gesto(Path().apply { moveTo(r.exactCenterX(), r.exactCenterY()) }, if (longo) 700 else 60)
     }
 
-    private fun escrever(texto: String): Boolean {
-        var campo: AccessibilityNodeInfo? = null
-        percorrer(raiz()) { if (it.isEditable && !it.isPassword && (campo == null || it.isFocused)) campo = it }
+    private suspend fun gesto(caminho: Path, tempo: Long): Boolean {
+        val fim = CompletableDeferred<Boolean>()
+        val aviso = object : GestureResultCallback() {
+            override fun onCompleted(g: GestureDescription?) { fim.complete(true) }
+            override fun onCancelled(g: GestureDescription?) { fim.complete(false) }
+        }
+        if (!dispatchGesture(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(caminho, 0, tempo)).build(), aviso, null)) return false
+        return withTimeoutOrNull(tempo + 2_000) { fim.await() } ?: false
+    }
+
+    /**
+     * Um dedo de verdade deslizando pela tela. Pedir "role" ao app escolhia a lista errada: no TikTok, a primeira é a que vai
+     * para o perfil da pessoa. O dedo na vertical passa o vídeo, e na horizontal troca de aba.
+     */
+    private suspend fun deslizar(para: String): Boolean {
+        val t = getSystemService(WindowManager::class.java).currentWindowMetrics.bounds
+        val l = t.width().toFloat(); val a = t.height().toFloat()
+        val (de, ate) = when {
+            para.contains("cima", true) -> (l * .45f to a * .30f) to (l * .45f to a * .74f)
+            para.contains("esq", true) -> (l * .22f to a * .5f) to (l * .85f to a * .5f)
+            para.contains("dir", true) -> (l * .85f to a * .5f) to (l * .15f to a * .5f)
+            else -> (l * .45f to a * .72f) to (l * .45f to a * .24f)
+        }
+        return gesto(Path().apply { moveTo(de.first, de.second); lineTo(ate.first, ate.second) }, 220)
+    }
+
+    fun campo(): AccessibilityNodeInfo? = nos { it.isEditable && !it.isPassword }.let { c -> c.firstOrNull { it.isFocused } ?: c.lastOrNull() }
+    fun escreverEm(campo: AccessibilityNodeInfo?, texto: String): Boolean {
+        campo?.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
         return campo?.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, texto) }) == true
     }
 
-    private fun rolar(baixo: Boolean): Boolean {
-        var lista: AccessibilityNodeInfo? = null; percorrer(raiz()) { if (it.isScrollable && lista == null) lista = it }
-        return lista?.performAction(if (baixo) AccessibilityNodeInfo.ACTION_SCROLL_FORWARD else AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD) == true
+    /** Espera algo aparecer, em vez de contar segundos no escuro. */
+    suspend fun <T : Any> esperar(ms: Long = 7_000, procurar: () -> T?): T? = withTimeoutOrNull(ms) { var achou = procurar(); while (achou == null) { delay(200); achou = procurar() }; achou }
+
+    private suspend fun fotografar(): Bitmap? {
+        val fim = CompletableDeferred<Bitmap?>()
+        takeScreenshot(Display.DEFAULT_DISPLAY, mainExecutor, object : TakeScreenshotCallback {
+            override fun onSuccess(s: ScreenshotResult) { s.hardwareBuffer.use { b -> fim.complete(Bitmap.wrapHardwareBuffer(b, s.colorSpace)?.copy(Bitmap.Config.ARGB_8888, false)) } }
+            override fun onFailure(codigo: Int) { fim.complete(null) }
+        })
+        return withTimeoutOrNull(4_000) { fim.await() }
+    }
+
+    // ---- A faixa que mostra o que ele está fazendo no lugar do app, com o botão de parar.
+    private var faixa: LinearLayout? = null
+    private var passo: TextView? = null
+    private var vigia: Job? = null
+
+    private fun comecar(app: Kouran) {
+        if (vigia?.isActive == true) return
+        vigia = linha.launch {
+            var naFrente = false
+            try { app.cerebro.tela.collect { t ->
+                if (!t.ocupado) throw Terminou()
+                // Uma pergunta ao dono só pode ser respondida com o KouranAI à vista.
+                if (t.pergunta != null && !naFrente) { tirarFaixa(); naFrente = true; mostrarPainel(app) } else if (t.pergunta == null) naFrente = false
+                passo?.text = t.etapa.ifEmpty { "Terminando…" }
+            } } catch (_: Terminou) { tirarFaixa(); mostrarPainel(app) }
+        }
+    }
+    private class Terminou : RuntimeException(null, null, false, false)
+
+    private fun porFaixa(app: Kouran) {
+        if (faixa != null) return
+        fun dp(n: Int) = (n * resources.displayMetrics.density).toInt()
+        fun escrita(t: String, cor: Int) = TextView(this).apply { text = t; setTextColor(cor); textSize = 15f; setPadding(dp(14), dp(10), dp(14), dp(10)); maxLines = 1 }
+        val p = escrita("Trabalhando…", Cores.branco.toArgb()); val parar = escrita("Parar", Cores.lavanda.toArgb())
+        parar.setOnClickListener { app.cerebro.parar() }
+        val f = LinearLayout(this).apply { addView(p); addView(parar); background = GradientDrawable().apply { cornerRadius = dp(24).toFloat(); setColor(Cores.cartaoAlto.toArgb()); setStroke(dp(1), Cores.roxo.toArgb()) } }
+        val onde = WindowManager.LayoutParams(WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL, PixelFormat.TRANSLUCENT)
+            .apply { gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL; y = dp(44) }
+        try { getSystemService(WindowManager::class.java).addView(f, onde); faixa = f; passo = p } catch (_: WindowManager.BadTokenException) { faixa = null }
+    }
+    private fun tirarFaixa() { faixa?.let { runCatching { getSystemService(WindowManager::class.java).removeView(it) } }; faixa = null; passo = null }
+    // O serviço de acessibilidade pode abrir telas mesmo com o app fora da frente.
+    fun abrirApp(ir: Intent) = runCatching { startActivity(ir.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
+    private fun mostrarPainel(app: Kouran) {
+        if (NucleoFlutuante.appAberto) return
+        // No meio de uma ligação volta a tela inteira, onde a ligação está.
+        abrirApp(Intent(app, if (app.chamada.estado.value.fase == Fase.FIM) Painel::class.java else TelaPrincipal::class.java).putExtra("seguir", true))
     }
 
     companion object {
         @Volatile private var vivo: Olho? = null
         fun ligado() = vivo != null
-        /** A tela que estava aberta quando o dono tocou no núcleo flutuante. Só fica na memória. */
-        @Volatile var ultima: TelaLida? = null
-            private set
-        private var quando = 0L
-        fun guardarTela() { ultima = vivo?.ler(); quando = SystemClock.elapsedRealtime() }
-        /** Depois de dois minutos a tela já mudou: esquece e lê de novo. */
-        private fun recente(): TelaLida? { if (SystemClock.elapsedRealtime() - quando > 120_000) ultima = null; return ultima }
+        /** Está mexendo em outro app a pedido do dono: sair da frente agora não é abandonar a tarefa. */
+        val trabalhando get() = vivo?.vigia?.isActive == true
+        const val DESLIGADO = "O controle da tela está desligado. O dono liga em Configurações, Fora do app."
+        /** A tela que estava aberta quando o dono chamou o KouranAI. Só fica na memória e vale uma vez. */
+        @Volatile private var ultima: TelaLida? = null
+        fun guardarTela() { ultima = vivo?.ler() }
+        /** Outro app vai abrir: a tela guardada não vale mais. */
+        fun esquecerTela() { ultima = null }
 
-        /** Abaixa o painel, age no app de trás, lê o resultado e traz o painel de volta. */
-        private suspend fun agir(app: Kouran, acao: Olho.() -> Boolean, feito: String): Feito {
-            val olho = vivo ?: return Feito("A leitura de tela está desligada. O dono liga em Configurações, Fora do app.")
-            Painel.esconder(); delay(700)
-            val antes = olho.ler()
-            if (antes == null) { voltar(app); return Feito("Não há outro app aberto por baixo.") }
-            if (antes.proibida.isNotEmpty()) { voltar(app); return Feito(antes.proibida) }
-            val deu = olho.acao(); delay(1_300)
-            val depois = olho.ler(); ultima = depois; quando = SystemClock.elapsedRealtime()
-            voltar(app)
-            return Feito((if (deu) feito else "Não encontrei isso na tela.") + "\nTela agora, ${depois?.app}:\n" + (depois?.proibida?.ifEmpty { null } ?: depois?.texto?.take(6_000).orEmpty()))
+        /** Sai da frente, mostra a faixa e deixa as mãos trabalharem no app que aparece. O painel volta sozinho no fim. */
+        suspend fun usar(app: Kouran, acao: suspend Olho.() -> Feito): Feito {
+            val olho = vivo ?: return Feito(DESLIGADO)
+            ultima = null
+            olho.comecar(app)
+            if (NucleoFlutuante.appAberto) { Painel.esconder(); TelaPrincipal.sairDaFrente(); withTimeoutOrNull(3_000) { while (NucleoFlutuante.appAberto) delay(100) }; delay(350) }
+            olho.porFaixa(app)
+            return olho.acao()
         }
-        private fun voltar(app: Kouran) { runCatching { app.startActivity(Intent(app, Painel::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+
+        private suspend fun agir(app: Kouran, feito: String, acao: suspend Olho.() -> Boolean): Feito = usar(app) {
+            val antes = esperar(4_000) { ler() } ?: return@usar Feito("Não há outro app aberto. Abra um com a ferramenta abrir.")
+            if (antes.proibida.isNotEmpty()) return@usar Feito(antes.proibida)
+            val deu = acao(); delay(1_100)
+            val depois = ler()
+            Feito((if (deu) feito else "Não deu certo: não encontrei isso na tela.") + "\nTela agora, ${depois?.app ?: "nenhum app"}:\n" + (depois?.proibida?.ifEmpty { null } ?: depois?.texto.orEmpty()))
+        }
 
         fun ferramentas(app: Kouran) = listOf(
-            Ferramenta("ver_tela", "lê o que está escrito no app aberto por baixo do KouranAI. [[usar: ver_tela]]", "Lendo a tela…") {
-                recente()?.let { t -> Feito(t.proibida.ifEmpty { "Tela do ${t.app}:\n${t.texto}" }) } ?: agir(app, { true }, "")
+            Ferramenta("ver_tela", "lê o que está escrito no app aberto por baixo do KouranAI. Os botões vêm com um número. [[usar: ver_tela]]", "Lendo a tela…") {
+                val t = ultima; ultima = null
+                if (t != null) Feito(t.proibida.ifEmpty { "Tela do ${t.app}:\n${t.texto}" }) else agir(app, "") { true }
             },
-            Ferramenta("tocar_na_tela", "toca em um botão do app de baixo pelo texto dele. Ex.: [[usar: tocar_na_tela | Pesquisar]]", "Tocando…", { b -> if (RegrasDoOlho.serio(b)) "Tocar em “$b” no app que está aberto?" else null }) { b -> agir(app, { tocar(b) }, "Toquei em “$b”.") },
-            Ferramenta("escrever_na_tela", "escreve no campo do app de baixo, sem enviar. Ex.: [[usar: escrever_na_tela | bom dia]]", "Escrevendo…") { t -> agir(app, { escrever(t) }, "Escrevi o texto no campo, sem enviar.") },
-            Ferramenta("rolar_tela", "[[usar: rolar_tela | baixo]] ou [[usar: rolar_tela | cima]]", "Rolando…") { d -> agir(app, { rolar(!d.contains("cima", true)) }, "Rolei a tela.") },
+            Ferramenta("foto_da_tela", "tira uma foto do app aberto, para quando for preciso VER imagens, vídeo ou desenho. [[usar: foto_da_tela]]", "Olhando a tela…") {
+                usar(app) {
+                    val t = esperar(4_000) { ler() } ?: return@usar Feito("Não há outro app aberto.")
+                    if (t.proibida.isNotEmpty()) return@usar Feito(t.proibida)
+                    tirarFaixa(); delay(250); val foto = fotografar(); porFaixa(app)
+                    if (foto == null) Feito("O Android não deixou tirar a foto. Texto da tela do ${t.app}:\n${t.texto}") else Feito("Foto da tela do ${t.app}. Texto que aparece nela:\n${t.texto.take(3_000)}", foto = app.gaveta.daTela(foto))
+                }
+            },
+            Ferramenta("tocar_na_tela", "toca em um botão pelo número ou pelo texto dele. Ex.: [[usar: tocar_na_tela | 12]] ou [[usar: tocar_na_tela | Pesquisar]]", "Tocando…", { b, pedido ->
+                val nome = vivo?.rotulo(b) ?: b
+                if (RegrasDoOlho.serio(nome) && !RegrasDoOlho.jaPediuToque(pedido, nome)) "Tocar em “${nome.take(80)}”" + (vivo?.raiz()?.packageName?.let { " no " + vivo?.nome(it.toString()) } ?: "") + "?" else null
+            }) { b -> agir(app, "Toquei em “$b”.") { achar(b)?.let { tocarEm(it) } == true } },
+            Ferramenta("segurar_na_tela", "toca e segura. Ex.: [[usar: segurar_na_tela | 4]]", "Tocando…") { b -> agir(app, "Segurei em “$b”.") { achar(b)?.let { tocarEm(it, true) } == true } },
+            Ferramenta("escrever_na_tela", "escreve no campo do app de baixo, sem enviar. Ex.: [[usar: escrever_na_tela | bom dia]]", "Escrevendo…") { t -> agir(app, "Escrevi no campo, sem enviar.") { escreverEm(campo(), t) } },
+            Ferramenta("buscar_na_tela", "confirma a busca escrita no campo, como a tecla de lupa do teclado. [[usar: buscar_na_tela]]", "Buscando…") { agir(app, "Busca feita.") { campo()?.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id) == true } },
+            Ferramenta("rolar_tela", "desliza o dedo na tela. “baixo” mostra o que vem depois e passa para o PRÓXIMO VÍDEO no TikTok, Reels e Shorts; “cima” volta; “esquerda” e “direita” trocam de aba. Pode repetir. Ex.: [[usar: rolar_tela | baixo]] ou [[usar: rolar_tela | baixo | 3]]", "Deslizando…") { d ->
+                val vezes = d.substringAfter('|', "1").trim().toIntOrNull()?.coerceIn(1, 15) ?: 1
+                agir(app, "Deslizei para ${d.substringBefore('|').trim()}" + if (vezes > 1) ", $vezes vezes." else ".") { var deu = true; repeat(vezes) { if (it > 0) delay(900); deu = deslizar(d.substringBefore('|')) && deu }; deu }
+            },
+            Ferramenta("botao_do_celular", "voltar, inicio, recentes ou notificacoes. Ex.: [[usar: botao_do_celular | voltar]]", "Tocando…") { b ->
+                usar(app) {
+                    val deu = performGlobalAction(when { b.contains("ini", true) || b.contains("home", true) -> GLOBAL_ACTION_HOME; b.contains("rec", true) -> GLOBAL_ACTION_RECENTS; b.contains("not", true) -> GLOBAL_ACTION_NOTIFICATIONS; else -> GLOBAL_ACTION_BACK })
+                    delay(900); Feito((if (deu) "Feito." else "O Android não aceitou.") + "\nTela agora:\n" + ler()?.let { it.proibida.ifEmpty { it.texto } }.orEmpty())
+                }
+            },
+            Ferramenta("whatsapp_enviar", "manda de verdade uma mensagem no WhatsApp: acha a pessoa ou o grupo, escreve e envia. Use “mim” para a conversa do dono com ele mesmo. Ex.: [[usar: whatsapp_enviar | Mestre Splinter | oi]]", "Enviando no WhatsApp…", { d, pedido ->
+                val (quem, texto) = Zap.partes(d)
+                if (quem.isEmpty() || texto.isEmpty() || RegrasDoOlho.jaMandou(pedido, quem, texto)) null else "Enviar no WhatsApp para ${if (RegrasDoOlho.simesmo(quem)) "você mesmo" else quem}:\n\n“$texto”"
+            }) { d -> val (quem, texto) = Zap.partes(d); if (quem.isEmpty() || texto.isEmpty()) Feito("Preciso do nome da pessoa e do texto.") else usar(app) { Zap(this).enviar(quem, texto) } },
+            Ferramenta("whatsapp_ler", "vê as conversas com mensagens pendentes no WhatsApp, sem abrir nenhuma; com um nome, abre a conversa e lê as últimas. Ex.: [[usar: whatsapp_ler]] ou [[usar: whatsapp_ler | Mestre Splinter]]", "Lendo o WhatsApp…") { quem -> usar(app) { Zap(this).ler(quem.trim()) } },
         )
+
+        fun escrito(no: AccessibilityNodeInfo) = (no.text ?: no.contentDescription)?.toString()?.trim().orEmpty()
     }
 }

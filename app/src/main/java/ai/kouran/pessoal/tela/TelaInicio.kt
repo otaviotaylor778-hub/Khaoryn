@@ -40,6 +40,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.runtime.produceState
+import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.foundation.lazy.items
@@ -101,7 +102,7 @@ class AcoesDaImagem(val gaveta: Gaveta, val salvar: (Anexo) -> Unit, val compart
 
 class AcoesDaConversa(
     val imagem: AcoesDaImagem, val enviar: (String) -> Unit, val parar: () -> Unit, val refazer: () -> Unit, val corrigir: (Mensagem, String) -> Unit, val renomear: (String) -> Unit, val digitando: (Boolean) -> Unit,
-    val copiar: (String) -> Unit, val compartilhar: (String) -> Unit, val abrirMenu: () -> Unit, val abrirModelos: () -> Unit, val nova: () -> Unit, val ouvir: () -> Unit, val ligar: () -> Unit, val voz: Voz, val guardarSugestao: (Boolean) -> Unit, val abrirMemoria: () -> Unit,
+    val copiar: (String) -> Unit, val compartilhar: (String) -> Unit, val abrirMenu: () -> Unit, val abrirModelos: () -> Unit, val nova: () -> Unit, val ouvir: () -> Unit, val ligar: () -> Unit, val voz: Voz, val desfazerMemoria: () -> Unit, val abrirMemoria: () -> Unit, val seguirAqui: () -> Unit, val continuar: () -> Unit, val abrirOrigem: () -> Unit,
 )
 
 private class Atalho(val icone: ImageVector, val titulo: String, val texto: String, val comeco: String)
@@ -175,12 +176,14 @@ private fun Pontinhos() = Row(horizontalArrangement = Arrangement.spacedBy(9.dp)
 private fun Conversa(tela: Tela, lendo: Long, acoes: AcoesDaConversa) {
     val lista = rememberLazyListState()
     var corrigindo by remember { mutableStateOf<Mensagem?>(null) }
-    val total = tela.mensagens.size + (if (tela.ocupado || tela.aviso != null) 1 else 0) + if (!tela.ocupado && tela.sugestao != null || tela.guardou != null) 1 else 0
+    val total = tela.mensagens.size + (if (tela.ocupado || tela.aviso != null) 1 else 0) + (if (tela.guardou != null) 1 else 0) + if (!tela.ocupado && tela.cheia) 1 else 0
     val noFim = !lista.canScrollForward
-    LaunchedEffect(total) { if (total > 0) lista.animateScrollToItem(total - 1, 100_000) }
+    val extra = if (tela.origem != 0L) 1 else 0
+    LaunchedEffect(total) { if (total > 0) lista.animateScrollToItem(total - 1 + extra, 100_000) }
     // Acompanha a resposta só se a pessoa já estava no fim. Quem subiu para ler não é puxado de volta.
-    LaunchedEffect(tela.escrevendo) { if (noFim && total > 0) lista.scrollToItem(total - 1, 100_000) }
+    LaunchedEffect(tela.escrevendo) { if (noFim && total > 0) lista.scrollToItem(total - 1 + extra, 100_000) }
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 14.dp), lista, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        if (tela.origem != 0L) item("origem") { TextButton(acoes.abrirOrigem) { Icon(Icones.voltar, null, Modifier.size(16.dp), Cores.lavanda); Text("  Ver a conversa anterior", color = Cores.lavanda, fontSize = 14.sp) } }
         itemsIndexed(tela.mensagens, key = { _, m -> m.id }) { i, m ->
             if (m.papel == "user") MinhaFala(m, !tela.ocupado, acoes, { corrigindo = m }) { acoes.copiar(m.texto) }
             else Resposta(m, i == tela.mensagens.lastIndex && !tela.ocupado, tela.estado, lendo == m.id || lendo == Voz.AGORA && i == tela.mensagens.lastIndex, acoes)
@@ -199,12 +202,20 @@ private fun Conversa(tela: Tela, lendo: Long, acoes: AcoesDaConversa) {
                 }
             }
         }
-        if (!tela.ocupado && tela.sugestao != null) item("sugestao") {
-            Cartao {
-                Text("Guardar na memória?", color = Cores.lavanda, fontSize = 14.sp); Text("“${tela.sugestao}”", color = Cores.branco, fontSize = 16.sp, lineHeight = 22.sp)
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { TextButton({ acoes.guardarSugestao(true) }) { Text("Guardar", color = Cores.lavanda, fontSize = 15.sp) }; TextButton({ acoes.guardarSugestao(false) }) { Text("Agora não", color = Cores.suave, fontSize = 15.sp) } }
+        if (tela.guardou != null) item("guardou") {
+            Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+                Icon(Icones.memoria, null, Modifier.size(18.dp), Cores.lavanda)
+                Text("Memória atualizada: ${tela.guardou.texto}", Modifier.weight(1f).clickable(onClickLabel = "Ver a memória", onClick = acoes.abrirMemoria).padding(vertical = 10.dp), Cores.lavanda, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                TextButton(acoes.desfazerMemoria) { Text("Desfazer", color = Cores.suave, fontSize = 14.sp) }
             }
-        } else if (tela.guardou != null) item("guardou") { TextButton(acoes.abrirMemoria) { Icon(Icones.memoria, null, Modifier.size(18.dp), Cores.lavanda); Text("  Guardado na memória", color = Cores.lavanda, fontSize = 14.sp) } }
+        }
+        if (!tela.ocupado && tela.cheia) item("cheia") {
+            Cartao("Esta conversa está cheia") {
+                Text("Ela passou do tamanho que um modelo consegue ler de uma vez. Nada se perde: posso seguir aqui com o começo resumido, ou abrir um novo chat que já sabe de tudo.", color = Cores.suave, fontSize = 15.sp, lineHeight = 21.sp)
+                Button(acoes.continuar, Modifier.fillMaxWidth().heightIn(min = 50.dp)) { Text("Continuar em um novo chat") }
+                TextButton(acoes.seguirAqui, Modifier.fillMaxWidth()) { Text("OK, seguir aqui", color = Cores.lavanda, fontSize = 15.sp) }
+            }
+        }
         item("folga") { Box(Modifier.size(4.dp)) }
     }
     corrigindo?.let { m -> PedirTexto("Editar mensagem", m.texto, "Enviar", 10, { corrigindo = null }) { acoes.corrigir(m, it) } }

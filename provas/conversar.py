@@ -20,7 +20,7 @@ a.abrir_ate("Adicionar uma chave grátis para conversar", "Adicionar e testar")
 for _ in range(3):
     a.senha("Chave de API", "prova-abc"); a.tocar("Adicionar e testar"); time.sleep(6)
     if pedidos: break
-a.achar("2 modelos grátis funcionam", espera=20); a.foto("b-modelos")
+a.achar("2 modelos grátis funcionam", espera=20); a.tocar("Entendi"); a.foto("b-modelos")
 assert "caro" not in [p["model"] for p in pedidos], "o modelo pago não pode ser chamado"
 a.tocar("Voltar"); time.sleep(2)
 
@@ -46,8 +46,8 @@ else: raise SystemExit("a ligação não mandou a voz")
 assert "ligação" in pedidos[-1]["messages"][0]["content"], "em ligação a resposta deve ser falada"
 time.sleep(5); a.foto("j-chamada-falando"); a.tocar("Encerrar"); time.sleep(3)
 
-perguntar("minha gata e a Lua"); a.achar("Guardar na mem", espera=15); a.foto("k-sugestao"); assert not any("[[" in (n.get("text") or "") for n in a.tela())
-a.tocar("Guardar"); time.sleep(1); perguntar("lembre que moro na Bahia"); time.sleep(8)
+perguntar("minha gata e a Lua"); a.achar("Memória atualizada", espera=15); a.foto("k-memoria"); assert not any("[[" in (n.get("text") or "") for n in a.tela())
+perguntar("lembre que moro na Bahia"); time.sleep(8)
 assert all(t in pedidos[-1]["messages"][0]["content"] for t in ("gata chamada Lua", "moro na Bahia")), "a memória deve ir junto"
 
 perguntar("quanto da a conta"); a.achar("A conta deu 144", espera=20); assert not any("[[" in (n.get("text") or "") for n in a.tela())

@@ -82,7 +82,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import ai.kouran.pessoal.fora.Olho
 import java.io.IOException
+import java.lang.ref.WeakReference
 
 enum class Destino { INICIO, MODELOS, AJUSTES, APARELHO, MEDICAO, CHAMADA, MEMORIA, AGENTES, AGENDA, FORA, GUARDA, VOZES }
 
@@ -109,7 +111,10 @@ open class TelaPrincipal : ComponentActivity() {
 
     /** Conversa pedida por uma notificação. */
     private var pedidoDeFora by mutableStateOf<Long?>(null)
-    private fun receber(i: Intent?) { i?.getLongExtra("conversa", 0)?.takeIf { it > 0 }?.let { pedidoDeFora = it }; i?.removeExtra("conversa")
+    private fun receber(i: Intent?) {
+        // Volta de um trabalho na tela: segue na mesma conversa.
+        if (i?.getBooleanExtra("seguir", false) == true) { i.removeExtra("seguir"); saiu = 0 }
+        i?.getLongExtra("conversa", 0)?.takeIf { it > 0 }?.let { pedidoDeFora = it }; i?.removeExtra("conversa")
         i?.getStringExtra("acao")?.takeIf { it.isNotEmpty() }?.let { acaoDeFora = it }; i?.removeExtra("acao")
         // Texto ou arquivo compartilhado por outro app.
         if (i?.action == Intent.ACTION_SEND || i?.action == Intent.ACTION_SEND_MULTIPLE || i?.action == Intent.ACTION_PROCESS_TEXT) {
@@ -145,7 +150,7 @@ open class TelaPrincipal : ComponentActivity() {
         val chamada by app.chamada.estado.collectAsState()
         val frase by app.falante.frase.collectAsState()
         var querLigar by rememberSaveable { mutableStateOf(false) }
-        fun falar(ligar: Boolean) { if (ligar) { app.voz.cancelar(); app.voz.calar(); app.cerebro.parar(); app.chamada.ligar(); destino = Destino.CHAMADA } else app.voz.ouvir() }
+        fun falar(ligar: Boolean) { if (ligar) { app.voz.cancelar(); app.voz.calar(); app.cerebro.novaLigacao(); app.chamada.ligar(); destino = Destino.CHAMADA } else app.voz.ouvir() }
         val pedirMicrofone = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { deu ->
             if (deu) falar(querLigar) else startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
         }
@@ -187,7 +192,7 @@ open class TelaPrincipal : ComponentActivity() {
                         { if (!temQuem) { rascunho.edit { append(it) }; destino = Destino.MODELOS } else { app.voz.calar(); app.cerebro.enviar(it, anexos.toList()); anexos.clear(); if (app.guardado.leitura == Leitura.SEMPRE) app.voz.acompanhar() } }, { app.voz.calar(); app.cerebro.parar() }, app.cerebro::refazer, app.cerebro::corrigir, { app.cerebro.renomear(tela.conversa, it) },
                         app.cerebro::digitando, ::copiar, ::enviar, { linha.launch { menu.open() } }, { destino = Destino.MODELOS }, app.cerebro::nova,
                         { if (!temQuem) destino = Destino.MODELOS else if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) falar(false) else { querLigar = false; pedirMicrofone.launch(Manifest.permission.RECORD_AUDIO) } },
-                        { if (!temQuem) destino = Destino.MODELOS else if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) falar(true) else { querLigar = true; pedirMicrofone.launch(Manifest.permission.RECORD_AUDIO) } }, app.voz, app.cerebro::responderSugestao, { destino = Destino.MEMORIA }))
+                        { if (!temQuem) destino = Destino.MODELOS else if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) falar(true) else { querLigar = true; pedirMicrofone.launch(Manifest.permission.RECORD_AUDIO) } }, app.voz, app.cerebro::desfazerMemoria, { destino = Destino.MEMORIA }, app.cerebro::seguirAqui, app.cerebro::continuarEmOutra, { app.cerebro.abrir(tela.origem) }))
                 }
                 Destino.MODELOS -> Modelos(app, abriu) { destino = Destino.INICIO }
                 Destino.VOZES -> TelaVozes(app.vozes, app.guardado, app.falante) { destino = Destino.AJUSTES }
@@ -197,7 +202,7 @@ open class TelaPrincipal : ComponentActivity() {
                 Destino.CHAMADA -> TelaChamada(chamada, frase, app.chamada, { falar(true) }) { destino = Destino.INICIO }
                 Destino.AGENTES -> TelaAgentes(ajudantes, app.cerebro, ::enviar, { destino = Destino.INICIO }) { app.cerebro.conversarCom(it); destino = Destino.INICIO }
                 Destino.AGENDA -> TelaAgenda(marcados, app.agenda) { destino = Destino.INICIO }
-                Destino.MEMORIA -> TelaMemoria(lembrancas, app.guardado, app.cerebro) { destino = Destino.INICIO }
+                Destino.MEMORIA -> TelaMemoria(lembrancas, app.guardado, app.cerebro, temQuem) { destino = Destino.INICIO }
                 Destino.APARELHO -> TelaAparelho(app.guardado, { destino = Destino.AJUSTES }, { Diagnostico.montar(this@TelaPrincipal, display) }, ::copiar, ::enviar, { Som.volumeDeMidia(this@TelaPrincipal) < .4f }) { destino = Destino.MEDICAO }
                 Destino.MEDICAO -> Medicao(this@TelaPrincipal) { resultado -> resultado?.let { app.guardado.medicao = it }; destino = Destino.APARELHO }
             }
@@ -208,10 +213,11 @@ open class TelaPrincipal : ComponentActivity() {
     override fun onStop() {
         super.onStop()
         abertas--; NucleoFlutuante.appAberto = abertas > 0
-        if (!isChangingConfigurations) (application as Kouran).run { porta.saiu(); voz.cancelar(); if (chamada.estado.value.fase == Fase.FIM) voz.calar() else chamada.pausar() }
+        saiu = if (esperando || Olho.trabalhando) 0 else System.currentTimeMillis(); esperando = false
+        if (!isChangingConfigurations) (application as Kouran).run { porta.saiu(); voz.cancelar(); if (Olho.trabalhando) return; if (chamada.estado.value.fase == Fase.FIM) voz.calar() else chamada.pausar() }
     }
 
-    override fun onStart() { super.onStart(); abertas++; NucleoFlutuante.appAberto = true; (application as Kouran).run { porta.voltou(); protegerPrevia(guardado.trancado); chamada.voltar() } }
+    override fun onStart() { super.onStart(); abertas++; NucleoFlutuante.appAberto = true; naFrente = WeakReference(this); (application as Kouran).run { if (saiu > 0 && System.currentTimeMillis() - saiu > (if (folha) 10_000 else 30_000) && chamada.estado.value.fase == Fase.FIM) cerebro.voltou(saiu); saiu = 0; porta.voltou(); protegerPrevia(guardado.trancado); chamada.voltar() } }
 
     /** Com o app trancado, a lista de apps recentes não mostra a conversa. */
     private fun protegerPrevia(sim: Boolean) { setRecentsScreenshotEnabled(!sim) }
@@ -250,5 +256,17 @@ open class TelaPrincipal : ComponentActivity() {
 
     private fun enviar(texto: String) = startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, texto), null))
 
-    private companion object { /** Quantas telas do app estão visíveis. */ var abertas = 0 }
+    /** Escolher uma foto, compartilhar ou abrir um link não é ir embora: na volta, a conversa é a mesma. */
+    @Deprecated("O Android chama aqui para toda tela que o app abre")
+    override fun startActivityForResult(intent: Intent, requestCode: Int, options: Bundle?) { esperando = true; @Suppress("DEPRECATION") super.startActivityForResult(intent, requestCode, options) }
+
+    companion object {
+        /** Quantas telas do app estão visíveis. */
+        private var abertas = 0
+        private var saiu = 0L
+        private var esperando = false
+        private var naFrente = WeakReference<TelaPrincipal>(null)
+        /** Deixa aparecer o app que estava atrás, sem fechar a conversa. */
+        fun sairDaFrente() { naFrente.get()?.takeIf { !it.isFinishing && it !is Painel }?.moveTaskToBack(true) }
+    }
 }

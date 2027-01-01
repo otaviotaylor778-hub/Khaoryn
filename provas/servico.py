@@ -38,14 +38,17 @@ class Servico(BaseHTTPRequestHandler):
         if p["model"] == modo.get("alvo") and modo["falha"] == "saldo": return self.fala("This request needs about $0.9251 available.", X_Pollinations_Notice="INSUFFICIENT_BALANCE")
         if modo["falha"] == "tudo": return self.manda(503, b"{}")
         u = p["messages"][-1]; u["content"] = u["content"][:1].lower() + u["content"][1:] if isinstance(u["content"], str) and not u["content"].startswith("Resultado") else u["content"]
+        pronta = next((r for q, r in modo.get("respostas", {}).items() if isinstance(u["content"], str) and (u["content"] == q or q.startswith("Resultado") and u["content"].startswith(q))), None)
+        if pronta is not None: return self.fala(pronta)
         self.fala("[[usar: ver_tela]]" if p["messages"][-1]["content"] == "o que esta na tela" else ("Li a tela." if "Tela do" in p["messages"][-1]["content"] else "Nao li: " + p["messages"][-1]["content"][:300]) if "Resultado de ver_tela" in p["messages"][-1]["content"] else "[[usar: lembrete | " + (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(minutes=2)).strftime("%Y-%m-%d %H:%M") + " | beber agua]]" if p["messages"][-1]["content"] == "me lembre de beber agua" else "Pronto, marquei." if "Resultado de lembrete" in p["messages"][-1]["content"] else "[[usar: calcular | 12 * 12]]" if p["messages"][-1]["content"] == "quanto da a conta" else "A conta deu " + p["messages"][-1]["content"].split("= ")[1].split()[0] if "Resultado de calcular" in p["messages"][-1]["content"] else "ok" if "palavra: ok" in p["messages"][-1]["content"] else "Que nome bonito!\n\n[[lembrar: Tem uma gata chamada Lua]]" if "gata" in p["messages"][-1]["content"] else RESPOSTA if modo["falha"] != "lento" else "devagar " * 200)
     def fala(self, texto, **cabecalhos):
         self.send_response(200); self.send_header("Content-Type", "text/event-stream"); self.send_header("Connection", "close")
         for k, v in cabecalhos.items(): self.send_header(k.replace("_", "-"), v)
         self.end_headers()
         try:
-            for i in range(0, len(texto), 12):
-                self.wfile.write(("data: " + json.dumps({"choices": [{"delta": {"content": texto[i:i + 12]}}]}) + "\n\n").encode()); self.wfile.flush(); time.sleep(.08)
+            passo = max(12, len(texto) // 100)
+            for i in range(0, len(texto), passo):
+                self.wfile.write(("data: " + json.dumps({"choices": [{"delta": {"content": texto[i:i + passo]}}]}) + "\n\n").encode()); self.wfile.flush(); time.sleep(.08)
             self.wfile.write(b"data: [DONE]\n\n")
         except OSError: pass
         self.close_connection = True

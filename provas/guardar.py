@@ -27,7 +27,7 @@ a.abrir_ate("Adicionar uma chave grátis para conversar", "Adicionar e testar")
 for _ in range(3):
     a.senha("Chave de API", "prova-abc"); a.tocar("Adicionar e testar"); time.sleep(6)
     if pedidos: break
-a.achar("2 modelos grátis funcionam", espera=20); a.tocar("Voltar"); time.sleep(1)
+a.achar("2 modelos grátis funcionam", espera=20); a.tocar("Entendi"); a.tocar("Voltar"); time.sleep(1)
 perguntar("lembre que moro na Bahia"); a.achar("Fim da resposta", espera=25)
 
 # Cópia com senha, em um arquivo do Android.

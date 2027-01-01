@@ -1,5 +1,7 @@
 package ai.kouran.pessoal.conversa
 
+import ai.kouran.pessoal.acao.Celular
+
 /** Agente: quem responde em uma conversa. Habilidade: instruções que entram sozinhas quando o assunto combina. */
 enum class Papel { AGENTE, HABILIDADE }
 
@@ -28,6 +30,24 @@ object Ajudantes {
         val descricao = (campos["descricao"] ?: campos["descrição"] ?: campos["description"] ?: corpo.lines().firstOrNull { it.isNotBlank() && !it.startsWith("#") }.orEmpty()).take(300)
         return Ajudante(0, papel, nome, descricao, corpo.take(24_000))
     }
+
+    private val CHAMAR = Regex("\\b(?:cham[ea]r?|traga|traz|trazer|convid[ea]r?|coloca|coloque|bot[ae]|poe|quero (?:falar|conversar) com|deixa eu falar com|passa pr[oa]|cade|vem|ativ[ae]r?) (?:(?:o|a|os|as|pra ca|ai|meu|minha|agente) )*")
+    private val SAIR = Regex("\\b(?:pode sair|pode ir|tir[ae]r?|dispens[ae]r?|sai|tchau|encerr[ae]r?|obrigad[oa] .* pode sair)\\b")
+
+    /** "Chame o planejador pra conversa": o agente que o dono chamou, ou null. */
+    fun chamado(todos: List<Ajudante>, texto: String): Ajudante? {
+        val t = Celular.simples(texto).replace(Regex("\\s+"), " ")
+        if (Regex("\\b(?:whatsapp|zap|telefone|liga(?:r|cao)?|sms)\\b").containsMatchIn(t)) return null
+        for (m in CHAMAR.findAll(t)) {
+            val resto = t.substring(m.range.last + 1)
+            todos.filter { it.papel == Papel.AGENTE }.sortedByDescending { it.nome.length }.firstOrNull { a -> val n = Celular.simples(a.nome); n.isNotEmpty() && resto.startsWith(n) && resto.getOrNull(n.length).let { it == null || !it.isLetterOrDigit() } }?.let { return it }
+        }
+        return null
+    }
+    /** "Pode sair, planejador": devolve a conversa ao KouranAI. */
+    fun dispensado(atual: Ajudante, texto: String): Boolean { val t = Celular.simples(texto); return t.length < 80 && SAIR.containsMatchIn(t) && (Celular.simples(atual.nome) in t || "agente" in t) || Regex("^(?:volta|volte|quero falar com) (?:o |a )?kouran\\w*").containsMatchIn(t) }
+
+    fun cumprimento(a: Ajudante) = "Oi! Aqui é o agente **${a.nome}**. ${a.descricao.trim().trimEnd('.')}.\n\nPor onde a gente começa?"
 
     fun escrever(a: Ajudante) = "---\nnome: ${a.nome}\ndescricao: ${a.descricao}\n---\n\n${a.instrucoes}\n"
 

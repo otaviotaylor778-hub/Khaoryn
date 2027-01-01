@@ -5,10 +5,11 @@ import java.math.BigDecimal
 import java.math.MathContext
 import java.util.Locale
 
-data class Feito(val texto: String, val fontes: List<Anexo> = emptyList())
+/** {@code foto} vai junto para os modelos que enxergam. */
+data class Feito(val texto: String, val fontes: List<Anexo> = emptyList(), val foto: Anexo? = null)
 
-/** Algo que o modelo pode pedir para o app fazer. {@code confirmar} devolve a pergunta quando a ação precisa do sim do dono. */
-class Ferramenta(val nome: String, val uso: String, val etapa: String, val confirmar: (String) -> String? = { null }, val usar: suspend (String) -> Feito)
+/** Algo que o modelo pode pedir para o app fazer. {@code confirmar} recebe os dados e o que o dono escreveu, e devolve a pergunta quando a ação precisa do sim do dono. */
+class Ferramenta(val nome: String, val uso: String, val etapa: String, val confirmar: (String, String) -> String? = { _, _ -> null }, val usar: suspend (String) -> Feito)
 
 /** O modelo pede uma ferramenta escrevendo uma linha marcada. Funciona com qualquer modelo, inclusive o do celular. */
 object Ferramentas {
@@ -17,7 +18,7 @@ object Ferramentas {
     fun pedida(resposta: String): Pair<String, String>? = PEDIDO.find(resposta)?.let { it.groupValues[1].lowercase() to it.groupValues[2].trim().take(2_000) }
 
     fun explicar(quais: List<Ferramenta>) = if (quais.isEmpty()) "" else "Ferramentas do app. Quando uma delas for necessária, responda SÓ com a linha [[usar: nome | dados]], sem mais nada, e espere o resultado. " +
-        "Use uma por vez, só quando o pedido precisar, e nunca diga que fez algo sem o resultado confirmar.\n" + quais.joinToString("\n") { "- ${it.nome}: ${it.uso}" }
+        "Use uma por vez, só quando o pedido precisar. Um pedido com vários passos usa várias, uma depois da outra, até terminar. Nunca diga que fez algo sem o resultado confirmar, e não peça permissão em texto: o app pergunta quando precisa.\n" + quais.joinToString("\n") { "- ${it.nome}: ${it.uso}" }
 
     val calcular = Ferramenta("calcular", "contas exatas. Ex.: [[usar: calcular | 15% de 230 + 12^2]]", "Calculando…") { conta -> Feito(try { "$conta = ${Calculadora.contar(conta)}" } catch (erro: IllegalArgumentException) { "Não consegui fazer esta conta: ${erro.message}" }) }
 }

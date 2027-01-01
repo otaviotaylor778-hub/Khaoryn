@@ -8,16 +8,19 @@ import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 
-data class Conversa(val id: Long, val titulo: String, val quando: Long, val fixada: Boolean, val agente: Long = 0)
+data class Conversa(val id: Long, val titulo: String, val quando: Long, val fixada: Boolean, val agente: Long = 0,
+    /** O começo da conversa resumido até a mensagem {@code resumida}, e a conversa que esta continua. */
+    val resumo: String = "", val resumida: Long = 0, val origem: Long = 0)
 /** {@code papel}: user ou assistant. {@code modelo} é quem respondeu. {@code inteira} false quando foi parada ou caiu. */
 data class Mensagem(val id: Long, val papel: String, val texto: String, val quando: Long, val modelo: String = "", val inteira: Boolean = true, val anexos: List<Anexo> = emptyList())
 
 /** Histórico no armazenamento privado do app, fora dos backups do Android. Chame fora da linha da tela. */
-class Banco(contexto: Context, nome: String? = "conversas.db") : SQLiteOpenHelper(contexto, nome, null, 5) {
+class Banco(contexto: Context, nome: String? = "conversas.db") : SQLiteOpenHelper(contexto, nome, null, 6) {
     override fun onConfigure(db: SQLiteDatabase) { db.setForeignKeyConstraintsEnabled(true); db.enableWriteAheadLogging() }
 
     override fun onCreate(db: SQLiteDatabase) {
-        db.execSQL("CREATE TABLE conversa (id INTEGER PRIMARY KEY AUTOINCREMENT, titulo TEXT NOT NULL, quando INTEGER NOT NULL, fixada INTEGER NOT NULL DEFAULT 0, agente INTEGER NOT NULL DEFAULT 0)")
+        db.execSQL("CREATE TABLE conversa (id INTEGER PRIMARY KEY AUTOINCREMENT, titulo TEXT NOT NULL, quando INTEGER NOT NULL, fixada INTEGER NOT NULL DEFAULT 0, agente INTEGER NOT NULL DEFAULT 0, " +
+            "resumo TEXT NOT NULL DEFAULT '', resumida INTEGER NOT NULL DEFAULT 0, origem INTEGER NOT NULL DEFAULT 0)")
         db.execSQL("CREATE TABLE mensagem (id INTEGER PRIMARY KEY AUTOINCREMENT, conversa INTEGER NOT NULL REFERENCES conversa(id) ON DELETE CASCADE, papel TEXT NOT NULL, " +
             "texto TEXT NOT NULL, quando INTEGER NOT NULL, modelo TEXT NOT NULL DEFAULT '', inteira INTEGER NOT NULL DEFAULT 1, anexos TEXT NOT NULL DEFAULT '')")
         db.execSQL("CREATE INDEX por_conversa ON mensagem(conversa, id)")
@@ -36,6 +39,7 @@ class Banco(contexto: Context, nome: String? = "conversas.db") : SQLiteOpenHelpe
         if (oldVersion < 3) db.execSQL("ALTER TABLE mensagem ADD COLUMN anexos TEXT NOT NULL DEFAULT ''")
         if (oldVersion < 4) { ajudantes(db); db.execSQL("ALTER TABLE conversa ADD COLUMN agente INTEGER NOT NULL DEFAULT 0") }
         if (oldVersion < 5) marcados(db)
+        if (oldVersion < 6) { db.execSQL("ALTER TABLE conversa ADD COLUMN resumo TEXT NOT NULL DEFAULT ''"); db.execSQL("ALTER TABLE conversa ADD COLUMN resumida INTEGER NOT NULL DEFAULT 0"); db.execSQL("ALTER TABLE conversa ADD COLUMN origem INTEGER NOT NULL DEFAULT 0") }
     }
 
     /** Com {@code busca}, procura no título e no texto. Maiúsculas não importam. */
@@ -47,6 +51,14 @@ class Banco(contexto: Context, nome: String? = "conversas.db") : SQLiteOpenHelpe
         }
     }
 
+    fun conversa(id: Long): Conversa? = readableDatabase.rawQuery("SELECT id, titulo, quando, fixada, agente, resumo, resumida, origem FROM conversa WHERE id = ?", arrayOf(id.toString())).use { c ->
+        if (c.moveToFirst()) Conversa(c.getLong(0), c.getString(1), c.getLong(2), c.getInt(3) != 0, c.getLong(4), c.getString(5), c.getLong(6), c.getLong(7)) else null
+    }
+    /** O começo da conversa em poucas palavras, até a mensagem {@code ate}. As mensagens continuam todas guardadas. */
+    fun resumir(conversa: Long, resumo: String, ate: Long) { writableDatabase.execSQL("UPDATE conversa SET resumo = ?, resumida = ? WHERE id = ?", arrayOf<Any>(resumo, ate, conversa)) }
+    fun continuar(titulo: String, quando: Long, agente: Long, origem: Long, resumo: String): Long = writableDatabase.insertOrThrow("conversa", null, ContentValues().apply { put("titulo", titulo); put("quando", quando); put("agente", agente); put("origem", origem); put("resumo", resumo) })
+    fun porAgente(conversa: Long, agente: Long) { writableDatabase.execSQL("UPDATE conversa SET agente = ? WHERE id = ?", arrayOf<Any>(agente, conversa)) }
+
     fun mensagens(conversa: Long): List<Mensagem> =
         readableDatabase.rawQuery("SELECT id, papel, texto, quando, modelo, inteira, anexos FROM mensagem WHERE conversa = ? ORDER BY id", arrayOf(conversa.toString())).use { c ->
             buildList { while (c.moveToNext()) add(Mensagem(c.getLong(0), c.getString(1), c.getString(2), c.getLong(3), c.getString(4), c.getInt(5) != 0, Anexo.ler(c.getString(6)))) }
@@ -56,8 +68,11 @@ class Banco(contexto: Context, nome: String? = "conversas.db") : SQLiteOpenHelpe
     fun assentar() { writableDatabase.rawQuery("PRAGMA wal_checkpoint(TRUNCATE)", null).use { it.moveToFirst() } }
 
     fun lembrancas(): List<Lembranca> = readableDatabase.rawQuery("SELECT id, texto, quando FROM lembranca ORDER BY quando DESC, id DESC", null).use { c -> buildList { while (c.moveToNext()) add(Lembranca(c.getLong(0), c.getString(1), c.getLong(2))) } }
-    fun lembrar(texto: String, quando: Long) {
-        if (lembrancas().none { it.texto.equals(texto, true) }) writableDatabase.insertOrThrow("lembranca", null, ContentValues().apply { put("texto", texto); put("quando", quando) })
+    /** Guarda ou, com {@code no}, atualiza uma que já existia. Devolve o número dela, ou 0 quando já estava lá. */
+    fun lembrar(texto: String, quando: Long, no: Long = 0): Long {
+        if (lembrancas().any { it.id != no && it.texto.equals(texto, true) }) return 0
+        if (no > 0) { writableDatabase.execSQL("UPDATE lembranca SET texto = ?, quando = ? WHERE id = ?", arrayOf<Any>(texto, quando, no)); return no }
+        return writableDatabase.insertOrThrow("lembranca", null, ContentValues().apply { put("texto", texto); put("quando", quando) })
     }
     fun mudarLembranca(id: Long, texto: String) { writableDatabase.execSQL("UPDATE lembranca SET texto = ? WHERE id = ?", arrayOf<Any>(texto, id)) }
     /** Sem número, apaga todas. */

@@ -28,6 +28,14 @@ class Guardado(contexto: Context) {
         get() = dados.getBoolean("memoria", true)
         set(sim) = dados.edit { putBoolean("memoria", sim) }
 
+    /** O que ele contou sobre o dono da última vez, e de quais lembranças saiu. */
+    var retrato
+        get() = dados.getString("retrato", "").orEmpty()
+        set(texto) = dados.edit { putString("retrato", texto) }
+    var retratoDe
+        get() = dados.getInt("retratoDe", 0)
+        set(v) = dados.edit { putInt("retratoDe", v) }
+
     var flutuante
         get() = dados.getBoolean("flutuante", false)
         set(sim) = dados.edit { putBoolean("flutuante", sim) }

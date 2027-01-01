@@ -1,5 +1,6 @@
 package ai.kouran.pessoal.acao
 
+import ai.kouran.pessoal.fora.Olho
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -40,12 +41,12 @@ class Celular(private val contexto: Context, private val agenda: () -> Agenda) {
             val (hora, nome, local) = partes(d, 3); val inicio = Quando.ler(hora, LocalDateTime.now())?.proxima(LocalDateTime.now())?.atZone(ZoneId.systemDefault())?.toInstant()?.toEpochMilli()
             if (inicio == null) Feito("Não entendi a data, ou ela já passou.") else abrir(Intent(Intent.ACTION_INSERT, CalendarContract.Events.CONTENT_URI).putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, inicio).putExtra(CalendarContract.EXTRA_EVENT_END_TIME, inicio + 3_600_000).putExtra(CalendarContract.Events.TITLE, nome).putExtra(CalendarContract.Events.EVENT_LOCATION, local), "Agenda aberta com o compromisso preenchido. Falta o dono salvar.")
         },
-        Ferramenta("abrir", "abre um app instalado. Ex.: [[usar: abrir | YouTube]]", "Abrindo…") { abrirApp(it) },
+        Ferramenta("abrir", "abre um app instalado. Para continuar mexendo nele, siga com as ferramentas de tela. Ex.: [[usar: abrir | YouTube]]", "Abrindo…") { Olho.esquecerTela(); abrirApp(it) },
         Ferramenta("ligar", "abre o telefone com o número pronto. Ex.: [[usar: ligar | 71999990000]]", "Abrindo o telefone…") { d ->
             val numero = d.filter { it.isDigit() || it == '+' || it == '*' || it == '#' }
             if (numero.length < 3) Feito("Preciso do número. Não tenho acesso aos contatos.") else abrir(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", numero, null)), "Telefone aberto com o número. Falta o dono tocar em ligar.")
         },
-        Ferramenta("mensagem", "abre WhatsApp, SMS ou e-mail com o texto pronto; o destino pode ficar vazio. Ex.: [[usar: mensagem | whatsapp | 71999990000 | Chego às 8]]", "Preparando a mensagem…") { mensagem(it) },
+        Ferramenta("mensagem", "abre SMS ou e-mail com o texto pronto, sem enviar. Para WhatsApp use whatsapp_enviar. Ex.: [[usar: mensagem | sms | 71999990000 | Chego às 8]]", "Preparando a mensagem…") { mensagem(it) },
         Ferramenta("mapa", "mostra um lugar ou caminho no mapa. Ex.: [[usar: mapa | farmácia perto de mim]]", "Abrindo o mapa…") { abrir(Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=" + Uri.encode(it))), "Mapa aberto.") },
         Ferramenta("musica", "toca música no app de música. Ex.: [[usar: musica | Djavan]]", "Procurando a música…") { abrir(Intent(MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH).putExtra(MediaStore.EXTRA_MEDIA_FOCUS, "vnd.android.cursor.item/*").putExtra(SearchManager.QUERY, it), "Pedido enviado ao app de música.") },
         Ferramenta("lanterna", "[[usar: lanterna | ligar]] ou [[usar: lanterna | desligar]]", "Lanterna…") { lanterna(!it.contains("desl", true) && !it.contains("apag", true)) },

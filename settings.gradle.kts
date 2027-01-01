@@ -5,3 +5,5 @@ dependencyResolutionManagement {
 }
 rootProject.name = "KouranAI"
 include(":app")
+// WhatsApp e TikTok de mentira, só para a prova no Android emulado.
+include(":falso")

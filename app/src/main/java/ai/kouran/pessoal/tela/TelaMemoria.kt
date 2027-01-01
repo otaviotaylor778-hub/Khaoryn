@@ -25,6 +25,8 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -38,6 +40,7 @@ import androidx.compose.ui.unit.sp
 import ai.kouran.pessoal.Guardado
 import ai.kouran.pessoal.conversa.Cerebro
 import ai.kouran.pessoal.conversa.Lembranca
+import kotlinx.coroutines.launch
 
 private val jeitos = listOf(
     "Amigo" to "Fale como um amigo próximo, descontraído e com bom humor.", "Direto" to "Vá direto ao ponto, com poucas palavras.",
@@ -46,8 +49,11 @@ private val jeitos = listOf(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun TelaMemoria(lembrancas: List<Lembranca>, guardado: Guardado, cerebro: Cerebro, voltar: () -> Unit) {
+fun TelaMemoria(lembrancas: List<Lembranca>, guardado: Guardado, cerebro: Cerebro, temQuem: Boolean, voltar: () -> Unit) {
     var ligada by remember { mutableStateOf(guardado.memoria) }
+    var retrato by remember { mutableStateOf(guardado.retrato) }
+    var contando by remember { mutableStateOf(false) }
+    val linha = rememberCoroutineScope()
     var mudando by remember { mutableStateOf<Lembranca?>(null) }
     var apagando by remember { mutableStateOf<Lembranca?>(null) }
     var apagarTudo by remember { mutableStateOf(false) }
@@ -63,7 +69,16 @@ fun TelaMemoria(lembrancas: List<Lembranca>, guardado: Guardado, cerebro: Cerebr
                         Text("Usar a memória", Modifier.weight(1f), Cores.branco, fontSize = 17.sp)
                         Switch(ligada, { ligada = it; guardado.memoria = it }, Modifier.semantics { contentDescription = "Usar a memória" })
                     }
-                    Text("Entra aqui o que você pedir com “lembre que…” e o que você aprovar quando ele perguntar. As lembranças ficam guardadas neste celular e vão junto das perguntas para o modelo que responde.", color = Cores.suave, fontSize = 14.sp, lineHeight = 20.sp)
+                    Text("Ele se atualiza sozinho quando você conta algo importante, e avisa na conversa com a opção de desfazer. Também vale pedir “lembre que…” ou “esqueça que…”. Não há limite: o que não couber em uma pergunta ele procura aqui. As lembranças ficam neste celular e as que combinam vão junto das perguntas para o modelo que responde.", color = Cores.suave, fontSize = 14.sp, lineHeight = 20.sp)
+                }
+            }
+            if (lembrancas.isNotEmpty()) item {
+                Cartao("O que eu sei sobre você") {
+                    val atual = lembrancas.map { it.texto }.hashCode()
+                    suspend fun contar() { contando = true; cerebro.retrato()?.let { guardado.retrato = it; guardado.retratoDe = atual; retrato = it }; contando = false }
+                    LaunchedEffect(atual) { if (temQuem && guardado.retratoDe != atual) contar() }
+                    Text(retrato.ifEmpty { if (contando) "Juntando o que eu lembro…" else "Toque em contar e eu digo, com as minhas palavras, o que já sei de você." }, color = Cores.branco, fontSize = 16.sp, lineHeight = 23.sp)
+                    TextButton({ linha.launch { contar() } }, enabled = temQuem && !contando) { Text(if (contando) "Pensando…" else if (retrato.isEmpty()) "Contar" else "Contar de novo", color = Cores.lavanda) }
                 }
             }
             item {

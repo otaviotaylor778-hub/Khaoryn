@@ -64,6 +64,9 @@ class Gaveta(private val contexto: Context) {
         return novo("txt").let { it.writeText(conteudo); Anexo(Tipo.TEXTO, nome, it.name) }
     }
 
+    /** A foto da tela, menor, só para o modelo olhar. */
+    fun daTela(foto: Bitmap): Anexo { val maior = maxOf(foto.width, foto.height); return guardar(if (maior <= 1_280) foto else Bitmap.createScaledBitmap(foto, foto.width * 1_280 / maior, foto.height * 1_280 / maior, true), "Foto da tela") }
+
     /** Reduz a foto: vai mais rápido, gasta menos do limite grátis e perde a localização que a câmera grava. */
     private fun imagem(uri: Uri, nome: String): Anexo {
         val foto = try {
