@@ -1,9 +1,7 @@
 package ai.kouran.pessoal.tela
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -13,11 +11,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -32,7 +32,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import ai.kouran.pessoal.Kouran
 import ai.kouran.pessoal.Sinal
+import ai.kouran.pessoal.Som
 import ai.kouran.pessoal.fora.Escuta
 import ai.kouran.pessoal.nucleo.Estado
 import ai.kouran.pessoal.nucleo.Gesto
@@ -46,54 +48,106 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private const val VEZES = 4
+/** Um passo do ensino. {@code qual} diz o que se aprende com ele. */
+private class Passo(val diga: String, val dica: String, val qual: Int)
+private const val SOZINHO = 0; private const val FRASE = 1; private const val LEITURA = 2; private const val CHEGA = 3
 
-/** O dono diz o nome algumas vezes, e o celular aprende o jeito da voz dele. As gravações viram números e são jogadas fora. */
+private val PASSOS = listOf(
+    Passo("Khaoryn", "No seu tom normal.", SOZINHO), Passo("Khaoryn", "De novo, igual.", SOZINHO), Passo("Khaoryn", "Agora mais longe do celular.", SOZINHO), Passo("Khaoryn", "Como se estivesse com pressa.", SOZINHO),
+    Passo("Venha, Khaoryn", "A frase inteira, sem parar no meio.", FRASE), Passo("Khaoryn, analise isso pra mim", "A frase inteira, sem parar no meio.", FRASE),
+    Passo("Hoje de manhã eu fui à padaria comprar pão e café. Depois caminhei até a praça, conversei com um amigo e voltei para casa antes do almoço.", "Leia em voz alta. É assim que eu aprendo o que não é o meu nome.", LEITURA),
+    Passo("Já chega", "É como você me dispensa.", CHEGA), Passo("Já chega", "De novo.", CHEGA), Passo("Já chega", "Última.", CHEGA),
+)
+
+private fun juntar(p: List<ShortArray>) = ShortArray(p.size * Microfone.PEDACO).also { s -> p.forEachIndexed { i, x -> x.copyInto(s, i * Microfone.PEDACO) } }
+
+/** O dono diz o nome, duas frases e uma leitura, e o celular aprende o jeito da voz dele. As gravações viram números e são jogadas fora. No fim, um teste de verdade. */
 @Composable
 fun TelaEnsinar(voltar: () -> Unit) {
     val contexto = LocalContext.current; val linha = rememberCoroutineScope()
-    var qual by remember { mutableStateOf(Escuta.NOME) }
-    var moldes by remember { mutableStateOf(emptyList<Array<FloatArray>>()) }
+    val guardado = (contexto.applicationContext as Kouran).guardado
+    var passo by remember { mutableIntStateOf(0) }
+    val sons = remember { ArrayList<ShortArray>() }
+    val moldes = remember { ArrayList<Array<FloatArray>>() }; val moldesChega = remember { ArrayList<Array<FloatArray>>() }
+    var ensino by remember { mutableStateOf<Nome.Ensino?>(null) }
     var recado by remember { mutableStateOf("") }; var problema by remember { mutableStateOf(false) }
-    var gravando by remember { mutableStateOf(false) }; var pronto by remember { mutableStateOf(false) }
+    var gravando by remember { mutableStateOf(false) }; var acertos by remember { mutableIntStateOf(0) }
     DisposableEffect(Unit) { Escuta.ensinando = true; onDispose { Escuta.ensinando = false; Sinais.nivel(0f) } }
-    val frase = if (qual == Escuta.NOME) "KouranAI" else "Já chega"
+    fun dizer(t: String, ruim: Boolean = false) { recado = t; problema = ruim }
 
-    /** Grava uma fala por vez até juntar todas. Uma que saiu diferente não entra. */
-    fun gravar() {
-        gravando = true; recado = "Diga “$frase”"; problema = false
+    suspend fun gravar(p: Passo): ShortArray? {
+        val partes = ArrayList<ShortArray>(); val detector = Detector(pausa = if (p.qual == LEITURA) 1_700 else 650, espera = 12_000)
+        Microfone.ouvir { som -> partes += som; val db = Sinal.db(Sinal.rms(som)); Sinais.nivel(((db + 62) / 42).toFloat().coerceIn(0f, 1f)); val v = detector.ouvir(db, 20); v != Detector.Vez.ACABOU && v != Detector.Vez.NINGUEM && partes.size < 50 * if (p.qual == LEITURA) 25 else 12 }
+        return if (detector.vez == Detector.Vez.NINGUEM || detector.vez == Detector.Vez.ESPERANDO) null else juntar(partes)
+    }
+
+    /** Uma fala por vez até juntar todas. Uma que saiu diferente não entra, e ele diz por quê. */
+    fun comecar() {
+        gravando = true
         linha.launch {
             try {
-                while (moldes.size < VEZES) {
-                    val partes = ArrayList<ShortArray>(); val detector = Detector(pausa = 600, espera = 10_000)
-                    Microfone.ouvir { p -> partes += p; val db = Sinal.db(Sinal.rms(p)); Sinais.nivel(((db + 62) / 42).toFloat().coerceIn(0f, 1f)); val v = detector.ouvir(db, 20); v != Detector.Vez.ACABOU && v != Detector.Vez.NINGUEM && partes.size < 50 * 12 }
-                    if (detector.vez != Detector.Vez.ACABOU) { recado = "Não ouvi. Toque para continuar quando estiver em um lugar mais quieto."; problema = true; return@launch }
-                    val novo = withContext(Dispatchers.Default) { Nome.molde(ShortArray(partes.size * Microfone.PEDACO).also { s -> partes.forEachIndexed { i, x -> x.copyInto(s, i * Microfone.PEDACO) } }) }
-                    val perto = novo != null && (moldes.isEmpty() || withContext(Dispatchers.Default) { moldes.minOf { Nome.comparar(it, novo).first } < Nome.DIFERENTES })
-                    if (novo == null) { recado = "Não peguei bem. Diga só “$frase”, no seu tom normal."; problema = true }
-                    else if (!perto) { recado = "Essa saiu bem diferente das outras. Diga “$frase” de novo."; problema = true }
-                    else { moldes = moldes + listOf(novo); Sinais.gesto(Gesto.ENFATIZAR); problema = false; recado = if (moldes.size < VEZES) "Isso! Mais ${VEZES - moldes.size}. Diga “$frase”" else "" }
+                val o = withContext(Dispatchers.Default) { Escuta.ouvido(contexto) }
+                while (passo < PASSOS.size) {
+                    val p = PASSOS[passo]
+                    val som = gravar(p) ?: return@launch dizer("Não ouvi. Toque em Continuar quando estiver em um lugar mais quieto.", true)
+                    when (p.qual) {
+                        SOZINHO, CHEGA -> {
+                            val lista = if (p.qual == CHEGA) moldesChega else moldes
+                            val novo = withContext(Dispatchers.Default) { Nome.molde(o, som) }
+                            if (novo == null) { dizer("Não peguei bem. Diga só “${p.diga}”.", true); continue }
+                            if (lista.isNotEmpty() && withContext(Dispatchers.Default) { lista.minOf { Nome.comparar(it, novo) } } > Nome.DIFERENTES) { dizer("Essa saiu bem diferente das outras. Diga “${p.diga}” de novo.", true); continue }
+                            lista += novo
+                        }
+                        LEITURA -> if (som.size < Som.TAXA * 5) { dizer("Foi curto demais. Leia o texto inteiro, sem pressa.", true); continue } else sons += som
+                        else -> sons += som
+                    }
+                    Sinais.gesto(Gesto.ENFATIZAR); dizer(listOf("Isso!", "Boa!", "Peguei.", "Perfeito.")[passo % 4]); passo++
                 }
-                withContext(Dispatchers.IO) { Escuta.guardar(contexto, qual, moldes) }; pronto = true; recado = "Aprendi sua voz dizendo “$frase”."; Sinais.gesto(Gesto.CELEBRAR)
-            } catch (falha: SemSom) { recado = falha.message.orEmpty(); problema = true } finally { gravando = false; Sinais.nivel(0f) }
+                dizer("Aprendendo…")
+                val (e, c) = withContext(Dispatchers.Default) { Nome.aprender(o, moldes, sons.take(2), sons.last()) to Nome.aprender(o, moldesChega, emptyList(), sons.last()) }
+                withContext(Dispatchers.IO) { Escuta.guardar(contexto, Escuta.NOME, e); Escuta.guardar(contexto, Escuta.CHEGA, c) }
+                guardado.escuta = true; ensino = e; sons.clear(); dizer("Aprendi sua voz."); Sinais.gesto(Gesto.CELEBRAR)
+            } catch (falha: SemSom) { dizer(falha.message.orEmpty(), true) } finally { gravando = false; Sinais.nivel(0f) }
         }
     }
+
+    /** O teste usa o mesmo ouvido da escuta. Se ele errar, aquela chamada entra no ensino e a próxima fica mais fácil. */
+    fun testar() {
+        val e = ensino ?: return
+        gravando = true; dizer("Pode chamar, de onde você estiver.")
+        linha.launch {
+            try {
+                val o = Escuta.ouvido(contexto); val quem = Nome.Reconhecedor(o, e, guardado.ouvidoFino); val detector = Detector(pausa = 1_200, espera = 12_000); val partes = ArrayList<ShortArray>(); var ouviu = false
+                Microfone.ouvir { som -> partes += som; val db = Sinal.db(Sinal.rms(som)); Sinais.nivel(((db + 62) / 42).toFloat().coerceIn(0f, 1f)); if (quem.ouvir(som) != null) ouviu = true; val v = detector.ouvir(db, 20); !ouviu && v != Detector.Vez.ACABOU && v != Detector.Vez.NINGUEM && partes.size < 50 * 15 }
+                if (ouviu) { acertos++; Sinais.gesto(Gesto.CELEBRAR); dizer("Ouvi você!") }
+                else if (detector.vez != Detector.Vez.ACABOU) dizer("Não ouvi nada. Tente de novo.", true)
+                else {
+                    val (nota, trecho) = withContext(Dispatchers.Default) { Nome.melhor(o, juntar(partes), e.moldes) }
+                    if (trecho != null && nota < e.leitura * 1.15f) { val novo = e.com(trecho); withContext(Dispatchers.IO) { Escuta.guardar(contexto, Escuta.NOME, novo) }; ensino = novo; dizer("Essa passou, mas aprendi com ela. Chame de novo.", true) }
+                    else dizer("Não pareceu o meu nome. Diga “Khaoryn” do jeito que ensinou.", true)
+                }
+            } catch (falha: SemSom) { dizer(falha.message.orEmpty(), true) } finally { gravando = false; Sinais.nivel(0f) }
+        }
+    }
+    val p = PASSOS.getOrNull(passo); val pronto = ensino != null
     Column(Modifier.fillMaxSize().safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
         Cabecalho("Ensinar a minha voz", voltar)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp), Arrangement.spacedBy(16.dp), Alignment.CenterHorizontally) {
-            NucleoVivo(if (gravando) Estado.OUVINDO else if (pronto) Estado.FELIZ else Estado.REPOUSO, Modifier.size(240.dp))
-            Text("“$frase”", color = Cores.branco, fontSize = 30.sp, fontWeight = FontWeight.SemiBold)
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { for (i in 0 until VEZES) Box(Modifier.size(34.dp), Alignment.Center) { if (i < moldes.size) BotaoRedondo(Icones.certo, "Gravada", aceso = true, aoTocar = {}) else Text("${i + 1}", color = Cores.suave, fontSize = 18.sp) } }
+            NucleoVivo(if (gravando) Estado.OUVINDO else if (pronto) Estado.FELIZ else Estado.REPOUSO, Modifier.size(210.dp))
+            if (!pronto && p != null) {
+                LinearProgressIndicator({ passo / PASSOS.size.toFloat() }, Modifier.fillMaxWidth())
+                Text("${passo + 1} de ${PASSOS.size}. Diga:", color = Cores.suave, fontSize = 15.sp)
+                Text("“${p.diga}”", color = Cores.branco, fontSize = if (p.qual == LEITURA) 21.sp else 29.sp, lineHeight = if (p.qual == LEITURA) 29.sp else 36.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+                Text(p.dica, color = Cores.lavanda, fontSize = 15.sp, textAlign = TextAlign.Center)
+            }
             if (recado.isNotEmpty()) Text(recado, (if (problema) Modifier.alvo(ALVO_ERRO) else Modifier).semantics { liveRegion = LiveRegionMode.Polite }, if (problema) Cores.perigo else Cores.lavanda, fontSize = 17.sp, lineHeight = 24.sp, textAlign = TextAlign.Center)
             if (!pronto) {
-                Text("Diga o nome completo, quatro vezes, do jeito que você chamaria no dia a dia. Varie um pouco a distância do celular. As gravações não são guardadas: ficam só os números do som, neste celular.", color = Cores.suave, fontSize = 15.sp, lineHeight = 22.sp, textAlign = TextAlign.Center)
-                Button(::gravar, Modifier.fillMaxWidth().heightIn(min = 54.dp), !gravando) { Text(if (gravando) "Ouvindo…" else if (moldes.isEmpty()) "Começar" else "Continuar") }
+                Button(::comecar, Modifier.fillMaxWidth().heightIn(min = 54.dp), !gravando) { Text(if (gravando) "Ouvindo…" else if (passo == 0) "Começar" else "Continuar") }
+                Text("Leva um minuto, e no fim eu já fico esperando você me chamar. As gravações não são guardadas: ficam só os números do som, neste celular.", color = Cores.suave, fontSize = 14.sp, lineHeight = 20.sp, textAlign = TextAlign.Center)
             } else {
-                if (qual == Escuta.NOME) {
-                    Text("Falta uma: ensine também “Já chega”. Assim você o dispensa a qualquer momento, até sem internet e com ele falando.", color = Cores.suave, fontSize = 15.sp, lineHeight = 22.sp, textAlign = TextAlign.Center)
-                    Button({ qual = Escuta.CHEGA; moldes = emptyList(); pronto = false; recado = "" }, Modifier.fillMaxWidth().heightIn(min = 54.dp)) { Text("Ensinar “Já chega”") }
-                }
-                TextButton(voltar) { Text(if (qual == Escuta.NOME) "Pular por enquanto" else "Concluir", color = Cores.lavanda, fontSize = 16.sp) }
+                Text(if (acertos == 0) "Agora o teste de verdade: me chame algumas vezes, de perto e de longe." else "Acertei $acertos. Teste mais, mude a distância, ou conclua.", color = Cores.suave, fontSize = 15.sp, lineHeight = 22.sp, textAlign = TextAlign.Center)
+                Button(::testar, Modifier.fillMaxWidth().heightIn(min = 54.dp), !gravando) { Text(if (gravando) "Ouvindo…" else "Testar me chamando") }
+                TextButton(voltar) { Text("Concluir", color = Cores.lavanda, fontSize = 16.sp) }
             }
         }
     }

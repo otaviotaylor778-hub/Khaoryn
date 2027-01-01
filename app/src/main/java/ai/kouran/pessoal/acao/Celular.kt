@@ -20,14 +20,14 @@ import java.text.Normalizer
 import java.time.LocalDateTime
 import java.time.ZoneId
 
-/** O que o KouranAI faz no celular quando o dono pede em conversa. Ligações e mensagens abrem prontas: quem toca em enviar é o dono. */
+/** O que o Khaoryn faz no celular quando o dono pede em conversa. Ligações e mensagens abrem prontas: quem toca em enviar é o dono. */
 class Celular(private val contexto: Context, private val agenda: () -> Agenda) {
     private fun abrir(i: Intent, feito: String): Feito = try { contexto.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); Feito(feito) } catch (_: ActivityNotFoundException) { Feito("Nenhum app deste celular faz isso.") } catch (erro: SecurityException) { Feito("O Android não permitiu.") }
     private fun partes(dados: String, quantas: Int) = dados.split("|", limit = quantas).map { it.trim() }.let { p -> List(quantas) { p.getOrElse(it) { "" } } }
 
     val ferramentas = listOf(
         Ferramenta("lembrete", "avisa na hora marcada. Ex.: [[usar: lembrete | 2027-01-05 08:00 | tomar água]] ou [[usar: lembrete | seg a sex 06:45 | acordar as crianças]]", "Marcando o lembrete…") { marcar(it, false) },
-        Ferramenta("rotina", "faz um pedido ao KouranAI sozinho em horário fixo e avisa com a resposta. Ex.: [[usar: rotina | todo dia 07:00 | previsão do tempo e uma frase boa]]", "Criando a rotina…") { marcar(it, true) },
+        Ferramenta("rotina", "faz um pedido ao Khaoryn sozinho em horário fixo e avisa com a resposta. Ex.: [[usar: rotina | todo dia 07:00 | previsão do tempo e uma frase boa]]", "Criando a rotina…") { marcar(it, true) },
         Ferramenta("trabalhar_sozinho", "faz uma tarefa demorada em segundo plano (pesquisar em várias fontes, comparar, preparar um resumo) e avisa com o resultado; o dono pode fechar o app. Ex.: [[usar: trabalhar_sozinho | pesquise os 3 melhores celulares até 1500 reais e compare]]", "Começando…") { t ->
             if (t.length < 8) Feito("Faltou dizer a tarefa.") else { agenda().jaFazer(t); Feito("Tarefa começou em segundo plano. O resultado chega como notificação e fica nas conversas." + if (Avisos.pode(contexto)) "" else " As notificações estão desligadas: peça ao dono para ligar em Lembretes e rotinas.") }
         },
@@ -74,7 +74,7 @@ class Celular(private val contexto: Context, private val agenda: () -> Agenda) {
         if (q == null || texto.isEmpty()) return Feito("Não entendi. Preciso do horário e do texto.")
         if (q.proxima(agora) == null) return Feito("Este horário já passou. Agora são ${agora.toLocalDate()} ${"%02d:%02d".format(agora.hour, agora.minute)}.")
         agenda().guardar(Marcado(0, rotina, texto, q))
-        return Feito("${if (rotina) "Rotina criada" else "Lembrete marcado"}: ${q.dizer(agora)}, “$texto”." + if (Avisos.pode(contexto)) "" else " Mas as notificações do KouranAI estão desligadas: peça ao dono para ligar em Lembretes e rotinas, no menu.")
+        return Feito("${if (rotina) "Rotina criada" else "Lembrete marcado"}: ${q.dizer(agora)}, “$texto”." + if (Avisos.pode(contexto)) "" else " Mas as notificações do Khaoryn estão desligadas: peça ao dono para ligar em Lembretes e rotinas, no menu.")
     }
 
     private fun mensagem(dados: String): Feito {

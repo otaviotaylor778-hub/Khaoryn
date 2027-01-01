@@ -59,6 +59,8 @@ modo["respostas"] = {"chame o planejador pra conversa": "Oi, sou o Planejador."}
 perguntar("chame o planejador pra conversa"); a.achar("Oi, sou o Planejador", espera=20); a.achar("Planejador ·"); a.foto("3-agente")
 assert "Planejador" in pedidos[-1]["messages"][0]["content"] and "acabou de chamar" in pedidos[-1]["messages"][0]["content"]
 modo["respostas"] = {"crie uma habilidade de legenda": "[[usar: criar_habilidade | Legenda curta | quando pedir legenda de video | Escreva tres legendas com ate doze palavras.]]", "Resultado de criar_habilidade": "Criei a habilidade."}
+modo["respostas"]["coringa."] = "[[usar: criar_habilidade | Coringa domestica | quando falar de caes | Escreva sobre caes.]]"; modo["respostas"]["Resultado de criar_habilidade"] = "Criei a habilidade."
+perguntar("Coringa."); time.sleep(8); assert not a.tem("Posso fazer isso?") and "não pediu" in resultado("criar_habilidade"), "uma palavra solta não cria nada"
 perguntar("crie uma habilidade de legenda"); a.achar("Criei a habilidade", espera=20); assert "criada" in resultado("criar_habilidade"), resultado("criar_habilidade")
 perguntar("quero uma legenda para o video"); time.sleep(8); assert "tres legendas" in pedidos[-1]["messages"][0]["content"], "a habilidade criada deveria entrar sozinha"
 
@@ -98,15 +100,16 @@ def dizer(*nomes):
 
 a.adb("shell", f"mkdir -p {LA}; chmod -R 777 /sdcard/Android/data/{a.APP}", ok=False); a.adb("shell", "pm", "grant", a.APP, "android.permission.RECORD_AUDIO"); a.adb("shell", "pm", "grant", a.APP, "android.permission.POST_NOTIFICATIONS", ok=False); a.adb("shell", "appops", "set", a.APP, "SYSTEM_ALERT_WINDOW", "allow")
 a.abrir_ate("Abrir menu", "Configurações"); a.abrir_ate("Configurações", "Guardar nome"); a.foto("11-ajustes"); a.abrir_ate("Aparência e personalidade", "Oceano"); a.tocar("Oceano"); a.foto("12-oceano"); a.tocar("Singularidade"); a.tocar("Voltar")
-a.achar("Fora do app"); a.abrir_ate("Fora do app", "Núcleo flutuante"); a.achar("Ensinar a minha voz"); a.abrir_ate("Ensinar a minha voz", "Começar"); dizer("1", "2", "3", "4"); a.tocar("Começar"); time.sleep(20); a.achar("Aprendi sua voz", espera=40); a.foto("13-aprendeu"); a.tocar("Pular por enquanto"); time.sleep(2)
+a.achar("Fora do app"); a.abrir_ate("Fora do app", "Núcleo flutuante"); a.achar("Ensinar a minha voz"); a.abrir_ate("Ensinar a minha voz", "Começar"); dizer(*[f"{i:02d}" for i in range(1, 11)]); a.tocar("Começar"); time.sleep(75); a.achar("Aprendi sua voz", espera=120); a.foto("13-aprendeu"); dizer("11"); a.tocar("Testar me chamando"); a.achar("Ouvi você", espera=40); a.tocar("Concluir"); time.sleep(2)
 for _ in range(6):
     if a.tem("Ativação por voz"): break
     a.adb("shell", "input", "swipe", "500", "900", "500", "1400", "300"); time.sleep(1)
-a.tocar_chave("Ativação por voz"); time.sleep(5); assert "fora.Escuta" in a.adb("shell", "dumpsys", "activity", "services", a.APP), "a escuta deveria estar ligada"
+time.sleep(5); assert "fora.Escuta" in a.adb("shell", "dumpsys", "activity", "services", a.APP), "a escuta deveria estar ligada"
 a.adb("shell", "input", "keyevent", "3"); time.sleep(3); a.JANELAS = ["--windows"]; antes = len(pedidos)
 modo["ouvido"] = "analise isso pra mim"; modo["respostas"] = {"analise isso pra mim": "Analisei para voce."}
 dizer("outra"); time.sleep(12); assert len(pedidos) == antes and not a.tem("Mensagem na janela"), "outra frase não pode chamar"
 dizer("pedido"); a.achar("Analisei para voce", espera=60, rolar=False); a.foto("14-chamado-pela-voz"); assert len(pedidos) > antes
+a.tocar("Opções do núcleo"); time.sleep(3); a.foto("14b-tudo-do-app"); a.achar("Analisar a tela", rolar=False); a.tocar("Voltar na janela"); time.sleep(2)
 modo["ouvido"] = "já chega"; time.sleep(6); dizer("chega"); time.sleep(14); a.foto("15-ja-chega"); assert not a.tem("Mensagem na janela"), "já chega deveria fechar a janela"
 assert "fora.Escuta" in a.adb("shell", "dumpsys", "activity", "services", a.APP), "a escuta continua depois do já chega"
 print("::notice title=Prova das mãos::Chave com aviso, agente pela conversa, habilidade pelo chat, WhatsApp enviado e lido, próximo vídeo, conversa cheia conversa nova na volta, cores, voz ensinada, chamado pelo nome e já chega.")

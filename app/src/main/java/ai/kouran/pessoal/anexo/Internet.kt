@@ -16,7 +16,7 @@ import java.util.concurrent.TimeUnit
 
 data class Achados(val texto: String, val fontes: List<Anexo>)
 
-/** O que o KouranAI consegue saber de agora, só com fontes públicas e grátis. {@code pesquisador} é o serviço que pesquisa, quando há chave para ele. */
+/** O que o Khaoryn consegue saber de agora, só com fontes públicas e grátis. {@code pesquisador} é o serviço que pesquisa, quando há chave para ele. */
 class Internet(
     private val pesquisador: suspend (String) -> Achados?,
     private val clima: String = "https://api.open-meteo.com", private val lugares: String = "https://geocoding-api.open-meteo.com", private val noticias: String = "https://news.google.com",
@@ -25,7 +25,7 @@ class Internet(
     private val rede = base.newBuilder().callTimeout(15, TimeUnit.SECONDS).build()
 
     private suspend fun pegar(url: String, maximo: Long = 2_000_000): Pair<String, String> = runInterruptible(Dispatchers.IO) {
-        rede.newCall(Request.Builder().url(url).header("User-Agent", "KouranAI/1.0 (assistente pessoal)").header("Accept-Language", "pt-BR,pt;q=0.9").build()).execute().use { r ->
+        rede.newCall(Request.Builder().url(url).header("User-Agent", "Khaoryn/1.0 (assistente pessoal)").header("Accept-Language", "pt-BR,pt;q=0.9").build()).execute().use { r ->
             if (!r.isSuccessful) throw IOException("HTTP ${r.code}")
             val fonte = r.body?.source() ?: throw IOException("vazio")
             fonte.request(maximo)
@@ -105,7 +105,7 @@ class Internet(
 
         fun links(texto: String) = LINK.findAll(texto).map { it.value.trimEnd('.', ',', ';', '!', '?') }.distinct().toList()
         fun precisa(pergunta: String) = links(pergunta).isNotEmpty() || listOf(CLIMA, MOEDA, PEDIDO, ATUAL).any { it.containsMatchIn(pergunta) }
-        fun limpar(pergunta: String) = pergunta.replace(Regex("^\\s*(?:kouran\\w*[,:]?\\s*)?(?:por favor,?\\s*)?(?:pesquis[ea]|procur[ea]|busque)\\s*(?:na (?:internet|web)|no google|online)?\\s*(?:sobre|por|:)?\\s*", RegexOption.IGNORE_CASE), "").trim().take(300).ifEmpty { pergunta.take(300) }
+        fun limpar(pergunta: String) = pergunta.replace(Regex("^\\s*(?:${ai.kouran.pessoal.Chamado.NOME}[,:]?\\s*)?(?:por favor,?\\s*)?(?:pesquis[ea]|procur[ea]|busque)\\s*(?:na (?:internet|web)|no google|online)?\\s*(?:sobre|por|:)?\\s*", RegexOption.IGNORE_CASE), "").trim().take(300).ifEmpty { pergunta.take(300) }
         fun cidade(pergunta: String) = Regex("\\b(?:em|para|de|no|na)\\s+(\\p{Lu}[\\p{L}'-]+(?:\\s+(?:d[aeo]s?\\s+)?\\p{Lu}[\\p{L}'-]+)*)").findAll(pergunta).lastOrNull()?.groupValues?.get(1)
         /** Onde o dono mora, se ele pediu para lembrar. */
         fun mora(lembrancas: List<String>) = lembrancas.firstNotNullOfOrNull { Regex("\\b(?:moro|mora|vivo|vive)\\s+em\\s+(\\p{Lu}[\\p{L}'-]+(?:\\s+(?:d[aeo]s?\\s+)?\\p{Lu}[\\p{L}'-]+)*)").find(it)?.groupValues?.get(1) }

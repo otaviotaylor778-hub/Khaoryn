@@ -81,8 +81,8 @@ fun TemaKouran(conteudo: @Composable () -> Unit) {
     )
 }
 
-/** "KouranAI" com o AI em violeta, como na referência. */
-fun marca(antes: String = "") = buildAnnotatedString { append(antes); append("Kouran"); withStyle(SpanStyle(color = Cores.violeta)) { append("AI") } }
+/** "Khaoryn" com o fim em violeta, como na referência. */
+fun marca(antes: String = "") = buildAnnotatedString { append(antes); append("Khao"); withStyle(SpanStyle(color = Cores.violeta)) { append("ryn") } }
 
 @Composable
 fun BotaoRedondo(icone: ImageVector, nome: String, modifier: Modifier = Modifier, aceso: Boolean = false, ligado: Boolean = true, tamanho: Int = 48, aoTocar: () -> Unit) {

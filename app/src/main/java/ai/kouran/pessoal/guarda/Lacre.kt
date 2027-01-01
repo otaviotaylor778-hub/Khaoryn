@@ -47,7 +47,7 @@ object Lacre {
         val d = DataInputStream(entrada)
         try {
             val marca = ByteArray(MARCA.size); d.readFully(marca)
-            if (!marca.contentEquals(MARCA)) throw NaoAbriuACopia("Este arquivo não é uma cópia do KouranAI.")
+            if (!marca.contentEquals(MARCA)) throw NaoAbriuACopia("Este arquivo não é uma cópia do Khaoryn.")
             val voltas = d.readInt(); val sal = ByteArray(16).also(d::readFully); val base = ByteArray(8).also(d::readFully)
             if (voltas !in 100_000..5_000_000) throw NaoAbriuACopia("A cópia está estragada.")
             val chave = chave(senha, sal, voltas)
@@ -69,6 +69,6 @@ object Lacre {
                 override fun read(b: ByteArray, de: Int, quantos: Int): Int { if (quantos == 0) return 0; if (!mais()) return -1; val n = minOf(quantos, parte.size - o); System.arraycopy(parte, o, b, de, n); o += n; return n }
                 override fun close() = d.close()
             }
-        } catch (_: EOFException) { throw NaoAbriuACopia("Este arquivo não é uma cópia do KouranAI.") }
+        } catch (_: EOFException) { throw NaoAbriuACopia("Este arquivo não é uma cópia do Khaoryn.") }
     }
 }

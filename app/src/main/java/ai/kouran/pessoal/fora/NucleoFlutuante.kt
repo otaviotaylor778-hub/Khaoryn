@@ -1,6 +1,7 @@
 package ai.kouran.pessoal.fora
 
 import ai.kouran.pessoal.Kouran
+import ai.kouran.pessoal.Painel
 import ai.kouran.pessoal.R
 import ai.kouran.pessoal.TelaPrincipal
 import ai.kouran.pessoal.nucleo.NucleoView
@@ -42,7 +43,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 
-/** O KouranAI por cima dos outros apps: uma bolinha viva que abre uma janela livre, de mover e esticar. Só existe depois que o dono liga e o Android autoriza. */
+/** O Khaoryn por cima dos outros apps: uma bolinha viva que abre uma janela livre, de mover e esticar. Só existe depois que o dono liga e o Android autoriza. */
 class NucleoFlutuante : Service() {
     private val linha = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val app get() = application as Kouran
@@ -74,7 +75,7 @@ class NucleoFlutuante : Service() {
         getSystemService(NotificationManager::class.java).createNotificationChannel(NotificationChannel("flutuante", "Núcleo flutuante", NotificationManager.IMPORTANCE_MIN))
         val desligar = PendingIntent.getService(this, 1, Intent(this, NucleoFlutuante::class.java).setAction("desligar"), PendingIntent.FLAG_IMMUTABLE)
         val abrir = PendingIntent.getService(this, 2, Intent(this, NucleoFlutuante::class.java).setAction("janela"), PendingIntent.FLAG_IMMUTABLE)
-        val aviso = Notification.Builder(this, "flutuante").setSmallIcon(R.drawable.ic_aviso).setContentTitle("KouranAI por perto").setContentText("Toque para abrir a janela").setContentIntent(abrir)
+        val aviso = Notification.Builder(this, "flutuante").setSmallIcon(R.drawable.ic_aviso).setContentTitle("Khaoryn por perto").setContentText("Toque para abrir a janela").setContentIntent(abrir)
             .addAction(Notification.Action.Builder(null as Icon?, "Desligar", desligar).build()).build()
         if (Build.VERSION.SDK_INT >= 34) startForeground(7, aviso, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE) else startForeground(7, aviso)
     }
@@ -96,7 +97,7 @@ class NucleoFlutuante : Service() {
         ondeBolha = WindowManager.LayoutParams(lado, lado, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS, PixelFormat.TRANSLUCENT)
             .apply { gravity = Gravity.TOP or Gravity.START; x = app.guardado.flutuanteX; y = app.guardado.flutuanteY }
         val nova = NucleoView(this, true)
-        nova.contentDescription = "Núcleo do KouranAI. Toque para abrir a janela, segure para ver as opções."
+        nova.contentDescription = "Núcleo do Khaoryn. Toque para abrir a janela, segure para ver as opções."
         val folga = ViewConfiguration.get(this).scaledTouchSlop
         var dx = 0f; var dy = 0f; var x0 = 0; var y0 = 0; var arrastou = false; var segurou = false
         val segurar = Runnable { if (!arrastou) { segurou = true; nova.performLongClick() } }
@@ -140,7 +141,7 @@ class NucleoFlutuante : Service() {
         fun acabar() { vida.currentState = Lifecycle.State.DESTROYED }
     }
 
-    private fun tamanho(l: Int, a: Int): Pair<Int, Int> { val t = janelas.currentWindowMetrics.bounds; return l.coerceIn(dp(250), t.width()) to a.coerceIn(dp(230), t.height() - dp(90)) }
+    private fun tamanho(l: Int, a: Int): Pair<Int, Int> { val t = janelas.currentWindowMetrics.bounds; return l.coerceIn(dp(200), t.width()) to a.coerceIn(dp(190), t.height() - dp(36)) }
 
     private fun abrir(voz: Boolean, opcoes: Boolean) {
         some?.cancel(); recolhida = false; escondida = false
@@ -165,9 +166,11 @@ class NucleoFlutuante : Service() {
     private val acoes = AcoesDaJanela(
         mover = { x, y -> mexer { it.x = x; it.y = y.coerceAtLeast(0) } }, lugar = { ondeJanela.x to ondeJanela.y }, medida = { ondeJanela.width to ondeJanela.height },
         esticar = { l, a -> val (nl, na) = tamanho(l, a); mexer { it.width = nl; it.height = na } },
-        pronta = { l, a -> val (nl, na) = tamanho(dp(l), dp(a)); mexer { it.width = nl; it.height = na }; lembrar() },
+        // Pelo canto esquerdo, a beirada direita fica parada.
+        esticarEsquerda = { l, a -> val (nl, na) = tamanho(l, a); mexer { it.x += it.width - nl; it.width = nl; it.height = na } },
         lembrar = ::lembrar, focar = ::focar, minimizar = { fechar() }, fechar = { app.cerebro.parar(); app.voz.calar(); fechar() },
         esconder = { escondida = true; fechar() }, mudou = { arrumar() },
+        abrirTela = { qual -> fechar(); startActivity(Intent(this, Painel::class.java).putExtra("seguir", true).putExtra("destino", qual.name).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) },
         abrirApp = { acao -> fechar(); startActivity(Intent(this, TelaPrincipal::class.java).putExtra("seguir", true).putExtra("acao", acao).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) },
     )
 
@@ -210,7 +213,7 @@ class NucleoFlutuante : Service() {
             private set
         val opcoesAbertas = MutableStateFlow(false)
         val recado = MutableStateFlow("")
-        /** Com o KouranAI na tela inteira, nada flutua por cima dele. */
+        /** Com o Khaoryn na tela inteira, nada flutua por cima dele. */
         var appAberto = false
             set(sim) { field = sim; vivo?.run { if (sim && janela != null) fechar() else arrumar() } }
 

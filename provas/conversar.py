@@ -45,7 +45,7 @@ assert vozes and vozes[0] > 30_000, f"a gravação deveria chegar ao serviço: {
 time.sleep(6); a.foto("h-respondendo-em-voz"); time.sleep(6)
 
 a.adb("shell", "input", "keyevent", "111"); antes = len(vozes)
-a.abrir_ate("Ligar para o KouranAI", "Encerrar"); time.sleep(1); a.foto("i-chamada-ouvindo")
+a.abrir_ate("Ligar para o Khaoryn", "Encerrar"); time.sleep(1); a.foto("i-chamada-ouvindo")
 for _ in range(20):
     if len(vozes) > antes and "ligação" in pedidos[-1]["messages"][0]["content"] and pedidos[-1]["messages"][-1]["content"] == "pergunta falada": break
     time.sleep(1)

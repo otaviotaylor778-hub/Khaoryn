@@ -9,7 +9,7 @@ data class Ordem(val ferramenta: String, val dados: String)
  */
 object Ordens {
     private const val VEZES = "(?: (\\d{1,2}|uma|duas|tres|quatro|cinco) (?:vez|vezes|videos?))?"
-    private val GENTILEZA = Regex("^(?:(?:ei|oi|ok|kouran\\w*|ia|por favor|pfv|pode|voce pode|agora|ai) )+|(?: (?:por favor|pfv|agora|ai|pra mim|kouran\\w*|ia|obrigad[oa]))+$")
+    private val GENTILEZA = Regex("^(?:(?:ei|oi|ok|${ai.kouran.pessoal.Chamado.NOME}|ia|por favor|pfv|pode|voce pode|agora|ai) )+|(?: (?:por favor|pfv|agora|ai|pra mim|${ai.kouran.pessoal.Chamado.NOME}|ia|obrigad[oa]))+$")
     private val PROXIMO = Regex("^(?:(?:vai|va) )?(?:passa|passe|pula|pule|troca|troque|rola|role|proximo|avanca)(?: (?:de|o|do|pro|para|pra|esse|este))*(?: proximo)? ?videos?$VEZES$")
     private val ANTERIOR = Regex("^(?:volta|volte)(?: (?:pro|para o|o|de))? video(?: anterior)?$|^video anterior$")
     private val ROLAR = Regex("^(?:rola|role|rolar|desce|desca|sobe|suba|desliza|deslize)(?: (?:a|o|um pouco|mais|tela|pagina|feed|tiktok|instagram|do|no|na|pra|para|pro))*(?: (baixo|cima|lado|esquerda|direita))?(?: (?:pro|para o|pra o|ate o) proximo(?: video)?)?$VEZES$")
@@ -48,6 +48,21 @@ object Conferencia {
     private val PEDIU = Regex("\\b(?:abr[ae]|envi[ea]|mand[ea]|lig[au]e?|desligue?|toqu?e|cliqu?e|rol[ae]|escrev[ae] n|entr[ae] n|marqu?e|cri[ea] (?:um|uma) (?:lembrete|alarme|rotina|habilidade|skill|agente)|me (?:lembr[ea]|avis[ea])|vej[ae] (?:minhas|quais|no|na|o que)|toca|coloque?|apagu?e|procure|pesquise?)\\b")
     private val FEZ = Regex("\\b(?:enviei|mandei|abri|liguei|desliguei|toquei|cliquei|rolei|marquei|criei (?:o|a|um|uma) (?:lembrete|alarme|rotina|habilidade|skill|agente)|mensagem (?:foi )?enviada|(?:lembrete|alarme) (?:foi )?(?:marcado|criado)|pronto marquei)\\b")
     private val DEVOLVEU = Regex("\\b(?:nao (?:consigo|posso|tenho (?:como|acesso|capacidade|permissao))|como (?:uma )?(?:ia|modelo|inteligencia)|sou (?:so |apenas )?(?:uma ia|um modelo)|infelizmente nao)\\b")
+
+    private val FIADA = Regex("^(?:(?:certo|ok|okay|ta|ta bom|beleza|blz|legal|show|top|massa|valeu|vlw|obrigad[oa]|brigad[oa]|oi|ola|opa|e ai|bom dia|boa tarde|boa noite|tudo bem|nossa|uau|entendi|hum+|ah+|k{2,}\\w*|(?:ha){2,}h?|(?:rs)+|[ka]{4,}|kakak\\w*|boa|amei|gostei|${ai.kouran.pessoal.Chamado.NOME}) ?)+$")
+    /** "Certo kkk" não pede nada. Sem a lista de ferramentas na frente, o modelo só conversa. */
+    fun conversaFiada(texto: String) = texto.length < 60 && FIADA.matches(Celular.simples(texto).replace(Regex("\\s+"), " "))
+
+    /** Ele pode criar uma habilidade por conta própria, mas só no meio de um pedido de verdade: de uma palavra solta não se aprende nada. Agente, só quando o dono fala em agente. */
+    fun cabeCriar(pedido: String, agente: Boolean) = if (agente) Regex("\\bagentes?\\b", RegexOption.IGNORE_CASE).containsMatchIn(pedido)
+        else Regex("habilidade|skill", RegexOption.IGNORE_CASE).containsMatchIn(pedido) || pedido.trim().split(Regex("\\s+")).size >= 5 && !conversaFiada(pedido)
+
+    /** O modelo devolveu o exemplo da explicação como se fosse o pedido. */
+    fun copiou(uso: String, dados: String, pedido: String): Boolean {
+        val exemplo = Regex("\\[\\[usar: \\w+ \\| (.+?)]]").findAll(uso).map { Celular.simples(it.groupValues[1].substringBefore('|')) }.toList()
+        val dito = Celular.simples(dados.substringBefore('|'))
+        return dito.length > 9 && dito in exemplo && dito !in Celular.simples(pedido)
+    }
 
     /** O que dizer ao modelo para ele tentar de verdade, ou null quando a resposta está honesta. */
     fun cobrar(pedido: String, resposta: String): String? {

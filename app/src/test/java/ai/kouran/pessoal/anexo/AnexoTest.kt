@@ -79,7 +79,7 @@ class AnexoTest {
         assertNull(internet().procurar("últimas notícias do Bahia", null))
     }
 
-    private val desenhista get() = Desenhista(url, passo = 5)
+    private val desenhista get() = Desenhista(url, passo = 5, classico = "$url/prompt", comChave = "$url/image")
 
     @Test fun desenhaEsperandoAFila() = runBlocking {
         var olhou = 0; val png = byteArrayOf(1, 2, 3)
@@ -91,6 +91,15 @@ class AnexoTest {
         val filas = ArrayList<String>()
         assertArrayEquals(png, desenhista.criar("a cat") { filas += it })
         assertEquals("Na fila para desenhar, posição 7, cerca de 2 minutos", filas.first()); assertFalse("nada foi cancelado", vistos.any { it.startsWith("DELETE") })
+    }
+
+    @Test fun desenhaRapidoESoCaiNaFilaSePrecisar() = runBlocking {
+        val grande = "x".repeat(3_000)
+        responde = { c, _ -> if ("/prompt/" in c) MockResponse().setHeader("Content-Type", "image/jpeg").setBody(grande) else MockResponse().setResponseCode(500) }
+        desenhista.desenhar("a red cat", null) {}.let { assertEquals("Pollinations", it.por); assertEquals(3_000, it.imagem.size) }
+        assertFalse("sem o dono deixar, o crédito não é tocado", vistos.any { "/image/" in it })
+        responde = { c, _ -> when { "/prompt/" in c -> MockResponse().setResponseCode(429); "async" in c -> MockResponse().setResponseCode(202).setBody("""{"id":"abc"}"""); "check" in c -> MockResponse().setBody("""{"done":true,"is_possible":true}"""); else -> MockResponse().setBody("""{"generations":[{"img":"AAAA","censored":false}]}""") } }
+        assertEquals("AI Horde", desenhista.desenhar("a red cat", null) {}.por)
     }
 
     @Test fun imagemBloqueadaOuImpossivelViraFalhaELiberaAFila() = runBlocking {

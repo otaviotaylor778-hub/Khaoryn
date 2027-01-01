@@ -44,4 +44,22 @@ class OrdensTest {
     @Test fun sabeQuandoVaiFundo() {
         assertTrue(Escolha.dificil("pense bem antes de responder: compro ou alugo?")); assertFalse(Escolha.dificil("compare maçã e pera")); assertTrue(Escolha.dificil("Analise as vantagens e desvantagens de abrir uma loja de roupas no centro da cidade em vez de vender só pela internet, considerando aluguel, estoque e tempo"))
     }
+
+    @Test fun naoInventaHabilidadeDeUmaPalavraSolta() {
+        for (t in listOf("Coringa.", "Certo kakak", "Opa.", "kkkkk", "valeu Khaoryn")) assertFalse(t, Conferencia.cabeCriar(t, false))
+        for (t in listOf("crie uma skill de legenda", "quero uma legenda curta para este vídeo de receita")) assertTrue(t, Conferencia.cabeCriar(t, false))
+        assertFalse(Conferencia.cabeCriar("quero uma legenda curta para este vídeo", true)); assertTrue(Conferencia.cabeCriar("crie um agente de treino", true))
+        for (t in listOf("Certo kakak", "ok valeu", "bom dia Khaoryn", "kkkkkk")) assertTrue(t, Conferencia.conversaFiada(t)); assertFalse(Conferencia.conversaFiada("ok abre o tiktok"))
+        val uso = "cria. Ex.: [[usar: criar_habilidade | Legendas curtas | quando pedir | Escreva…]]"
+        assertTrue(Conferencia.copiou(uso, "Legendas curtas | quando pedir | x", "certo")); assertFalse(Conferencia.copiou(uso, "Legendas curtas | q | x", "crie a skill legendas curtas"))
+    }
+
+    @Test fun codigoDeConfirmacaoNuncaELido() {
+        assertTrue(ai.kouran.pessoal.fora.RegrasDoCarteiro.ehCodigo("Google", "Seu código de verificação é 482 913")); assertTrue(ai.kouran.pessoal.fora.RegrasDoCarteiro.ehCodigo("WhatsApp", "Your code: 123-456"))
+        assertFalse(ai.kouran.pessoal.fora.RegrasDoCarteiro.ehCodigo("Ana", "chego 18h30")); assertFalse(ai.kouran.pessoal.fora.RegrasDoCarteiro.ehCodigo("Ana", "me liga no 71999998888"))
+    }
+
+    @Test fun aVozNaoContinuaLendoTextoTrocado() {
+        assertTrue(ai.kouran.pessoal.voz.Voz.continua("", "x")); assertTrue(ai.kouran.pessoal.voz.Voz.continua("Oi, tudo", "Oi, tudo bem?")); assertFalse(ai.kouran.pessoal.voz.Voz.continua("Oi, tudo", "")); assertFalse(ai.kouran.pessoal.voz.Voz.continua("O cachorro Coringa", "Certo, não fiz nada."))
+    }
 }

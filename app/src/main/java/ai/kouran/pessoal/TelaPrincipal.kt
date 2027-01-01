@@ -86,6 +86,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import ai.kouran.pessoal.fora.Escuta
+import ai.kouran.pessoal.fora.Ouvindo
+import ai.kouran.pessoal.nucleo.Estado
 import ai.kouran.pessoal.fora.Olho
 import ai.kouran.pessoal.tela.TelaEnsinar
 import java.io.IOException
@@ -121,6 +123,7 @@ open class TelaPrincipal : ComponentActivity() {
         if (i?.getBooleanExtra("seguir", false) == true) { i.removeExtra("seguir"); saiu = 0 }
         i?.getLongExtra("conversa", 0)?.takeIf { it > 0 }?.let { pedidoDeFora = it }; i?.removeExtra("conversa")
         i?.getStringExtra("acao")?.takeIf { it.isNotEmpty() }?.let { acaoDeFora = it }; i?.removeExtra("acao")
+        i?.getStringExtra("destino")?.let { d -> destinoDeFora = Destino.entries.firstOrNull { it.name == d && it !in listOf(Destino.CHAMADA, Destino.MEDICAO) } }; i?.removeExtra("destino")
         // Texto ou arquivo compartilhado por outro app.
         if (i?.action == Intent.ACTION_SEND || i?.action == Intent.ACTION_SEND_MULTIPLE || i?.action == Intent.ACTION_PROCESS_TEXT) {
             textoDeFora = (i.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT) ?: i.getCharSequenceExtra(Intent.EXTRA_TEXT))?.toString()?.take(20_000)
@@ -129,6 +132,8 @@ open class TelaPrincipal : ComponentActivity() {
         }
     }
     private var acaoDeFora by mutableStateOf("")
+    /** Uma tela pedida pela janela flutuante ou por um aviso. */
+    private var destinoDeFora by mutableStateOf<Destino?>(null)
     private var textoDeFora by mutableStateOf<String?>(null)
     private var arquivosDeFora by mutableStateOf<List<Uri>>(emptyList())
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); receber(intent) }
@@ -166,7 +171,7 @@ open class TelaPrincipal : ComponentActivity() {
         val fotos = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(4)) { juntar(it) }
         val arquivo = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let { uri -> juntar(listOf(uri)) } }
         val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { tirou -> if (tirou) juntar(listOf(app.gaveta.daCamera())) }
-        val imagem = AcoesDaImagem(app.gaveta, { a -> linha.launch { dizer(withContext(Dispatchers.IO) { try { app.gaveta.salvarNaGaleria(a); "Salva na galeria, na pasta KouranAI." } catch (_: IOException) { "Não consegui salvar a imagem." } }) } },
+        val imagem = AcoesDaImagem(app.gaveta, { a -> linha.launch { dizer(withContext(Dispatchers.IO) { try { app.gaveta.salvarNaGaleria(a); "Salva na galeria, na pasta Khaoryn." } catch (_: IOException) { "Não consegui salvar a imagem." } }) } },
             { a -> startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("image/jpeg").putExtra(Intent.EXTRA_STREAM, app.gaveta.endereco(a)).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), null)) },
             { link -> try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link))) } catch (_: ActivityNotFoundException) { dizer("Nenhum navegador instalado.") } },
             { origem -> try { when (origem) {
@@ -183,6 +188,12 @@ open class TelaPrincipal : ComponentActivity() {
             val acao = acaoDeFora; acaoDeFora = ""
             if (acao == "falar" || acao == "ligar") { if (!temQuem) destino = Destino.MODELOS else if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) falar(acao == "ligar") else { querLigar = acao == "ligar"; pedirMicrofone.launch(Manifest.permission.RECORD_AUDIO) } }
         }
+        LaunchedEffect(destinoDeFora) { destinoDeFora?.let { destino = it; destinoDeFora = null } }
+        // Chamado pelo nome com o app aberto: ele vem para a conversa e mostra que está ouvindo.
+        val deFora by Escuta.estado.collectAsState()
+        val ouvindoONome = deFora == Ouvindo.PEDIDO || deFora == Ouvindo.CONVERSANDO
+        LaunchedEffect(deFora) { if (deFora == Ouvindo.PEDIDO && destino != Destino.CHAMADA && destino != Destino.INICIO) destino = Destino.INICIO }
+        val humor = if (ouvindoONome) Estado.OUVINDO else if (deFora == Ouvindo.ENTENDENDO && !tela.ocupado) Estado.PENSANDO else voz.nucleo ?: tela.estado
         var antigas by remember { mutableStateOf(false) }
         fun fecharMenu() { linha.launch { menu.close() } }
         BackHandler(destino != Destino.INICIO && destino != Destino.MEDICAO) { if (destino == Destino.CHAMADA) app.chamada.desligar(); destino = if (destino == Destino.ENSINAR) Destino.FORA else if (destino == Destino.APARELHO || destino == Destino.FORA || destino == Destino.GUARDA || destino == Destino.VOZES || destino == Destino.PERSONALIZAR) Destino.AJUSTES else Destino.INICIO }
@@ -194,7 +205,7 @@ open class TelaPrincipal : ComponentActivity() {
                     Menu(nome, conversas, tela.conversa, AcoesDoMenu(::fecharMenu, { app.cerebro.nova(); fecharMenu() }, { app.cerebro.abrir(it); fecharMenu() }, app.cerebro::atualizarLista, { app.cerebro.fixar(it.id, !it.fixada) },
                         { c, titulo -> app.cerebro.renomear(c.id, titulo) }, { app.cerebro.apagar(it.id) }, { destino = it; fecharMenu() }))
                 }, drawerState = menu, scrimColor = Cores.fundo.copy(alpha = .7f)) {
-                    TelaInicio(tela.copy(estado = voz.nucleo ?: tela.estado), anexos, rascunho, ajudantes.firstOrNull { it.id == tela.agente }?.let { "${it.nome} · $modelo" } ?: modelo, temQuem, voz, lendo, { antigas = it }, AcoesDaConversa(imagem,
+                    TelaInicio(tela.copy(estado = humor), anexos, rascunho, ajudantes.firstOrNull { it.id == tela.agente }?.let { "${it.nome} · $modelo" } ?: modelo, temQuem, voz, lendo, { antigas = it }, AcoesDaConversa(imagem,
                         { if (!temQuem) { rascunho.edit { append(it) }; destino = Destino.MODELOS } else { app.voz.calar(); app.cerebro.enviar(it, anexos.toList()); anexos.clear(); if (app.guardado.leitura == Leitura.SEMPRE) app.voz.acompanhar() } }, { app.voz.calar(); app.cerebro.parar() }, app.cerebro::refazer, app.cerebro::corrigir, { app.cerebro.renomear(tela.conversa, it) },
                         app.cerebro::digitando, ::copiar, ::enviar, { linha.launch { menu.open() } }, { destino = Destino.MODELOS }, app.cerebro::nova,
                         { if (!temQuem) destino = Destino.MODELOS else if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) falar(false) else { querLigar = false; pedirMicrofone.launch(Manifest.permission.RECORD_AUDIO) } },
@@ -215,8 +226,9 @@ open class TelaPrincipal : ComponentActivity() {
                 Destino.MEDICAO -> Medicao(this@TelaPrincipal) { resultado -> resultado?.let { app.guardado.medicao = it }; destino = Destino.APARELHO }
             }
             // Por cima de todas as telas, para poder chegar a qualquer canto delas.
-            if (destino != Destino.CHAMADA && destino != Destino.MEDICAO && destino != Destino.PERSONALIZAR)
-                Companheiro(voz.nucleo ?: tela.estado, destino == Destino.INICIO && !menu.isOpen && (tela.mensagens.isNotEmpty() || tela.ocupado), antigas, Sinais.agito)
+            // Com o menu aberto, ou a caminho de abrir, nada aparece por cima dele.
+            if (!(destino == Destino.INICIO && (menu.isOpen || menu.targetValue == DrawerValue.Open)) && destino != Destino.CHAMADA && destino != Destino.MEDICAO && destino != Destino.PERSONALIZAR)
+                Companheiro(humor, destino == Destino.INICIO && (tela.mensagens.isNotEmpty() || tela.ocupado), antigas, Sinais.agito)
         }
     }
 
@@ -244,9 +256,9 @@ open class TelaPrincipal : ComponentActivity() {
             linha.launch {
                 verificacao = try {
                     val conta = app.modelos.ligar(servico, chave) { feitos, total -> verificacao = verificacao.copy(feitos = feitos, total = total) }
-                    val bons = conta.modelos.count { it.situacao == Situacao.FUNCIONA }
+                    val bons = conta.modelos.count { it.situacao == Situacao.FUNCIONA && !it.credito }
                     val pagos = conta.modelos.count { it.situacao == Situacao.PAGO }
-                    Verificacao(avisar = true, texto = if (bons > 0) "${servico.nome}: $bons modelos grátis funcionam." else if (pagos == conta.modelos.size) "${servico.nome}: a chave entrou, mas este serviço cobra por todos os modelos. Eu não uso nenhum sozinho. Para usar um, toque nele na lista."
+                    Verificacao(avisar = true, texto = if (bons > 0) "${servico.nome}: $bons modelos grátis funcionam." + (conta.modelos.count { it.situacao == Situacao.FUNCIONA && it.credito }.let { n -> if (n == 0) "" else " Mais $n usam o crédito grátis do serviço: toque em um para escolher, ou ligue o crédito no cartão dele." }) else if (pagos == conta.modelos.size) "${servico.nome}: a chave entrou, mas este serviço cobra por todos os modelos. Eu não uso nenhum sozinho. Para usar um, toque nele na lista."
                         else "${servico.nome}: a chave entrou, mas nenhum modelo grátis respondeu agora. Toque em “Testar de novo” mais tarde.")
                 } catch (parou: CancellationException) { throw parou
                 } catch (falha: Falha) { Verificacao(avisar = true, entrou = false, tecnico = falha.tecnico.replace(chave, "…").take(180), texto = "${servico.nome}: " + if (falha.motivo == Motivo.CHAVE) "o serviço recusou a chave. Crie outra em ${servico.pegarEm.ifEmpty { "sua conta" }} e copie inteira." else falha.motivo.explicacao)
@@ -260,10 +272,10 @@ open class TelaPrincipal : ComponentActivity() {
             if (chave.length < 8) verificacao = Verificacao(avisar = true, entrou = false, texto = "Não há uma chave copiada. Copie a chave no site do serviço e volte aqui.")
             else if (servico == null) verificacao = Verificacao(semServico = chave) else ligar(servico, chave)
         }, { conta -> ligar(Servico.de(conta.servico) ?: Servico.informado(conta.endereco, true) ?: return@TelaModelos, conta.chave) }, { app.modelos.remover(it) },
-            { getSystemService(ClipboardManager::class.java).primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(this)?.toString().orEmpty() }, ::ligar, { verificacao = verificacao.copy(avisar = false, semServico = "") }) { conta, m -> app.modelos.fixar(conta, m) }
+            { getSystemService(ClipboardManager::class.java).primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(this)?.toString().orEmpty() }, ::ligar, { verificacao = verificacao.copy(avisar = false, semServico = "") }, { c, sim -> app.modelos.usarCredito(c, sim) }) { conta, m -> app.modelos.fixar(conta, m) }
     }
 
-    private fun copiar(texto: String) = getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("KouranAI", texto))
+    private fun copiar(texto: String) = getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Khaoryn", texto))
 
     private fun enviar(texto: String) = startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, texto), null))
 

@@ -52,7 +52,7 @@ fun TelaAjustes(nome: String, guardarNome: (String) -> Unit, modelo: String, gua
         Cabecalho("Configurações", voltar)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp), Arrangement.spacedBy(16.dp), Alignment.CenterHorizontally) {
             Cartao("Seu perfil") {
-                Text("Como o KouranAI deve te chamar. O nome vai junto das perguntas para o modelo que responde.", color = Cores.suave, fontSize = 15.sp, lineHeight = 21.sp)
+                Text("Como o Khaoryn deve te chamar. O nome vai junto das perguntas para o modelo que responde.", color = Cores.suave, fontSize = 15.sp, lineHeight = 21.sp)
                 OutlinedTextField(campo, Modifier.fillMaxWidth(), label = { Text("Seu nome") }, lineLimits = TextFieldLineLimits.SingleLine, inputTransformation = InputTransformation.maxLength(40),
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words))
                 Button({ guardarNome(campo.text.toString().trim()); salvo = true }, Modifier.fillMaxWidth().heightIn(min = 50.dp)) { Text(if (salvo) "Nome guardado" else "Guardar nome") }
@@ -74,7 +74,7 @@ fun TelaAjustes(nome: String, guardarNome: (String) -> Unit, modelo: String, gua
                 LinhaDeMenu(Icones.chave, "Proteção e cópia", "Tranca, cópia de segurança e apagar tudo") { ir(Destino.GUARDA) }
                 LinhaDeMenu(Icones.celular, "Este aparelho", "Medições e diagnóstico") { ir(Destino.APARELHO) }
             }
-            Text("KouranAI ${BuildConfig.VERSION_NAME}. Conversas e chaves ficam só neste celular.", color = Cores.suave, fontSize = 13.sp)
+            Text("Khaoryn ${BuildConfig.VERSION_NAME}. Conversas e chaves ficam só neste celular.", color = Cores.suave, fontSize = 13.sp)
         }
     }
 }
@@ -90,7 +90,7 @@ private fun CartaoDaVoz(guardado: Guardado, falante: Falante) = Cartao("Voz") {
     Text("Ler as respostas em voz alta", color = Cores.suave, fontSize = 15.sp)
     Leitura.entries.forEach { l -> Opcao(l.nome, "", l == leitura) { leitura = l; guardado.leitura = l } }
     Text("Voz", color = Cores.suave, fontSize = 15.sp)
-    vozes?.forEachIndexed { i, v -> Opcao(v.nome, "", v.id == escolhida || escolhida.isEmpty() && i == 0) { escolhida = v.id; guardado.voz = v.id; falante.ler(-2, "Olá! Eu sou o KouranAI. Esta é a minha voz.") } }
+    vozes?.forEachIndexed { i, v -> Opcao(v.nome, "", v.id == escolhida || escolhida.isEmpty() && i == 0) { escolhida = v.id; guardado.voz = v.id; falante.ler(-2, "Olá! Eu sou o Khaoryn. Esta é a minha voz.") } }
     if (vozes?.isEmpty() == true) Text("Nenhuma voz em português instalada neste celular.", color = Cores.suave, fontSize = 14.sp)
     if (erro.isNotEmpty()) Text(erro, color = Cores.perigo, fontSize = 14.sp)
     Text("Velocidade", color = Cores.suave, fontSize = 15.sp)

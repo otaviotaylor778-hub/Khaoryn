@@ -43,6 +43,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.Slider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableFloatStateOf
+import ai.kouran.pessoal.fora.Carteiro
 import ai.kouran.pessoal.fora.Escuta
 import ai.kouran.pessoal.fora.Ouvindo
 import kotlinx.coroutines.delay
@@ -76,33 +77,49 @@ fun TelaFora(guardado: Guardado, ensinar: () -> Unit, voltar: () -> Unit) {
                 val pedir = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { deu -> if (deu) ensinar() }
                 fun aprender() { if (contexto.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) ensinar() else pedir.launch(Manifest.permission.RECORD_AUDIO) }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Atender quando eu disser “KouranAI”", Modifier.weight(1f), Cores.branco, fontSize = 18.sp, lineHeight = 23.sp)
+                    Text("Atender quando eu disser “Khaoryn”", Modifier.weight(1f), Cores.branco, fontSize = 18.sp, lineHeight = 23.sp)
                     Switch(escuta && sabe, { sim -> if (sim && !sabe) { guardado.escuta = true; aprender() } else { escuta = sim; guardado.escuta = sim; if (sim) Escuta.ligar(contexto) else Escuta.desligar(contexto) } }, Modifier.semantics { contentDescription = "Ativação por voz" })
                 }
-                Text("Com qualquer app aberto, diga “KouranAI, analise isso pra mim” ou “venha, KouranAI”. Diga “já chega” e ele some, mas continua esperando.", color = Cores.suave, fontSize = 15.sp, lineHeight = 21.sp)
+                Text("Com qualquer app aberto, diga “Khaoryn, analise isso pra mim” ou “venha, Khaoryn”. Ele vibra quando ouve você. Diga “já chega” e ele some, mas continua esperando.", color = Cores.suave, fontSize = 15.sp, lineHeight = 21.sp)
                 if (escuta && sabe) Text(if (ouvindo == Ouvindo.DESLIGADA) "Esperando o microfone ficar livre." else "Escutando agora.", color = Cores.lavanda, fontSize = 14.sp)
                 if (escuta && sabe && !podeFlutuar) Text("Para a janela aparecer, falta permitir “Aparecer sobre outros apps”: ligue o núcleo flutuante acima.", color = Cores.perigo, fontSize = 14.sp, lineHeight = 19.sp)
+                if (Escuta.ensinoAntigo(contexto)) Text("O nome mudou e o meu ouvido é novo: ensine a sua voz mais uma vez para eu voltar a atender.", color = Cores.violeta, fontSize = 15.sp, lineHeight = 21.sp)
+                val ultima by Escuta.ultima.collectAsState()
+                if (ultima > 0) Text("Ouvi você chamar às " + android.text.format.DateFormat.format("HH:mm:ss", ultima) + ".", color = Cores.lavanda, fontSize = 14.sp)
                 Button({ aprender() }, Modifier.fillMaxWidth().heightIn(min = 50.dp)) { Text(if (sabe) "Ensinar de novo" else "Ensinar a minha voz") }
                 if (sabe) {
                     Text("Sensibilidade", color = Cores.branco, fontSize = 15.sp)
-                    Slider(fino, { fino = it }, Modifier.semantics { contentDescription = "Sensibilidade" }, valueRange = -.6f..1f, onValueChangeFinished = { guardado.ouvidoFino = fino; Escuta.desligar(contexto) })
+                    Slider(fino, { fino = it }, Modifier.semantics { contentDescription = "Sensibilidade" }, valueRange = -.1f..0.12f, onValueChangeFinished = { guardado.ouvidoFino = fino; Escuta.desligar(contexto) })
                     Text("Para a direita ele atende mais fácil, mas pode aparecer sem ser chamado.", color = Cores.suave, fontSize = 13.sp, lineHeight = 18.sp)
                 }
-                Text("Até ouvir o nome, o som é comparado dentro do celular e jogado fora: nada é gravado nem enviado. O Android mostra o sinal verde do microfone e uma notificação o tempo todo, e isso gasta um pouco mais de bateria. Depois de reiniciar o celular, abra o KouranAI uma vez para voltar a escutar.", color = Cores.suave, fontSize = 14.sp, lineHeight = 20.sp)
+                Text("Até ouvir o nome, o som é comparado dentro do celular e jogado fora: nada é gravado nem enviado. O Android mostra o sinal verde do microfone e uma notificação o tempo todo, e isso gasta um pouco mais de bateria. Depois de reiniciar o celular, abra o Khaoryn uma vez para voltar a escutar.", color = Cores.suave, fontSize = 14.sp, lineHeight = 20.sp)
+                Text("Se ele parar de atender depois de um tempo, o Xiaomi fechou a escuta: nos ajustes do app, ponha a Economia de bateria em “Sem restrições” e ligue o Início automático.", color = Cores.suave, fontSize = 14.sp, lineHeight = 20.sp)
+                TextButton({ contexto.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", contexto.packageName, null))) }) { Text("Abrir ajustes do app", color = Cores.lavanda) }
             }
             Cartao("Ler a tela e tocar nela") {
-                Text(if (olha) "Ligado. Peça, por exemplo, “resuma o que está na tela” ou “toque em Pesquisar”." else "Desligado. Com isto, você pede em conversa e o KouranAI lê o app aberto ou toca nele.", color = Cores.branco, fontSize = 15.sp, lineHeight = 21.sp)
+                Text(if (olha) "Ligado. Peça, por exemplo, “resuma o que está na tela” ou “toque em Pesquisar”." else "Desligado. Com isto, você pede em conversa e o Khaoryn lê o app aberto ou toca nele.", color = Cores.branco, fontSize = 15.sp, lineHeight = 21.sp)
                 Text("O texto da tela vai para o modelo que responde. Apps de banco e telas com senha nunca são lidos. Antes de enviar, comprar, apagar ou autorizar algo, ele pergunta. Nada é acompanhado sozinho.", color = Cores.suave, fontSize = 14.sp, lineHeight = 20.sp)
                 Button({ contexto.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }, Modifier.fillMaxWidth().heightIn(min = 50.dp)) { Text(if (olha) "Desligar nos ajustes do Android" else "Ligar nos ajustes do Android") }
                 if (!olha) Text("Se o Android disser que a opção é restrita, abra os ajustes do app, toque nos três pontos e escolha “Permitir configurações restritas”.", color = Cores.suave, fontSize = 13.sp, lineHeight = 18.sp)
                 if (!olha) TextButton({ contexto.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", contexto.packageName, null))) }) { Text("Abrir ajustes do app", color = Cores.lavanda) }
+            }
+            Cartao("Notificações") {
+                var le by remember { mutableStateOf(Carteiro.ligado(contexto)) }; var conta by remember { mutableStateOf(guardado.contar) }
+                LaunchedEffect(Unit) { while (true) { delay(1_500); le = Carteiro.ligado(contexto) } }
+                Text(if (le) "Ligado. Peça “o que chegou?”, “quem me mandou mensagem?” ou “responda a Ana que já vou”." else "Desligado. Com isto, ele vê as notificações que estão na tela e responde mensagens sem abrir o app.", color = Cores.branco, fontSize = 15.sp, lineHeight = 21.sp)
+                Text("Só quando você pede. O texto vai para o modelo que responde e não fica guardado à parte. Avisos de banco e códigos de confirmação nunca são lidos.", color = Cores.suave, fontSize = 14.sp, lineHeight = 20.sp)
+                Button({ contexto.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }, Modifier.fillMaxWidth().heightIn(min = 50.dp)) { Text(if (le) "Desligar notificações no Android" else "Ligar notificações no Android") }
+                if (le) Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) { Text("Me contar quando chegar mensagem", color = Cores.branco, fontSize = 16.sp); Text("Com o celular destrancado, a janela abre com quem mandou e o texto. Aí é só dizer o que responder.", color = Cores.suave, fontSize = 14.sp, lineHeight = 19.sp) }
+                    Switch(conta, { conta = it; guardado.contar = it }, Modifier.semantics { contentDescription = "Me contar quando chegar mensagem" })
+                }
             }
             Cartao("Widget") {
                 Text("Escrever, falar ou ligar direto da tela inicial. O mesmo atalho existe nas configurações rápidas do Android.", color = Cores.suave, fontSize = 15.sp, lineHeight = 21.sp)
                 val gerente = remember { AppWidgetManager.getInstance(contexto) }
                 if (gerente.isRequestPinAppWidgetSupported) Button({ gerente.requestPinAppWidget(ComponentName(contexto, Widget::class.java), null, null) }, Modifier.fillMaxWidth().heightIn(min = 50.dp)) { Text("Pôr na tela inicial") }
             }
-            Text("Em outros apps, selecione um texto ou use Compartilhar para mandar ao KouranAI.", color = Cores.suave, fontSize = 14.sp, lineHeight = 20.sp)
+            Text("Em outros apps, selecione um texto ou use Compartilhar para mandar ao Khaoryn.", color = Cores.suave, fontSize = 14.sp, lineHeight = 20.sp)
         }
     }
 }

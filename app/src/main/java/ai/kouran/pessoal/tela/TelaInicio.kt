@@ -130,7 +130,7 @@ fun TelaInicio(tela: Tela, anexos: List<Anexo>, rascunho: TextFieldState, modelo
                     Icon(Icones.abaixo, null, Modifier.size(13.dp), Cores.suave)
                 }
             }
-            BotaoRedondo(Icones.telefone, "Ligar para o KouranAI", aoTocar = acoes.ligar)
+            BotaoRedondo(Icones.telefone, "Ligar para o Khaoryn", aoTocar = acoes.ligar)
             if (comecou) BotaoRedondo(Icones.mais, "Nova conversa", aoTocar = acoes.nova)
         }
         Box(Modifier.weight(1f)) {
@@ -261,7 +261,7 @@ private fun Resposta(m: Mensagem, ultima: Boolean, lendo: Boolean, acoes: AcoesD
     }
 }
 
-/** Fala do KouranAI. O núcleo não mora mais aqui: ele passeia por cima da conversa, no Companheiro. */
+/** Fala do Khaoryn. O núcleo não mora mais aqui: ele passeia por cima da conversa, no Companheiro. */
 @Composable
 private fun Balao(modifier: Modifier = Modifier, conteudo: @Composable () -> Unit) = Box(Modifier.fillMaxWidth().padding(end = 20.dp)) {
     val forma = RoundedCornerShape(6.dp, 20.dp, 20.dp, 20.dp)
@@ -290,7 +290,7 @@ private fun Escrita(rascunho: TextFieldState, anexos: List<Anexo>, ocupado: Bool
         BasicTextField(
             rascunho, Modifier.weight(1f).heightIn(min = 48.dp).padding(vertical = 13.dp).focusRequester(foco).semantics { contentDescription = "Mensagem" }, textStyle = TextStyle(Cores.branco, 16.sp, lineHeight = 22.sp),
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences), lineLimits = TextFieldLineLimits.MultiLine(1, 6), cursorBrush = SolidColor(Cores.violeta),
-            decorator = { campo -> Box { if (rascunho.text.isEmpty()) Text("Pergunte ao KouranAI…", color = Cores.suave, fontSize = 16.sp); campo() } },
+            decorator = { campo -> Box { if (rascunho.text.isEmpty()) Text("Pergunte ao Khaoryn…", color = Cores.suave, fontSize = 16.sp); campo() } },
         )
         if (ocupado) BotaoRedondo(Icones.parar, "Parar resposta", aceso = true, aoTocar = acoes.parar)
         else if (rascunho.text.isBlank() && anexos.isEmpty()) BotaoRedondo(Icones.microfone, "Perguntar por voz", aceso = true, aoTocar = acoes.ouvir)

@@ -22,7 +22,7 @@ class LacreTest {
         assertEquals("Senha errada.", recusa(c, "outra senha".toCharArray()))
         assertEquals("A cópia está estragada.", recusa(c.copyOf().also { it[c.size - 40] = (it[c.size - 40] + 1).toByte() }))
         assertEquals("cortar no fim de um pedaço também é percebido", "A cópia está incompleta.", recusa(c.copyOf(15 + 4 + 16 + 8 + 2 * (5 + (1 shl 20) + 16))))
-        assertEquals("Este arquivo não é uma cópia do KouranAI.", recusa(ByteArray(500)))
+        assertEquals("Este arquivo não é uma cópia do Khaoryn.", recusa(ByteArray(500)))
     }
 
     @Test fun oConteudoNaoAparece() = assertFalse("segredo" in String(fechar("o segredo está aqui".toByteArray()), Charsets.ISO_8859_1))

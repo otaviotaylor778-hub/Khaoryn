@@ -47,7 +47,7 @@ class ModelosDoCelular(private val contexto: Context, private val motor: MotorLo
         val livre = StatFs(pasta.path).availableBytes
         if (livre < p.tamanho + 1_500_000_000) { dizer(p, Baixando(texto = "Falta espaço: libere ${"%.1f".format((p.tamanho + 1_500_000_000 - livre) / 1e9)} GB.")); return }
         chegando(p).delete()
-        val numero = gerente.enqueue(DownloadManager.Request(Uri.parse(p.url)).setTitle(p.nome).setDescription("Modelo do KouranAI").setAllowedOverMetered(!soWifi).setAllowedOverRoaming(false)
+        val numero = gerente.enqueue(DownloadManager.Request(Uri.parse(p.url)).setTitle(p.nome).setDescription("Modelo do Khaoryn").setAllowedOverMetered(!soWifi).setAllowedOverRoaming(false)
             .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE).setDestinationInExternalFilesDir(contexto, null, "modelos/${p.id}.baixando"))
         anotado.edit().putLong(p.id, numero).apply()
         vigiar(p)

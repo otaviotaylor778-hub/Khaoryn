@@ -117,7 +117,7 @@ class Gaveta(private val contexto: Context) {
     fun salvarNaGaleria(a: Anexo) {
         val quem = contexto.contentResolver
         val destino = quem.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, ContentValues().apply {
-            put(MediaStore.Images.Media.DISPLAY_NAME, "KouranAI-${a.onde}"); put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg"); put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/KouranAI")
+            put(MediaStore.Images.Media.DISPLAY_NAME, "Khaoryn-${a.onde}"); put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg"); put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/Khaoryn")
         }) ?: throw NaoAbriu("A galeria não aceitou a imagem.")
         quem.openOutputStream(destino)?.use { s -> arquivo(a).inputStream().use { it.copyTo(s) } } ?: throw NaoAbriu("A galeria não aceitou a imagem.")
     }

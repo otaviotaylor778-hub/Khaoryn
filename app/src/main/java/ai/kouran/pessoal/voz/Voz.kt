@@ -110,16 +110,20 @@ class Voz(private val contexto: Context, private val cerebro: Cerebro, private v
         acompanhando = linha.launch {
             val conversa = cerebro.tela.value.conversa
             var leitura: Falante.Leitura? = null
+            var lido = ""
             var acabou = false
             cerebro.tela.takeWhile { !acabou }.collect { tela ->
                 if (conversa != 0L && tela.conversa != conversa) { falante.parar(); acabou = true; return@collect }
                 if (tela.ocupado) {
                     val escrito = tela.escrevendo.orEmpty()
+                    // O texto mudou ou foi trocado por outro: a voz não continua lendo o que já saiu da tela.
+                    if (leitura != null && !continua(lido, escrito)) { falante.parar(); leitura = null }
+                    lido = escrito
                     if (escrito.isNotBlank()) (leitura ?: falante.comecar(AGORA).also { leitura = it }).texto(escrito, false)
                 } else {
                     acabou = true
                     val ultima = tela.mensagens.lastOrNull()
-                    if (ultima?.papel == "assistant" && tela.estado != Estado.CANCELADO) (leitura ?: falante.comecar(AGORA)).texto(ultima.texto, true) else falante.parar()
+                    if (ultima?.papel == "assistant" && tela.estado != Estado.CANCELADO) (leitura?.takeIf { continua(lido, ultima.texto) } ?: falante.comecar(AGORA)).texto(ultima.texto, true) else falante.parar()
                 }
             }
         }
@@ -128,5 +132,6 @@ class Voz(private val contexto: Context, private val cerebro: Cerebro, private v
     fun ler(id: Long, texto: String) { if (falante.falando.value == id) falante.parar() else falante.ler(id, texto) }
     fun calar() { acompanhando?.cancel(); falante.parar() }
 
-    companion object { /** Marca a resposta que está chegando, que ainda não tem número. */ const val AGORA = -1L }
+    companion object { /** Marca a resposta que está chegando, que ainda não tem número. */ const val AGORA = -1L
+        fun continua(lido: String, novo: String) = lido.isEmpty() || novo.isNotBlank() && novo.startsWith(lido.take(40).trimEnd()) }
 }

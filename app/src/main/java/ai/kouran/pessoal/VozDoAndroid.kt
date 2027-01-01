@@ -32,7 +32,7 @@ object VozDoAndroid {
                 override fun onError(utteranceId: String?) { falhou = true; fim.countDown() }
             })
             val antes = System.nanoTime()
-            fala.synthesizeToFile("Olá! Eu sou o KouranAI e esta é a minha voz.", Bundle(), arquivo, "teste")
+            fala.synthesizeToFile(Chamado.falar("Olá! Eu sou o Khaoryn e esta é a minha voz."), Bundle(), arquivo, "teste")
             val acabou = fim.await(20, TimeUnit.SECONDS)
             val tempo = (System.nanoTime() - antes) / 1_000_000
             val tamanho = arquivo.length()

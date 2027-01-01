@@ -28,7 +28,7 @@ enum class Fase(val nome: String, val nucleo: Estado) {
 
 data class EstadoDaChamada(val fase: Fase = Fase.FIM, val mudo: Boolean = false, val alto: Boolean = true, val inicio: Long = 0, val voce: String = "", val aviso: String = "")
 
-/** Uma ligação com o KouranAI: ele ouve, responde falando e para quando a pessoa fala por cima. */
+/** Uma ligação com o Khaoryn: ele ouve, responde falando e para quando a pessoa fala por cima. */
 class Chamada(private val contexto: Context, private val cerebro: Cerebro, private val modelos: Modelos, private val falante: Falante) {
     private val linha = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val agora = MutableStateFlow(EstadoDaChamada())
@@ -151,15 +151,17 @@ class Chamada(private val contexto: Context, private val cerebro: Cerebro, priva
         agora.update { it.copy(voce = texto, aviso = "") }
         cerebro.enviar(texto)
         var leitura: Falante.Leitura? = null
+        var lido = ""
         cerebro.tela.first { tela ->
             val escrito = tela.escrevendo.orEmpty()
+            if (tela.ocupado) { if (leitura != null && !Voz.continua(lido, escrito)) { falante.parar(); leitura = null }; lido = escrito }
             if (tela.ocupado && escrito.isNotBlank()) (leitura ?: comecarAFalar().also { leitura = it }).texto(escrito, false)
             !tela.ocupado
         }
         val tela = cerebro.tela.value
         val ultima = tela.mensagens.lastOrNull()
         if (tela.aviso != null) return avisar(tela.aviso.texto)
-        if (ultima?.papel == "assistant") (leitura ?: comecarAFalar()).texto(ultima.texto, true)
+        if (ultima?.papel == "assistant") (leitura?.takeIf { Voz.continua(lido, ultima.texto) } ?: comecarAFalar()).texto(ultima.texto, true)
         falante.falando.first { it == 0L }
         falante.aviso.value.takeIf { it.isNotEmpty() }?.let { a -> agora.update { it.copy(aviso = a) } }
         delay(200)

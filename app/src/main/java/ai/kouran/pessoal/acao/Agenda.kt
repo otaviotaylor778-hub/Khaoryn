@@ -35,7 +35,7 @@ import kotlinx.coroutines.withContext
 import java.time.LocalDateTime
 import java.time.ZoneId
 
-/** Um lembrete avisa com o texto. Uma rotina faz o pedido ao KouranAI na hora marcada e avisa com a resposta. */
+/** Um lembrete avisa com o texto. Uma rotina faz o pedido ao Khaoryn na hora marcada e avisa com a resposta. */
 data class Marcado(val id: Long, val rotina: Boolean, val texto: String, val quando: Quando, val ligado: Boolean = true)
 
 /** Guarda e dispara lembretes e rotinas, mesmo com o app fechado e depois de reiniciar o celular. */
@@ -140,5 +140,7 @@ object Avisos {
         if (pode(contexto)) gerente(contexto).notify(m.id.toInt(), base(contexto, "lembretes", m.id, "Lembrete", m.texto, 0).setCategory(Notification.CATEGORY_REMINDER).addAction(botao("Feito", "feito")).addAction(botao("Daqui a 10 min", "adiar")).build())
     }
     fun rotina(contexto: Context, id: Long, titulo: String, resposta: String, conversa: Long) { if (pode(contexto)) gerente(contexto).notify(id.toInt(), base(contexto, "rotinas", id, titulo, resposta, conversa).build()) }
+    /** Sem a permissão de aparecer por cima, o sinal de que ele ouviu é um aviso. */
+    fun ouvi(contexto: Context) { if (pode(contexto)) gerente(contexto).notify(900_001, base(contexto, "lembretes", 900_001, "Ouvi você, pode falar", "Para eu aparecer na tela, permita “Aparecer sobre outros apps” em Fora do app.", 0).setTimeoutAfter(8_000).build()) }
     fun tirar(contexto: Context, id: Long) = contexto.getSystemService(NotificationManager::class.java).cancel(id.toInt())
 }

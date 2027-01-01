@@ -110,7 +110,7 @@ fun TelaChamada(estado: EstadoDaChamada, frase: String, modelo: String, chamada:
                 if (estado.aviso.isNotEmpty()) Text(estado.aviso, color = Cores.branco, fontSize = 16.sp, lineHeight = 22.sp)
                 else {
                     if (estado.voce.isNotEmpty()) Linha("Você", estado.voce, Cores.suave, 2)
-                    Linha("KouranAI", frase.ifEmpty { if (estado.voce.isEmpty()) "Pode falar. Toque no núcleo para me interromper." else "…" }, Cores.branco, 3)
+                    Linha("Khaoryn", frase.ifEmpty { if (estado.voce.isEmpty()) "Pode falar. Toque no núcleo para me interromper." else "…" }, Cores.branco, 3)
                 }
             }
             Row(Modifier.fillMaxWidth().padding(bottom = 14.dp), Arrangement.spacedBy(8.dp)) {

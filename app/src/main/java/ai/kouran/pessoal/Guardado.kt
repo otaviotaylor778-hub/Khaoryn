@@ -24,7 +24,7 @@ class Guardado(contexto: Context) {
         get() = dados.getString("nome", "").orEmpty()
         set(texto) = dados.edit { putString("nome", texto) }
 
-    /** Como o KouranAI deve falar, nas palavras do dono. */
+    /** Como o Khaoryn deve falar, nas palavras do dono. */
     var jeito
         get() = dados.getString("jeito", "").orEmpty()
         set(texto) = dados.edit { putString("jeito", texto) }
@@ -84,14 +84,18 @@ class Guardado(contexto: Context) {
     var janelaA
         get() = dados.getInt("janelaA", 0)
         set(v) = dados.edit { putInt("janelaA", v) }
-    /** Ficar esperando o nome "KouranAI". Nasce desligado. */
+    /** Ficar esperando o nome "Khaoryn". Nasce desligado. */
     var escuta
         get() = dados.getBoolean("escuta", false)
         set(sim) = dados.edit { putBoolean("escuta", sim) }
-    /** De -0,6 (mais rígido) a 0,6 (atende mais fácil). */
+    /** De -0,1 (mais rígido) a 0,12 (atende mais fácil). */
     var ouvidoFino
-        get() = dados.getFloat("ouvidoFino", 0f)
-        set(v) = dados.edit { putFloat("ouvidoFino", v) }
+        get() = dados.getFloat("ouvidoFino2", 0f)
+        set(v) = dados.edit { putFloat("ouvidoFino2", v) }
+    /** Abrir a janela e contar quando uma pessoa manda mensagem. Nasce desligado. */
+    var contar
+        get() = dados.getBoolean("contar", false)
+        set(sim) = dados.edit { putBoolean("contar", sim) }
     var flutuanteX
         get() = dados.getInt("flutuanteX", 0)
         set(v) = dados.edit { putInt("flutuanteX", v) }

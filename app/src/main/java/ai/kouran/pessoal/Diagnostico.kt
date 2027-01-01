@@ -42,7 +42,7 @@ object Diagnostico {
     }
 
     fun texto(linhas: List<Pair<String, String>>, encerramentos: List<String>, falha: String?) = buildString {
-        appendLine("Diagnóstico do KouranAI")
+        appendLine("Diagnóstico do Khaoryn")
         linhas.forEach { (nome, valor) -> appendLine("$nome: $valor") }
         appendLine("Quedas recentes: " + if (encerramentos.isEmpty()) "nenhuma" else "")
         encerramentos.forEach { appendLine("- $it") }

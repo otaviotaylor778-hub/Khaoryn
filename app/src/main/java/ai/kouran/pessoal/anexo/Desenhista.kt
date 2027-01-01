@@ -18,11 +18,15 @@ import org.json.JSONObject
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 
+/** {@code por} é quem desenhou. */
+class Desenho(val imagem: ByteArray, val por: String)
+
 /**
- * Cria imagens no AI Horde: computadores de voluntários, de graça, com fila. O pedido fica visível para quem executa,
+ * Cria imagens. Primeiro o Pollinations, que responde em segundos; se ele não puder, o AI Horde: computadores de voluntários, de graça, com fila. O pedido fica visível para quem executa,
  * por isso o app avisa e nunca manda para lá nada além da descrição da imagem.
  */
-class Desenhista(private val endereco: String = "https://aihorde.net/api/v2", base: OkHttpClient = Cliente.padrao, private val passo: Long = 4_000) {
+class Desenhista(private val endereco: String = "https://aihorde.net/api/v2", base: OkHttpClient = Cliente.padrao, private val passo: Long = 4_000,
+    private val classico: String = "https://image.pollinations.ai/prompt", private val comChave: String = "https://gen.pollinations.ai/image") {
     private val rede = base.newBuilder().callTimeout(60, TimeUnit.SECONDS).build()
 
     /** Uma queda rápida da conexão não pode perder o desenho: tenta de novo uma vez. */
@@ -30,12 +34,28 @@ class Desenhista(private val endereco: String = "https://aihorde.net/api/v2", ba
         try { umaVez(caminho, corpo, metodo) } catch (caiu: Falha) { if (caiu.motivo != Motivo.SEM_INTERNET) throw caiu; delay(1_500); umaVez(caminho, corpo, metodo) }
 
     private suspend fun umaVez(caminho: String, corpo: JSONObject?, metodo: String): Pair<Int, JSONObject> = runInterruptible(Dispatchers.IO) {
-        val pedido = Request.Builder().url(endereco + caminho).header("apikey", "0000000000").header("Client-Agent", "KouranAI:1:pessoal").method(metodo, corpo?.toString()?.toRequestBody("application/json".toMediaType()))
+        val pedido = Request.Builder().url(endereco + caminho).header("apikey", "0000000000").header("Client-Agent", "Khaoryn:1:pessoal").method(metodo, corpo?.toString()?.toRequestBody("application/json".toMediaType()))
         try { rede.newCall(pedido.build()).execute().use { r -> r.code to JSONObject(r.body?.string().orEmpty()) } }
         catch (erro: JSONException) { throw Falha(Motivo.SOBRECARGA, "resposta ilegível") } catch (erro: IOException) { throw Falha(Motivo.SEM_INTERNET, erro.javaClass.simpleName) }
     }
 
     private fun recusa(codigo: Int, corpo: JSONObject) = Falha(when (codigo) { 429 -> Motivo.LIMITE; 403 -> Motivo.SEM_SALDO; in 500..599 -> Motivo.SOBRECARGA; else -> Motivo.RECUSOU }, "HTTP $codigo ${corpo.optString("message").take(200)}")
+
+    /** {@code chave} do Pollinations só vem quando o dono deixou gastar o crédito. Sem ela vale a porta aberta, com uma imagem a cada 45 segundos. */
+    suspend fun desenhar(descricao: String, chave: String?, andamento: (String) -> Unit): Desenho {
+        andamento("Desenhando…")
+        if (chave != null) direto("$comChave/${java.net.URLEncoder.encode(descricao.take(900), "UTF-8").replace("+", "%20")}?model=flux&width=1024&height=1024&safe=true", chave)?.let { return Desenho(it, "Pollinations") }
+        direto("$classico/${java.net.URLEncoder.encode(descricao.take(900), "UTF-8").replace("+", "%20")}?width=768&height=768&nologo=true&safe=true", null)?.let { return Desenho(it, "Pollinations") }
+        andamento("Procurando outro desenhista…")
+        return Desenho(criar(descricao, andamento), "AI Horde")
+    }
+
+    /** Os bytes da imagem, ou null quando este caminho não serviu e vale tentar o próximo. */
+    private suspend fun direto(url: String, chave: String?): ByteArray? = runInterruptible(Dispatchers.IO) {
+        val p = Request.Builder().url(url).also { if (chave != null) it.header("Authorization", "Bearer $chave") }.build()
+        try { lento.newCall(p).execute().use { r -> if (r.isSuccessful && r.header("Content-Type").orEmpty().startsWith("image/") && r.header("X-Pollinations-Notice") == null) r.body?.bytes()?.takeIf { it.size > 2_000 } else null } } catch (_: IOException) { null }
+    }
+    private val lento = base.newBuilder().readTimeout(90, TimeUnit.SECONDS).callTimeout(100, TimeUnit.SECONDS).build()
 
     /** {@code andamento} conta a fila em palavras. Devolve os bytes da imagem. */
     suspend fun criar(descricao: String, andamento: (String) -> Unit): ByteArray {
@@ -79,9 +99,9 @@ class Desenhista(private val endereco: String = "https://aihorde.net/api/v2", ba
     }
 
     companion object {
-        private val PEDIDO = Regex("^(?:kouran\\w*[,:]?\\s+)?(?:por favor,?\\s+)?(?:(?:voc[eê] )?(?:pode|consegue|quero que(?: voc[eê])?)\\s+)?(?:me\\s+)?(?:cri[ae]r?|ger[ae]r?|fa[cz](?:a|er)|desenh[ae]r?|mont[ae]r?|produz(?:a|ir))\\s+(?:para mim\\s+|pra mim\\s+)?(?:(?:uma?|a|o)\\s+)?(?:nova\\s+)?" +
+        private val PEDIDO = Regex("^(?:${ai.kouran.pessoal.Chamado.NOME}[,:]?\\s+)?(?:por favor,?\\s+)?(?:(?:voc[eê] )?(?:pode|consegue|quero que(?: voc[eê])?)\\s+)?(?:me\\s+)?(?:cri[ae]r?|ger[ae]r?|fa[cz](?:a|er)|desenh[ae]r?|mont[ae]r?|produz(?:a|ir))\\s+(?:para mim\\s+|pra mim\\s+)?(?:(?:uma?|a|o)\\s+)?(?:nova\\s+)?" +
             "(?:(?:imagem|imagens|foto|fotografia|ilustra[cç][aã]o|desenho|logo|logotipo|papel de parede|wallpaper|avatar)\\b\\s*(?:d[aeo]s?|com|que|mostrando|sobre|:)?\\s*)(.{3,})$", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
-        private val DESENHE = Regex("^(?:kouran\\w*[,:]?\\s+)?(?:por favor,?\\s+)?desenh[ae]\\s+(.{3,})$", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
+        private val DESENHE = Regex("^(?:${ai.kouran.pessoal.Chamado.NOME}[,:]?\\s+)?(?:por favor,?\\s+)?desenh[ae]\\s+(.{3,})$", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
 
         /** O que desenhar, ou null se a frase não pede uma imagem. */
         fun pedido(texto: String): String? = (PEDIDO.find(texto.trim()) ?: DESENHE.find(texto.trim()))?.groupValues?.get(1)?.trim()?.trimEnd('.', '!')

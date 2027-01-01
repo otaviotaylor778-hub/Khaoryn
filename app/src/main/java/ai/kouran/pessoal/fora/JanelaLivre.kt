@@ -62,9 +62,29 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import ai.kouran.pessoal.Destino
 import ai.kouran.pessoal.Kouran
+import ai.kouran.pessoal.conversa.Escolha
+import ai.kouran.pessoal.conversa.Papel
+import ai.kouran.pessoal.conversa.Situacao
+import ai.kouran.pessoal.nucleo.Sinais
+import ai.kouran.pessoal.tela.ALVO_ESCRITA
+import ai.kouran.pessoal.tela.ALVO_FIM
+import ai.kouran.pessoal.tela.Alvos
+import ai.kouran.pessoal.tela.Companheiro
+import ai.kouran.pessoal.tela.LocalAlvos
+import ai.kouran.pessoal.tela.alvo
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Slider
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.text.style.TextAlign
 import ai.kouran.pessoal.nucleo.Estado
-import ai.kouran.pessoal.nucleo.NucleoVivo
 import ai.kouran.pessoal.tela.BotaoRedondo
 import ai.kouran.pessoal.tela.BotaoSolto
 import ai.kouran.pessoal.tela.Cores
@@ -79,76 +99,199 @@ import android.content.ClipboardManager
 
 /** O que a janela pede para quem cuida dela. Posições e tamanhos em pontos da tela. */
 class AcoesDaJanela(
-    val mover: (Int, Int) -> Unit, val lugar: () -> Pair<Int, Int>, val medida: () -> Pair<Int, Int>, val esticar: (Int, Int) -> Unit, val pronta: (Int, Int) -> Unit, val lembrar: () -> Unit,
-    val focar: (Boolean) -> Unit, val minimizar: () -> Unit, val fechar: () -> Unit, val esconder: () -> Unit, val mudou: () -> Unit, val abrirApp: (String) -> Unit,
+    val mover: (Int, Int) -> Unit, val lugar: () -> Pair<Int, Int>, val medida: () -> Pair<Int, Int>, val esticar: (Int, Int) -> Unit, val esticarEsquerda: (Int, Int) -> Unit, val lembrar: () -> Unit,
+    val focar: (Boolean) -> Unit, val minimizar: () -> Unit, val fechar: () -> Unit, val esconder: () -> Unit, val mudou: () -> Unit, val abrirTela: (Destino) -> Unit, val abrirApp: (String) -> Unit,
 )
 
 /** Arrasta pela posição na tela, e não na janela: como a janela anda junto com o dedo, a conta pela janela tremeria. */
 @OptIn(ExperimentalComposeUiApi::class)
-private fun Modifier.arrastar(comecar: () -> Pair<Int, Int>, levar: (Int, Int) -> Unit, soltar: () -> Unit): Modifier {
+private fun Modifier.arrastar(comecar: () -> Pair<Int, Int>, levar: (Int, Int) -> Unit, soltar: () -> Unit, lado: Int = 1): Modifier {
     var x = 0f; var y = 0f; var de = 0 to 0
     return pointerInteropFilter { e ->
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> { x = e.rawX; y = e.rawY; de = comecar() }
-            MotionEvent.ACTION_MOVE -> levar(de.first + (e.rawX - x).toInt(), de.second + (e.rawY - y).toInt())
+            MotionEvent.ACTION_MOVE -> levar(de.first + (e.rawX - x).toInt() * lado, de.second + (e.rawY - y).toInt())
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> soltar()
         }
         true
     }
 }
 
-/** A conversa em uma janela livre, com o que é mais útil a um toque de distância. */
+private enum class Aba { CONVERSA, OPCOES, CONVERSAS, MODELOS, AGENTES, VISUAL }
+
+/** A conversa em uma janela livre: o núcleo passeia dentro dela, e tudo que o app faz está a um ou dois toques. */
 @Composable
-fun JanelaLivre(app: Kouran, acoes: AcoesDaJanela) = TemaKouran {
+fun JanelaLivre(app: Kouran, acoes: AcoesDaJanela) = TemaKouran { CompositionLocalProvider(LocalAlvos provides remember { Alvos() }) {
     val tela by app.cerebro.tela.collectAsState()
     val voz by app.voz.estado.collectAsState()
     val escuta by Escuta.estado.collectAsState()
-    val opcoes by NucleoFlutuante.opcoesAbertas.collectAsState()
+    val pediuOpcoes by NucleoFlutuante.opcoesAbertas.collectAsState()
     val recado by NucleoFlutuante.recado.collectAsState()
     val falando by app.voz.falante.falando.collectAsState()
-    val forma = RoundedCornerShape(24.dp)
-    fun mandar(texto: String) { NucleoFlutuante.mexeu(); NucleoFlutuante.recado.value = ""; app.voz.calar(); app.cerebro.enviar(texto); if (app.guardado.leitura == Leitura.SEMPRE) app.voz.acompanhar() }
+    var aba by remember { mutableStateOf(if (pediuOpcoes) Aba.OPCOES else Aba.CONVERSA) }
+    LaunchedEffect(pediuOpcoes) { if (pediuOpcoes) { aba = Aba.OPCOES; NucleoFlutuante.opcoesAbertas.value = false } }
+    val forma = RoundedCornerShape(30.dp)
+    fun ir(para: Aba) { NucleoFlutuante.mexeu(); aba = para }
+    fun mandar(texto: String) { NucleoFlutuante.mexeu(); aba = Aba.CONVERSA; NucleoFlutuante.recado.value = ""; app.voz.calar(); app.cerebro.enviar(texto); if (app.guardado.leitura == Leitura.SEMPRE) app.voz.acompanhar() }
     val ouvindo = escuta == Ouvindo.PEDIDO || escuta == Ouvindo.CONVERSANDO || voz.etapa == Etapa.OUVINDO
     val estado = if (ouvindo) Estado.OUVINDO else if (escuta == Ouvindo.ENTENDENDO && !tela.ocupado) Estado.PENSANDO else voz.nucleo ?: tela.estado
-    Box(Modifier.fillMaxSize().padding(3.dp).clip(forma).background(Cores.fundo.copy(alpha = .97f)).border(1.5.dp, Cores.roxo, forma)) {
+    // Chamado pela voz, a conversa volta para a frente.
+    LaunchedEffect(ouvindo) { if (ouvindo) aba = Aba.CONVERSA }
+    BoxWithConstraints(Modifier.fillMaxSize().padding(2.dp).clip(forma).background(Brush.verticalGradient(listOf(Cores.vidro, Cores.fundo.copy(alpha = .97f)))).border(1.5.dp, Brush.linearGradient(listOf(Cores.violeta, Cores.roxo.copy(alpha = .35f), Cores.lavanda.copy(alpha = .8f))), forma)) {
+        val pequena = maxHeight < 300.dp; val estreita = maxWidth < 260.dp
         Column(Modifier.fillMaxSize()) {
-            Row(Modifier.fillMaxWidth().background(Cores.vidro).padding(start = 4.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Row(Modifier.weight(1f).arrastar(acoes.lugar, acoes.mover, acoes.lembrar).semantics { contentDescription = "Arraste para mover a janela" }, verticalAlignment = Alignment.CenterVertically) {
-                    NucleoVivo(estado, Modifier.size(60.dp), decorativo = true)
-                    Column(Modifier.padding(start = 4.dp)) {
-                        Text(marca(), color = Cores.branco, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                        Text(when { ouvindo -> "Ouvindo você"; tela.ocupado -> tela.etapa.ifEmpty { "Respondendo" }; estado == Estado.PENSANDO -> "Entendendo"; falando != 0L -> "Falando"; else -> "Por aqui" },
-                            Modifier.semantics { liveRegion = LiveRegionMode.Polite }, Cores.suave, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
+            Box(Modifier.fillMaxWidth().arrastar(acoes.lugar, acoes.mover, acoes.lembrar).semantics { contentDescription = "Arraste para mover a janela" }.padding(top = 8.dp, bottom = 2.dp), Alignment.Center) { Box(Modifier.size(44.dp, 4.dp).clip(RoundedCornerShape(2.dp)).background(Cores.lavanda.copy(alpha = .55f))) }
+            Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (aba != Aba.CONVERSA) BotaoSolto(Icones.voltar, "Voltar na janela") { ir(if (aba == Aba.OPCOES) Aba.CONVERSA else Aba.OPCOES) }
+                Column(Modifier.weight(1f).arrastar(acoes.lugar, acoes.mover, acoes.lembrar).padding(start = if (aba == Aba.CONVERSA) 14.dp else 2.dp, top = 4.dp, bottom = 4.dp)) {
+                    if (aba == Aba.CONVERSA) Text(marca(), color = Cores.branco, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    else Text(when (aba) { Aba.OPCOES -> "Tudo do app"; Aba.CONVERSAS -> "Conversas"; Aba.MODELOS -> "Modelos"; Aba.AGENTES -> "Agentes"; else -> "Janela e núcleo" }, color = Cores.branco, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    if (!pequena) Text(when { ouvindo -> "Ouvindo você"; tela.ocupado -> tela.etapa.ifEmpty { "Respondendo" }; estado == Estado.PENSANDO -> "Entendendo"; falando != 0L -> "Falando"; else -> "Por aqui" },
+                        Modifier.semantics { liveRegion = LiveRegionMode.Polite }, Cores.suave, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                BotaoSolto(Icones.ajustes, "Opções do núcleo") { NucleoFlutuante.mexeu(); NucleoFlutuante.opcoesAbertas.value = !opcoes }
-                BotaoSolto(Icones.abaixo, "Minimizar") { acoes.minimizar() }
+                if (aba == Aba.CONVERSA) BotaoSolto(Icones.camadas, "Opções do núcleo") { ir(Aba.OPCOES) }
+                if (!estreita) BotaoSolto(Icones.abaixo, "Minimizar") { acoes.minimizar() }
                 BotaoSolto(Icones.fechar, "Fechar janela") { acoes.fechar() }
             }
-            Box(Modifier.weight(1f).fillMaxWidth()) { if (opcoes) Opcoes(app, acoes) else Falas(app, recado) }
+            Box(Modifier.weight(1f).fillMaxWidth()) { when (aba) {
+                Aba.CONVERSA -> Falas(app, recado)
+                Aba.OPCOES -> Tudo(app, acoes, ::ir, ::mandar)
+                Aba.CONVERSAS -> Lista { val l by app.cerebro.conversas.collectAsState(); if (l.isEmpty()) Text("Nenhuma conversa ainda.", color = Cores.suave, fontSize = 15.sp); for (c in l.take(40)) Item(Icones.conversa, c.titulo.ifBlank { "Conversa" }, "", c.id == tela.conversa) { app.cerebro.abrir(c.id); ir(Aba.CONVERSA) } }
+                Aba.MODELOS -> Lista {
+                    val fixado by app.modelos.fixado.collectAsState(); val contas by app.modelos.contas.collectAsState()
+                    Item(Icones.brilho, "Automático", "O melhor grátis para cada pedido", fixado.isEmpty()) { app.modelos.fixar(null, null) }
+                    for (c in contas) for (m in c.modelos.filter { it.situacao == Situacao.FUNCIONA }.sortedByDescending { Escolha.qualidade(it.id) }.take(25)) Item(Icones.modelo, m.nome, c.nome + if (m.credito) ", usa crédito grátis" else "", fixado == c.servico + "\n" + m.id) { app.modelos.fixar(c, m) }
+                    Item(Icones.mais, "Adicionar chave e ver todos", "", false) { acoes.abrirTela(Destino.MODELOS) }
+                }
+                Aba.AGENTES -> Lista {
+                    val todos by app.cerebro.ajudantes.collectAsState()
+                    for (a in todos.filter { it.papel == Papel.AGENTE }) Item(Icones.pessoa, a.nome, a.descricao, a.id == tela.agente) { app.cerebro.conversarCom(a); ir(Aba.CONVERSA) }
+                    Item(Icones.mais, "Criar e editar agentes", "", false) { acoes.abrirTela(Destino.AGENTES) }
+                }
+                Aba.VISUAL -> Visual(app, acoes)
+            } }
             tela.pergunta?.let { p ->
                 Column(Modifier.fillMaxWidth().background(Cores.cartaoAlto).padding(12.dp), Arrangement.spacedBy(8.dp)) {
                     Text(p.texto, Modifier.heightIn(max = 130.dp).verticalScroll(rememberScrollState()), Cores.branco, fontSize = 15.sp, lineHeight = 20.sp)
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        OutlinedButton({ p.resposta.complete(false) }, Modifier.weight(1f)) { Text("Cancelar", color = Cores.branco) }
-                        Button({ p.resposta.complete(true) }, Modifier.weight(1f)) { Text("Pode") }
+                        OutlinedButton({ p.resposta.complete(false) }, Modifier.weight(1f)) { Text("Cancelar", color = Cores.branco, maxLines = 1) }
+                        Button({ p.resposta.complete(true) }, Modifier.weight(1f)) { Text("Pode", maxLines = 1) }
                     }
                 }
             }
-            if (!opcoes && tela.pergunta == null) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 10.dp, vertical = 4.dp), Arrangement.spacedBy(8.dp)) {
-                Ficha(Icones.busca, "Analisar a tela", !tela.ocupado) { mandar("Analise o que está na tela aberta agora e me diga o mais importante.") }
-                Ficha(Icones.conversa, "Mensagens", !tela.ocupado) { mandar("Entre no WhatsApp e veja quais são as mensagens pendentes.") }
+            if (aba == Aba.CONVERSA && tela.pergunta == null && !pequena) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 10.dp, vertical = 4.dp), Arrangement.spacedBy(8.dp)) {
+                Ficha(Icones.busca, "Analisar a tela", !tela.ocupado) { mandar(ANALISAR) }
+                Ficha(Icones.conversa, "Mensagens", !tela.ocupado) { mandar(MENSAGENS) }
                 Ficha(Icones.telefone, "Ligar", true) { acoes.abrirApp("ligar") }
                 Ficha(Icones.mais, "Nova conversa", true) { app.cerebro.nova() }
-                Ficha(Icones.celular, "Abrir o app", true) { acoes.abrirApp("") }
+                Ficha(Icones.camadas, "Mais", true) { ir(Aba.OPCOES) }
             }
-            if (!opcoes) Escrita(app, tela.ocupado, voz.etapa == Etapa.OUVINDO, acoes, ::mandar)
+            if (aba == Aba.CONVERSA) Escrita(app, tela.ocupado, voz.etapa == Etapa.OUVINDO, acoes, ::mandar)
         }
-        // O canto de baixo estica a janela para qualquer tamanho.
-        Canvas(Modifier.align(Alignment.BottomEnd).size(30.dp).arrastar(acoes.medida, acoes.esticar, acoes.lembrar).semantics { contentDescription = "Arraste para mudar o tamanho" }) {
-            for (i in 1..3) drawLine(Cores.lavanda.copy(alpha = .7f), Offset(size.width - i * 5.dp.toPx() - 4.dp.toPx(), size.height - 6.dp.toPx()), Offset(size.width - 6.dp.toPx(), size.height - i * 5.dp.toPx() - 4.dp.toPx()), 1.5.dp.toPx())
+        // O mesmo núcleo que acompanha a conversa no app, do tamanho que cabe nesta janela.
+        if (aba == Aba.CONVERSA && tela.pergunta == null) Companheiro(estado, true, false, Sinais.agito, if (pequena) 58.dp else 82.dp)
+        // Os dois cantos de baixo esticam a janela para qualquer tamanho, como na janela livre do Xiaomi.
+        Canto(Modifier.align(Alignment.BottomEnd).arrastar(acoes.medida, acoes.esticar, acoes.lembrar).semantics { contentDescription = "Arraste para mudar o tamanho" }, false)
+        Canto(Modifier.align(Alignment.BottomStart).arrastar(acoes.medida, acoes.esticarEsquerda, acoes.lembrar, -1).semantics { contentDescription = "Arraste para mudar o tamanho pela esquerda" }, true)
+    }
+} }
+
+private const val ANALISAR = "Analise o que está na tela aberta agora e me diga o mais importante."
+private const val MENSAGENS = "Entre no WhatsApp e veja quais são as mensagens pendentes."
+
+@Composable
+private fun Canto(onde: Modifier, esquerda: Boolean) = Canvas(onde.size(34.dp)) {
+    val g = 3.dp.toPx(); val m = 7.dp.toPx(); val raio = 20.dp.toPx()
+    drawArc(Cores.lavanda.copy(alpha = .9f), if (esquerda) 90f else 0f, 90f, false, Offset(if (esquerda) m else size.width - m - raio * 2, size.height - m - raio * 2), androidx.compose.ui.geometry.Size(raio * 2, raio * 2), style = Stroke(g, cap = StrokeCap.Round))
+}
+
+@Composable
+private fun Lista(dentro: @Composable () -> Unit) = Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 12.dp, end = 12.dp, bottom = 34.dp), Arrangement.spacedBy(6.dp)) { dentro() }
+
+@Composable
+private fun Item(icone: ImageVector, nome: String, detalhe: String, escolhido: Boolean, aoTocar: () -> Unit) {
+    val forma = RoundedCornerShape(16.dp)
+    Row(Modifier.fillMaxWidth().clip(forma).background(if (escolhido) Cores.aceso else Cores.cartao).border(1.dp, if (escolhido) Cores.violeta else Cores.borda, forma).clickable(role = Role.Button, onClick = aoTocar).heightIn(min = 48.dp).padding(12.dp, 8.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+        Icon(if (escolhido) Icones.certo else icone, null, Modifier.size(18.dp), Cores.lavanda)
+        Column(Modifier.weight(1f)) { Text(nome, color = Cores.branco, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis); if (detalhe.isNotEmpty()) Text(detalhe, color = Cores.suave, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+    }
+}
+
+/** Um quadrado com ícone e nome. Aceso quando é uma chave ligada. */
+@Composable
+private fun Quadrado(icone: ImageVector, nome: String, aceso: Boolean = false, aoTocar: () -> Unit) {
+    val forma = RoundedCornerShape(20.dp)
+    Column(Modifier.size(92.dp, 78.dp).clip(forma).background(if (aceso) Cores.aceso else Cores.cartaoAlto).border(1.dp, if (aceso) Cores.violeta else Cores.borda, forma).clickable(role = Role.Button, onClick = aoTocar).semantics { selected = aceso }.padding(6.dp), Arrangement.Center, Alignment.CenterHorizontally) {
+        Icon(icone, null, Modifier.size(22.dp), if (aceso) Cores.branco else Cores.lavanda)
+        Text(nome, Modifier.padding(top = 5.dp), Cores.branco, fontSize = 12.sp, lineHeight = 14.sp, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
+private fun Grade(nome: String, dentro: @Composable () -> Unit) = Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
+    Text(nome, color = Cores.violeta, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+    FlowRow(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) { dentro() }
+}
+
+/** Tudo que o app tem. O que cabe na janela abre nela; o resto abre na folha por cima do app de baixo. */
+@Composable
+private fun Tudo(app: Kouran, acoes: AcoesDaJanela, ir: (Aba) -> Unit, mandar: (String) -> Unit) {
+    val g = app.guardado
+    var direto by remember { mutableStateOf(g.direto) }; var afundo by remember { mutableStateOf(g.afundo) }; var le by remember { mutableStateOf(g.leitura) }; var escuta by remember { mutableStateOf(g.escuta && Escuta.ensinado(app, Escuta.NOME)) }; var memoria by remember { mutableStateOf(g.memoria) }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 14.dp, end = 14.dp, bottom = 34.dp), Arrangement.spacedBy(14.dp)) {
+        Grade("Fazer agora") {
+            Quadrado(Icones.telefone, "Ligar") { acoes.abrirApp("ligar") }
+            Quadrado(Icones.busca, "Analisar a tela") { mandar(ANALISAR) }
+            Quadrado(Icones.imagem, "Olhar a tela") { mandar("Tire uma foto da tela aberta agora e me diga o que você vê.") }
+            Quadrado(Icones.conversa, "Mensagens") { mandar(MENSAGENS) }
+            Quadrado(Icones.sino, "Notificações") { mandar("O que chegou nas minhas notificações?") }
+            Quadrado(Icones.globo, "Notícias") { mandar("Pesquise as últimas notícias de hoje e resuma as principais.") }
+            Quadrado(Icones.arquivo, "Foto ou arquivo") { acoes.abrirTela(Destino.INICIO) }
+        }
+        Grade("Conversa") {
+            Quadrado(Icones.mais, "Nova") { app.cerebro.nova(); ir(Aba.CONVERSA) }
+            Quadrado(Icones.historico, "Conversas") { app.cerebro.atualizarLista(); ir(Aba.CONVERSAS) }
+            Quadrado(Icones.modelo, "Modelo") { ir(Aba.MODELOS) }
+            Quadrado(Icones.pessoa, "Agentes") { ir(Aba.AGENTES) }
+        }
+        Grade("Ligar e desligar") {
+            Quadrado(Icones.som, if (le == Leitura.SEMPRE) "Fala tudo" else if (le == Leitura.NUNCA) "Calado" else "Fala se eu falo", le != Leitura.NUNCA) { le = when (le) { Leitura.QUANDO_FALO -> Leitura.SEMPRE; Leitura.SEMPRE -> Leitura.NUNCA; else -> Leitura.QUANDO_FALO }; g.leitura = le; if (le == Leitura.NUNCA) app.voz.calar() }
+            Quadrado(Icones.microfone, "Ouvir meu nome", escuta) { if (!Escuta.ensinado(app, Escuta.NOME)) acoes.abrirTela(Destino.ENSINAR) else if (escuta) { escuta = false; g.escuta = false; Escuta.desligar(app) } else { g.escuta = true; acoes.abrirTela(Destino.FORA) } }
+            Quadrado(Icones.certo, "Obedecer na hora", direto) { direto = !direto; g.direto = direto }
+            Quadrado(Icones.brilho, "Pensar a fundo", afundo) { afundo = !afundo; g.afundo = afundo }
+            Quadrado(Icones.memoria, "Lembrar de mim", memoria) { memoria = !memoria; g.memoria = memoria }
+        }
+        Grade("Abrir") {
+            Quadrado(Icones.ajustes, "Janela e núcleo") { ir(Aba.VISUAL) }
+            Quadrado(Icones.brilho, "Aparência e personalidade") { acoes.abrirTela(Destino.PERSONALIZAR) }
+            Quadrado(Icones.sino, "Lembretes") { acoes.abrirTela(Destino.AGENDA) }
+            Quadrado(Icones.memoria, "Memória") { acoes.abrirTela(Destino.MEMORIA) }
+            Quadrado(Icones.camadas, "Habilidades") { acoes.abrirTela(Destino.AGENTES) }
+            Quadrado(Icones.som, "Vozes") { acoes.abrirTela(Destino.VOZES) }
+            Quadrado(Icones.chave, "Cópia e cadeado") { acoes.abrirTela(Destino.GUARDA) }
+            Quadrado(Icones.celular, "Fora do app") { acoes.abrirTela(Destino.FORA) }
+            Quadrado(Icones.ajustes, "Configurações") { acoes.abrirTela(Destino.AJUSTES) }
+            Quadrado(Icones.celular, "App inteiro") { acoes.abrirApp("") }
         }
     }
+}
+
+@Composable
+private fun Visual(app: Kouran, acoes: AcoesDaJanela) = Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 14.dp, end = 14.dp, bottom = 34.dp), Arrangement.spacedBy(12.dp)) {
+    val g = app.guardado
+    var bolha by remember { mutableFloatStateOf(g.bolha.toFloat()) }; var chamar by remember { mutableStateOf(g.soQuandoChamar) }
+    Text("Para mudar o tamanho da janela, puxe qualquer um dos dois cantos de baixo. Ela guarda o último tamanho e lugar.", color = Cores.suave, fontSize = 14.sp, lineHeight = 19.sp)
+    Text("Tamanho do núcleo flutuante", color = Cores.branco, fontSize = 15.sp)
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Slider(bolha, { bolha = it; g.bolha = it.toInt() }, Modifier.weight(1f).semantics { contentDescription = "Tamanho do núcleo flutuante" }, valueRange = 40f..200f, onValueChangeFinished = { acoes.mudou() })
+        Box(Modifier.size(64.dp), Alignment.Center) { Box(Modifier.size((bolha / 200 * 64).dp).clip(CircleShape).background(Brush.radialGradient(listOf(Cores.fundo, Cores.roxo, Cores.violeta)))) }
+    }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) { Text("Só aparecer quando eu chamar", color = Cores.branco, fontSize = 15.sp); Text("Pela voz ou pela notificação.", color = Cores.suave, fontSize = 13.sp) }
+        Switch(chamar, { chamar = it; g.soQuandoChamar = it; acoes.mudou() }, Modifier.semantics { contentDescription = "Só aparecer quando eu chamar" })
+    }
+    Ficha(Icones.fechar, "Esconder a bolinha por enquanto", true) { acoes.esconder() }
+    Ficha(Icones.brilho, "Cores e personalidade", true) { acoes.abrirTela(Destino.PERSONALIZAR) }
 }
 
 @Composable
@@ -165,7 +308,7 @@ private fun Falas(app: Kouran, recado: String) {
     val lista = rememberLazyListState()
     val total = tela.mensagens.size + 1
     LaunchedEffect(total, tela.escrevendo, tela.aviso, recado) { lista.scrollToItem(total, 100_000) }
-    fun copiar(t: String) { app.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("KouranAI", t)) }
+    fun copiar(t: String) { app.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Khaoryn", t)) }
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 10.dp), lista, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item { Box(Modifier.size(6.dp)) }
         if (tela.mensagens.isEmpty() && !tela.ocupado && recado.isEmpty()) item { Text("Estou aqui. Peça por voz ou escreva. Para me dispensar, diga “já chega” ou toque no X.", Modifier.padding(8.dp), Cores.suave, fontSize = 15.sp, lineHeight = 21.sp) }
@@ -173,18 +316,19 @@ private fun Falas(app: Kouran, recado: String) {
             if (m.papel == "user") Box(Modifier.fillMaxWidth(), Alignment.CenterEnd) { Text(m.texto, Modifier.widthIn(max = 260.dp).clip(RoundedCornerShape(16.dp, 4.dp, 16.dp, 16.dp)).background(Cores.aceso).padding(12.dp, 8.dp), Cores.branco, fontSize = 15.sp, lineHeight = 20.sp) }
             else Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp, 16.dp, 16.dp, 16.dp)).background(Cores.vidro).padding(12.dp, 8.dp), Arrangement.spacedBy(6.dp)) { TextoRico(m.texto, ::copiar) }
         }
-        item {
+        item { Column {
             val aviso = recado.ifEmpty { tela.aviso?.texto.orEmpty() }
             if (tela.ocupado) Text(tela.escrevendo.orEmpty().ifBlank { tela.etapa }, Modifier.padding(8.dp), if (tela.escrevendo.isNullOrBlank()) Cores.suave else Cores.branco, fontSize = 15.sp, lineHeight = 21.sp)
             else if (aviso.isNotEmpty()) Text(aviso, Modifier.padding(8.dp), Cores.perigo, fontSize = 15.sp, lineHeight = 21.sp)
-        }
+            Box(Modifier.alvo(ALVO_FIM).fillMaxWidth().heightIn(min = 4.dp)); Box(Modifier.size(70.dp))
+        } }
     }
 }
 
 @Composable
 private fun Escrita(app: Kouran, ocupado: Boolean, ouvindo: Boolean, acoes: AcoesDaJanela, mandar: (String) -> Unit) {
     val rascunho = rememberTextFieldState(); val forma = RoundedCornerShape(24.dp)
-    Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 26.dp, top = 4.dp, bottom = 8.dp).clip(forma).background(Cores.cartao).border(1.dp, Cores.borda, forma).padding(4.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().alvo(ALVO_ESCRITA).padding(start = 26.dp, end = 26.dp, top = 4.dp, bottom = 10.dp).clip(forma).background(Cores.cartao).border(1.dp, Cores.borda, forma).padding(4.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
         BasicTextField(rascunho, Modifier.weight(1f).padding(start = 12.dp).pointerAntes { NucleoFlutuante.mexeu(); acoes.focar(true) }.onFocusChanged { if (it.isFocused) acoes.focar(true) }.semantics { contentDescription = "Mensagem na janela" }, textStyle = TextStyle(Cores.branco, 15.sp),
             lineLimits = TextFieldLineLimits.MultiLine(1, 3), cursorBrush = SolidColor(Cores.violeta), keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             decorator = { campo -> Box { if (rascunho.text.isEmpty()) Text("Peça algo…", color = Cores.suave, fontSize = 15.sp); campo() } })
@@ -200,19 +344,3 @@ private fun Escrita(app: Kouran, ocupado: Boolean, ouvindo: Boolean, acoes: Acoe
 /** Antes de o campo receber o toque, a janela já precisa aceitar o teclado. */
 @OptIn(ExperimentalComposeUiApi::class)
 private fun Modifier.pointerAntes(acao: () -> Unit) = pointerInteropFilter { if (it.actionMasked == MotionEvent.ACTION_DOWN) acao(); false }
-
-@Composable
-private fun Opcoes(app: Kouran, acoes: AcoesDaJanela) = Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp), Arrangement.spacedBy(12.dp)) {
-    val g = app.guardado
-    var bolha by remember { mutableStateOf(g.bolha) }; var chamar by remember { mutableStateOf(g.soQuandoChamar) }
-    Text("Tamanho da janela", color = Cores.suave, fontSize = 14.sp)
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { for ((nome, t) in listOf("Pequena" to (270 to 290), "Média" to (330 to 430), "Grande" to (400 to 640))) Ficha(Icones.camadas, nome, true) { acoes.pronta(t.first, t.second) } }
-    Text("Tamanho da bolinha", color = Cores.suave, fontSize = 14.sp)
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { for ((nome, t) in listOf("Mini" to 48, "Normal" to 76, "Grande" to 108)) Ficha(if (bolha == t) Icones.certo else Icones.brilho, nome, true) { g.bolha = t; bolha = t; acoes.mudou() } }
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) { Text("Só aparecer quando eu chamar", color = Cores.branco, fontSize = 15.sp); Text("Pela voz ou pela notificação.", color = Cores.suave, fontSize = 13.sp) }
-        Switch(chamar, { chamar = it; g.soQuandoChamar = it; acoes.mudou() }, Modifier.semantics { contentDescription = "Só aparecer quando eu chamar" })
-    }
-    Ficha(Icones.fechar, "Esconder a bolinha por enquanto", true) { acoes.esconder() }
-    Ficha(Icones.conversa, "Voltar à conversa", true) { NucleoFlutuante.opcoesAbertas.value = false }
-}

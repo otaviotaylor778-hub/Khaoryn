@@ -51,7 +51,7 @@ class Olho : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent?) = Unit
     override fun onInterrupt() = Unit
 
-    /** O app de baixo, mesmo quando a janela do KouranAI está por cima recebendo o teclado. */
+    /** O app de baixo, mesmo quando a janela do Khaoryn está por cima recebendo o teclado. */
     fun raiz(): AccessibilityNodeInfo? = rootInActiveWindow?.takeIf { it.packageName != packageName } ?: windows.firstOrNull { it.type == AccessibilityWindowInfo.TYPE_APPLICATION && it.root?.packageName.let { p -> p != null && p != packageName } }?.root
     private fun nome(pacote: String) = runCatching { packageManager.getApplicationLabel(packageManager.getApplicationInfo(pacote, 0)).toString() }.getOrDefault(pacote)
     private fun percorrer(no: AccessibilityNodeInfo?, fundo: Int = 0, visita: (AccessibilityNodeInfo) -> Unit) { if (no == null || fundo > 60 || !no.isVisibleToUser) return; visita(no); for (i in 0 until no.childCount) percorrer(no.getChild(i), fundo + 1, visita) }
@@ -150,7 +150,7 @@ class Olho : AccessibilityService() {
             var naFrente = false
             try { app.cerebro.tela.collect { t ->
                 if (!t.ocupado) throw Terminou()
-                // Uma pergunta ao dono só pode ser respondida com o KouranAI à vista.
+                // Uma pergunta ao dono só pode ser respondida com o Khaoryn à vista.
                 if (t.pergunta != null && !naFrente) { tirarFaixa(); naFrente = true; mostrarPainel(app) } else if (t.pergunta == null) naFrente = false
                 passo?.text = t.etapa.ifEmpty { "Terminando…" }
             } } catch (_: Terminou) { tirarFaixa(); mostrarPainel(app) }
@@ -184,7 +184,7 @@ class Olho : AccessibilityService() {
         /** Está mexendo em outro app a pedido do dono: sair da frente agora não é abandonar a tarefa. */
         val trabalhando get() = vivo?.vigia?.isActive == true
         const val DESLIGADO = "O controle da tela está desligado. O dono liga em Configurações, Fora do app."
-        /** A tela que estava aberta quando o dono chamou o KouranAI. Só fica na memória e vale uma vez. */
+        /** A tela que estava aberta quando o dono chamou o Khaoryn. Só fica na memória e vale uma vez. */
         @Volatile private var ultima: TelaLida? = null
         fun guardarTela() { ultima = vivo?.ler() }
         /** Outro app vai abrir: a tela guardada não vale mais. */
@@ -210,7 +210,7 @@ class Olho : AccessibilityService() {
         }
 
         fun ferramentas(app: Kouran) = listOf(
-            Ferramenta("ver_tela", "lê o que está escrito no app aberto por baixo do KouranAI. Os botões vêm com um número. [[usar: ver_tela]]", "Lendo a tela…") {
+            Ferramenta("ver_tela", "lê o que está escrito no app aberto por baixo do Khaoryn. Os botões vêm com um número. [[usar: ver_tela]]", "Lendo a tela…") {
                 val t = ultima; ultima = null
                 if (t != null) Feito(t.proibida.ifEmpty { "Tela do ${t.app}:\n${t.texto}" }) else agir(app, "") { true }
             },

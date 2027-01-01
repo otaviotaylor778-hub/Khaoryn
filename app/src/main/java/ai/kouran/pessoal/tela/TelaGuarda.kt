@@ -95,7 +95,7 @@ fun TelaGuarda(app: Kouran, aoTrancar: (Boolean) -> Unit, voltar: () -> Unit) {
                 OutlinedSecureTextField(senha, Modifier.fillMaxWidth(), label = { Text("Senha da cópia (8 letras ou mais)") }); OutlinedSecureTextField(repete, Modifier.fillMaxWidth(), label = { Text("Repita a senha") })
                 val certa = senha.text.length >= 8 && senha.text.toString() == repete.text.toString()
                 if (repete.text.isNotEmpty() && senha.text.toString() != repete.text.toString()) Text("As senhas estão diferentes.", color = Cores.perigo, fontSize = 14.sp)
-                Button({ criar.launch("KouranAI-${LocalDate.now()}.copia") }, Modifier.fillMaxWidth().heightIn(min = 50.dp), certa && !fazendo) { Text("Fazer cópia") }
+                Button({ criar.launch("Khaoryn-${LocalDate.now()}.copia") }, Modifier.fillMaxWidth().heightIn(min = 50.dp), certa && !fazendo) { Text("Fazer cópia") }
                 OutlinedButton({ escolher.launch(arrayOf("*/*")) }, Modifier.fillMaxWidth().heightIn(min = 50.dp), !fazendo) { Text("Trazer uma cópia", color = Cores.branco) }
                 if (trazer != null) {
                     Text("Trazer a cópia substitui as conversas e os ajustes que estão aqui agora.", color = Cores.branco, fontSize = 15.sp, lineHeight = 21.sp)
@@ -112,7 +112,7 @@ fun TelaGuarda(app: Kouran, aoTrancar: (Boolean) -> Unit, voltar: () -> Unit) {
                 }
                 if (recado.isNotEmpty()) Text(recado, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, Cores.branco, fontSize = 15.sp, lineHeight = 21.sp)
             }
-            TextButton({ apagar = true }) { Text("Apagar tudo do KouranAI", color = Cores.perigo, fontSize = 16.sp) }
+            TextButton({ apagar = true }) { Text("Apagar tudo do Khaoryn", color = Cores.perigo, fontSize = 16.sp) }
         }
     }
     if (apagar) Confirmar("Apagar tudo?", "Conversas, memória, chaves, rotinas, anexos e modelos baixados saem deste celular. Só uma cópia de segurança traz de volta.", "Apagar tudo", { apagar = false }) { app.getSystemService(ActivityManager::class.java).clearApplicationUserData() }

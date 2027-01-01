@@ -49,8 +49,9 @@ import ai.kouran.pessoal.nucleo.Gesto
 import ai.kouran.pessoal.nucleo.NucleoVivo
 import ai.kouran.pessoal.nucleo.Sinais
 import kotlin.math.roundToInt
+import androidx.compose.foundation.layout.imePadding
 
-/** As cores e o temperamento do KouranAI. Tudo muda na hora, com o núcleo à vista para conferir. */
+/** As cores e o temperamento do Khaoryn. Tudo muda na hora, com o núcleo à vista para conferir. */
 @Composable
 fun TelaPersonalizar(guardado: Guardado, voltar: () -> Unit) {
     var tom by remember { mutableIntStateOf(guardado.tom) }
@@ -58,7 +59,7 @@ fun TelaPersonalizar(guardado: Guardado, voltar: () -> Unit) {
     var jeito by remember { mutableStateOf(guardado.personalidade) }
     fun pintar(t: Int, v: Float) { tom = t; vivo = v; guardado.tom = t; guardado.vivo = v; guardado.vestir() }
     fun mudar(p: Personalidade) { jeito = p; guardado.personalidade = p; guardado.vestir(); Sinais.gesto(if (p.energia > 2) Gesto.CELEBRAR else Gesto.ACENAR) }
-    Column(Modifier.fillMaxSize().safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding(), horizontalAlignment = Alignment.CenterHorizontally) {
         Cabecalho("Aparência e personalidade", voltar)
         NucleoVivo(Estado.REPOUSO, Modifier.size(190.dp), cumprimentar = true)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp), Arrangement.spacedBy(16.dp), Alignment.CenterHorizontally) {
@@ -78,6 +79,13 @@ fun TelaPersonalizar(guardado: Guardado, voltar: () -> Unit) {
                 Slider(tom.toFloat(), { pintar(it.roundToInt() % 360, vivo) }, Modifier.semantics { contentDescription = "Cor"; stateDescription = "$tom graus" }, valueRange = 0f..359f)
                 Regua("Intensidade", "Cinza", "Viva", vivo) { pintar(tom, it) }
             }
+            Cartao("Personalidade nas suas palavras") {
+                val livre = androidx.compose.foundation.text.input.rememberTextFieldState(guardado.jeito)
+                androidx.compose.runtime.LaunchedEffect(Unit) { androidx.compose.runtime.snapshotFlow { livre.text.toString() }.collect { guardado.jeito = it.trim().take(4_000) } }
+                Text("Escreva como você quer que ele seja: o jeito, as gírias, como te chama, o que nunca deve dizer. Isso manda mais que as réguas abaixo e vale também na ligação e no pop-up.", color = Cores.suave, fontSize = 15.sp, lineHeight = 21.sp)
+                androidx.compose.material3.OutlinedTextField(livre, Modifier.fillMaxWidth().semantics { contentDescription = "Personalidade escrita" }, placeholder = { Text("Ex.: fale como meu parceiro de rua, com gíria da Bahia, me chame de mano, seja zoeiro e direto.", color = Cores.suave) }, lineLimits = androidx.compose.foundation.text.input.TextFieldLineLimits.MultiLine(4, 12))
+                Text("Salvo enquanto você escreve.", color = Cores.suave, fontSize = 13.sp)
+            }
             Cartao("Obediência e inteligência") {
                 Chave("Obedecer na hora", "Faz o que você mandar sem perguntar de novo. Comprar, pagar, apagar e dar permissão ainda pedem o seu sim.", guardado.direto) { guardado.direto = it }
                 Chave("Pensar a fundo", "Nas perguntas difíceis, ou quando você disser “pense bem”, ele ouve até três modelos ao mesmo tempo, confere e junta. Demora um pouco mais.", guardado.afundo) { guardado.afundo = it }
@@ -92,7 +100,7 @@ fun TelaPersonalizar(guardado: Guardado, voltar: () -> Unit) {
                 Personalidade.TRACOS.forEachIndexed { i, (nome, pouco, muito) ->
                     Regua(nome, pouco, muito, jeito.lista()[i] / 4f, 3) { v -> val n = (v * 4).roundToInt(); if (n != jeito.lista()[i]) mudar(Personalidade.de(jeito.lista().toMutableList().also { it[i] = n })) }
                 }
-                Text("Vale para a conversa, a voz e a ligação a partir da próxima resposta. Um pedido mais específico, com as suas palavras, fica em Memória, Jeito de falar.", color = Cores.suave, fontSize = 14.sp, lineHeight = 20.sp)
+                Text("Vale para a conversa, a voz e a ligação a partir da próxima resposta.", color = Cores.suave, fontSize = 14.sp, lineHeight = 20.sp)
             }
         }
     }

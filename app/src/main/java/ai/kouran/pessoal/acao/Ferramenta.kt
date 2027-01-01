@@ -11,7 +11,9 @@ data class Feito(val texto: String, val fontes: List<Anexo> = emptyList(), val f
     val passo: String = "")
 
 /** Algo que o modelo pode pedir para o app fazer. {@code confirmar} recebe os dados e o que o dono escreveu, e devolve a pergunta quando a ação precisa do sim do dono. */
-class Ferramenta(val nome: String, val uso: String, val etapa: String, val confirmar: (String, String) -> String? = { _, _ -> null }, val usar: suspend (String) -> Feito)
+class Ferramenta(val nome: String, val uso: String, val etapa: String, val confirmar: (String, String) -> String? = { _, _ -> null },
+    /** Falso quando o pedido do dono nem fala do assunto: é o modelo inventando. */
+    val cabe: (String) -> Boolean = { true }, val usar: suspend (String) -> Feito)
 
 /** O modelo pede uma ferramenta escrevendo uma linha marcada. Funciona com qualquer modelo, inclusive o do celular. */
 object Ferramentas {

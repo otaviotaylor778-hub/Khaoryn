@@ -27,7 +27,7 @@ class Porta(private val usar: () -> Boolean) {
         if (pedindo) return
         if (!tela.getSystemService(KeyguardManager::class.java).isDeviceSecure) { fechada = false; return }
         pedindo = true; aviso = ""
-        BiometricPrompt.Builder(tela).setTitle("KouranAI").setSubtitle("Confirme que é você").setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_WEAK or BiometricManager.Authenticators.DEVICE_CREDENTIAL).build()
+        BiometricPrompt.Builder(tela).setTitle("Khaoryn").setSubtitle("Confirme que é você").setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_WEAK or BiometricManager.Authenticators.DEVICE_CREDENTIAL).build()
             .authenticate(CancellationSignal(), tela.mainExecutor, object : BiometricPrompt.AuthenticationCallback() {
                 override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult?) { pedindo = false; fechada = false }
                 override fun onAuthenticationError(errorCode: Int, errString: CharSequence?) { pedindo = false; aviso = errString?.toString().orEmpty() }

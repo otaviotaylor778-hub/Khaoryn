@@ -59,7 +59,7 @@ fun Modifier.alvo(nome: String): Modifier {
  * atravessa a tela e encosta o dedo exatamente no lugar.
  */
 @Composable
-fun Companheiro(estado: Estado, naConversa: Boolean, lendoAntigas: Boolean, agito: Float) {
+fun Companheiro(estado: Estado, naConversa: Boolean, lendoAntigas: Boolean, agito: Float, corpo: androidx.compose.ui.unit.Dp = 112.dp) {
     val alvos = LocalAlvos.current
     var caixa by remember { mutableStateOf(Rect.Zero) }
     var visto by remember { mutableStateOf("") }
@@ -74,7 +74,7 @@ fun Companheiro(estado: Estado, naConversa: Boolean, lendoAntigas: Boolean, agit
     val naConversaAgora by rememberUpdatedState(naConversa)
     val antigasAgora by rememberUpdatedState(lendoAntigas)
     val densidade = LocalDensity.current
-    val lado = with(densidade) { 112.dp.toPx() }
+    val lado = with(densidade) { corpo.toPx() }
     val voo = remember { Voo() }
     val x = remember { mutableFloatStateOf(0f) }; val y = remember { mutableFloatStateOf(0f) }; val e = remember { mutableFloatStateOf(0f) }; val tomba = remember { mutableFloatStateOf(0f) }; val tempo = remember { mutableFloatStateOf(0f) }
     Box(Modifier.fillMaxSize().onGloballyPositioned { caixa = it.boundsInRoot() }.clearAndSetSemantics {}) {
@@ -85,7 +85,7 @@ fun Companheiro(estado: Estado, naConversa: Boolean, lendoAntigas: Boolean, agit
             val cor = if (chama == ALVO_ERRO) Cores.perigo else Cores.violeta
             drawRoundRect(cor.copy(alpha = .45f + .45f * onda), Offset(marcado.left - caixa.left - folga, marcado.top - caixa.top - folga), Size(marcado.width + folga * 2, marcado.height + folga * 2), CornerRadius(22.dp.toPx()), Stroke(2.dp.toPx()))
         }
-        Box(Modifier.size(112.dp).graphicsLayer { translationX = x.floatValue - size.width / 2; translationY = y.floatValue - size.height / 2; scaleX = e.floatValue; scaleY = e.floatValue; rotationZ = tomba.floatValue }) {
+        Box(Modifier.size(corpo).graphicsLayer { translationX = x.floatValue - size.width / 2; translationY = y.floatValue - size.height / 2; scaleX = e.floatValue; scaleY = e.floatValue; rotationZ = tomba.floatValue }) {
             NucleoVivo(estadoDeAgora, Modifier.fillMaxSize(), decorativo = true)
         }
         LaunchedEffect(Unit) {

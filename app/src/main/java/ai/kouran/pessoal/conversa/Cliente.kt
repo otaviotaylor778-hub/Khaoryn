@@ -25,7 +25,9 @@ import kotlin.coroutines.coroutineContext
 data class Fala(val papel: String, val texto: String, val partes: JSONArray? = null)
 
 /** O que o catálogo do serviço diz de um modelo. {@code gratis} null quando ele não informa preço. */
-data class Oferta(val id: String, val gratis: Boolean?, val contexto: Int = 0, val ve: Boolean? = null)
+data class Oferta(val id: String, val gratis: Boolean?, val contexto: Int = 0, val ve: Boolean? = null,
+    /** Cobra dinheiro de verdade, e não só do crédito que o serviço dá. */
+    val soPago: Boolean = false)
 
 /**
  * Fala com qualquer serviço no formato mais comum (Chat Completions). Todas as formas conhecidas de um serviço dizer
@@ -43,11 +45,19 @@ class Cliente(base: OkHttpClient = padrao, private val primeiraPalavra: Long = 2
 
     /** {@code aoReceber} recebe o texto inteiro até agora. Devolve o texto final ou lança {@link Falha}. */
     suspend fun conversar(endereco: String, chave: String, modelo: String, falas: List<Fala>, limite: Int = 0, aoReceber: suspend (String) -> Unit = {}): String {
+        if (limite <= 0 || Gemini.eh(endereco)) return umaVez(endereco, chave, modelo, falas, limite, "max_tokens", aoReceber)
+        // Cada família chama o limite de um jeito, e algumas não aceitam nenhum. Um "não" por causa disso não é um modelo quebrado.
+        for (campo in listOf("max_tokens", "max_completion_tokens")) try { return umaVez(endereco, chave, modelo, falas, limite, campo, aoReceber) }
+            catch (falha: Falha) { if (falha.motivo != Motivo.RECUSOU || "HTTP 400" !in falha.tecnico) throw falha }
+        return umaVez(endereco, chave, modelo, falas, 0, "", aoReceber)
+    }
+
+    private suspend fun umaVez(endereco: String, chave: String, modelo: String, falas: List<Fala>, limite: Int, campo: String, aoReceber: suspend (String) -> Unit): String {
         val google = Gemini.eh(endereco)
         val mensagens = JSONArray()
         falas.forEach { mensagens.put(JSONObject().put("role", it.papel).put("content", it.partes ?: it.texto)) }
         val pedido = JSONObject().put("model", modelo).put("messages", mensagens).put("stream", true)
-        if (limite > 0) pedido.put("max_tokens", limite)
+        if (limite > 0) pedido.put(campo, limite)
         val montado = if (google) Request.Builder().url("${Gemini.casa(endereco)}/${Gemini.caminho(modelo)}:streamGenerateContent?alt=sse").header("x-goog-api-key", chave).post(Gemini.pedido(modelo, falas, limite).toString().toRequestBody(JSON)).build()
         else Request.Builder().url("$endereco/chat/completions").header("Authorization", "Bearer $chave").header("Accept", "text/event-stream, application/json")
             .post(pedido.toString().toRequestBody(JSON)).build()
@@ -55,9 +65,9 @@ class Cliente(base: OkHttpClient = padrao, private val primeiraPalavra: Long = 2
             // O Pollinations responde "sem saldo" como se fosse uma fala do modelo e avisa só neste cabeçalho.
             resposta.header("X-Pollinations-Notice")?.let { throw Falha(if (it.contains("PERMISSION")) Motivo.DESLIGADO else Motivo.SEM_SALDO, it) }
             if (resposta.header("Content-Type").orEmpty().startsWith("text/html")) throw Falha(Motivo.RECUSOU, "página no lugar da resposta")
-            val texto = StringBuilder()
+            val texto = StringBuilder(); var pensou = false
             if (resposta.header("Content-Type").orEmpty().startsWith("application/json")) {
-                texto.append(pedaco(JSONObject(corpo(resposta, 2_000_000)), "message"))
+                val tudo = JSONObject(corpo(resposta, 2_000_000)); texto.append(pedaco(tudo, "message")); pensou = pensa(tudo, "message")
             } else {
                 val fonte = resposta.body?.source() ?: throw Falha(Motivo.VAZIO)
                 var fim = false
@@ -70,6 +80,7 @@ class Cliente(base: OkHttpClient = padrao, private val primeiraPalavra: Long = 2
                         if (dado == "[DONE]") { fim = true; continue }
                         val evento = try { JSONObject(dado) } catch (ruim: JSONException) { throw Falha(Motivo.CAIU, "trecho ilegível") }
                         val (novo, acabou) = if (google) { erroEm(evento); Gemini.trecho(evento) } else pedaco(evento, "delta") to false
+                        if (!google && !pensou) pensou = pensa(evento, "delta")
                         if (novo.isNotEmpty()) { texto.append(novo); aoReceber(texto.toString()) }
                         if (!evento.optJSONArray("choices")?.optJSONObject(0)?.optString("finish_reason").let { it.isNullOrEmpty() || it == "null" } || acabou) fim = true
                     }
@@ -78,9 +89,10 @@ class Cliente(base: OkHttpClient = padrao, private val primeiraPalavra: Long = 2
                     if (parou is Falha) throw parou
                     throw if (texto.isBlank()) Falha(Motivo.DEMOROU, parou.javaClass.simpleName) else Interrompida(texto.toString())
                 }
-                if (!fim) throw if (texto.isBlank()) Falha(Motivo.VAZIO, "terminou sem fim") else Interrompida(texto.toString())
+                if (!fim && !(pensou && limite > 0)) throw if (texto.isBlank()) Falha(Motivo.VAZIO, "terminou sem fim") else Interrompida(texto.toString())
             }
-            texto.toString().trim().ifEmpty { throw Falha(Motivo.VAZIO) }
+            // No teste, quem gastou o limite pensando também está vivo.
+            texto.toString().trim().ifEmpty { if (pensou && limite > 0) PENSOU else throw Falha(Motivo.VAZIO) }
         }
     }
 
@@ -108,6 +120,11 @@ class Cliente(base: OkHttpClient = padrao, private val primeiraPalavra: Long = 2
         return conteudo as? String ?: ""
     }
 
+    private fun pensa(evento: JSONObject, onde: String): Boolean {
+        val m = evento.optJSONArray("choices")?.optJSONObject(0)?.optJSONObject(onde) ?: return false
+        return listOf("reasoning_content", "reasoning").any { (m.opt(it) as? String)?.isNotBlank() == true }
+    }
+
     private fun erroEm(evento: JSONObject) {
         val erro = evento.opt("error")
         if (erro != null && erro != JSONObject.NULL) throw Falha(motivo((erro as? JSONObject)?.optInt("code") ?: 0, erro.toString()), erro.toString().take(300))
@@ -119,7 +136,7 @@ class Cliente(base: OkHttpClient = padrao, private val primeiraPalavra: Long = 2
         val cobra = preco?.keys()?.asSequence()?.any { preco.optString(it).toDoubleOrNull()?.let { valor -> valor > 0 } == true }
         val pago = linha.optBoolean("paid_only") || linha.optBoolean("agent")
         val entradas = (linha.optJSONObject("architecture")?.optJSONArray("input_modalities") ?: linha.optJSONArray("input_modalities"))?.toString()
-        return Oferta(id, if (pago) false else cobra?.not(), maxOf(linha.optInt("context_length"), linha.optInt("context_window")), entradas?.contains("image"))
+        return Oferta(id, if (pago) false else cobra?.not(), maxOf(linha.optInt("context_length"), linha.optInt("context_window")), entradas?.contains("image"), linha.optBoolean("paid_only"))
     }
 
     private suspend fun <T> chamar(pedido: Request, ler: suspend (Response) -> T): T = withContext(Dispatchers.IO) {
@@ -160,6 +177,7 @@ class Cliente(base: OkHttpClient = padrao, private val primeiraPalavra: Long = 2
     }
 
     companion object {
+        const val PENSOU = "(só pensou)"
         private val JSON = "application/json; charset=utf-8".toMediaType()
         val padrao: OkHttpClient by lazy { OkHttpClient.Builder().connectTimeout(12, TimeUnit.SECONDS).callTimeout(5, TimeUnit.MINUTES).build() }
 

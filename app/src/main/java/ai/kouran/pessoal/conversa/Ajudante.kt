@@ -44,8 +44,8 @@ object Ajudantes {
         }
         return null
     }
-    /** "Pode sair, planejador": devolve a conversa ao KouranAI. */
-    fun dispensado(atual: Ajudante, texto: String): Boolean { val t = Celular.simples(texto); return t.length < 80 && SAIR.containsMatchIn(t) && (Celular.simples(atual.nome) in t || "agente" in t) || Regex("^(?:volta|volte|quero falar com) (?:o |a )?kouran\\w*").containsMatchIn(t) }
+    /** "Pode sair, planejador": devolve a conversa ao Khaoryn. */
+    fun dispensado(atual: Ajudante, texto: String): Boolean { val t = Celular.simples(texto); return t.length < 80 && SAIR.containsMatchIn(t) && (Celular.simples(atual.nome) in t || "agente" in t) || Regex("^(?:volta|volte|quero falar com) (?:o |a )?${ai.kouran.pessoal.Chamado.NOME}").containsMatchIn(t) }
 
     fun cumprimento(a: Ajudante) = "Oi! Aqui é o agente **${a.nome}**. ${a.descricao.trim().trimEnd('.')}.\n\nPor onde a gente começa?"
 

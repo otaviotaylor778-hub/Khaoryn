@@ -10,7 +10,7 @@ data class Personalidade(val humor: Int = 2, val tamanho: Int = 2, val formal: I
     fun texto() = listOf(
         listOf("Seja sério, sem piadas.", "Humor raro e discreto.", "", "Use humor leve quando couber.", "Seja brincalhão e espirituoso, com piadas no ponto, sem atrapalhar a resposta.")[humor],
         listOf("Responda no mínimo de palavras possível.", "Prefira respostas curtas.", "", "Explique com um pouco mais de detalhe.", "Dê respostas completas, com contexto, exemplos e próximos passos.")[tamanho],
-        listOf("Fale bem informal, com gírias brasileiras naturais.", "Fale de um jeito informal.", "", "Use linguagem cuidada.", "Use linguagem formal e profissional.")[formal],
+        listOf("Fale bem informal, com gírias brasileiras naturais.", "Fale de um jeito bem informal, com contrações como tá, pra e cê.", "Fale natural e próximo, como um amigo no WhatsApp, sem formalidade.", "Use linguagem cuidada.", "Use linguagem formal e profissional.")[formal],
         listOf("Seja objetivo e neutro, sem frases de carinho.", "", "", "Seja caloroso e encorajador.", "Seja muito caloroso e próximo, comemorando as conquistas dele, sem exagerar nem bajular.")[carinho],
         listOf("Faça só o que foi pedido, sem sugestões.", "Sugira algo só quando for importante.", "", "Ofereça uma sugestão útil quando fizer sentido.", "Tenha iniciativa: antecipe problemas e proponha o próximo passo.")[iniciativa],
     ).filter { it.isNotEmpty() }.joinToString(" ")

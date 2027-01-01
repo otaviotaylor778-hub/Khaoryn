@@ -101,10 +101,34 @@ class ConversaTest {
         respostas["rapido"] = { fala("ok") }; respostas["livre"] = { fala("ok") }
         val guarda = Memoria()
         val conta = Modelos(guarda, cliente).ligar(servico(), "segredo")
-        assertEquals(mapOf("rapido" to Situacao.FUNCIONA, "livre" to Situacao.FUNCIONA, "morto" to Situacao.DESLIGADO, "caro" to Situacao.PAGO, "agente" to Situacao.PAGO), conta.modelos.associate { it.id to it.situacao })
+        assertEquals(mapOf("rapido" to Situacao.FUNCIONA, "livre" to Situacao.FUNCIONA, "morto" to Situacao.DESLIGADO, "caro" to Situacao.PAGO, "agente" to Situacao.PAGO, "whisper-large" to Situacao.OUTRO), conta.modelos.associate { it.id to it.situacao })
         assertFalse("o pago nem é chamado", "caro" in pedidos)
         val outra = Modelos(guarda, cliente).also { assertTrue(it.abrir()) }
         assertEquals(setOf("rapido", "livre"), outra.fila(Pedido.CONVERSA).map { it.second.id }.toSet())
+    }
+
+    @Test fun creditoDoPollinationsSoEntraSozinhoSeODonoDeixar() = runBlocking {
+        catalogo = """{"data":[{"id":"openai/gpt-9","pricing":{"prompt":"0.001"}},{"id":"gemma-4b","pricing":{"prompt":"0"}},{"id":"gpt-caro","paid_only":true,"pricing":{"prompt":"0.1"}}]}"""
+        respostas["openai/gpt-9"] = { fala("ok") }; respostas["gemma-4b"] = { fala("ok") }
+        val m = Modelos(Memoria(), cliente); val conta = m.ligar(Servico("pollinations", "Pollinations", url, Regex(".*"), "", { it.gratis == true }), "sk_x")
+        assertEquals(mapOf("openai/gpt-9" to Situacao.FUNCIONA, "gemma-4b" to Situacao.FUNCIONA, "gpt-caro" to Situacao.PAGO), conta.modelos.associate { it.id to it.situacao })
+        assertFalse("o que só aceita dinheiro nem é chamado", "gpt-caro" in pedidos)
+        assertEquals(listOf("gemma-4b"), m.fila(Pedido.CONVERSA).map { it.second.id })
+        m.usarCredito(conta, true); assertEquals("openai/gpt-9", m.fila(Pedido.CONVERSA).first().second.id)
+    }
+
+    @Test fun testeEntendeQuemSoPensouEQuemNaoAceitaOLimite() = runBlocking {
+        respostas["pensador"] = { MockResponse().setHeader("Content-Type", "text/event-stream").setBody("data: {\"choices\":[{\"delta\":{\"reasoning_content\":\"hmm\"},\"finish_reason\":\"length\"}]}\n\ndata: [DONE]\n\n") }
+        assertEquals(Cliente.PENSOU, cliente.conversar(url, "k", "pensador", oi, 128))
+        assertEquals("fora do teste, pensar não é responder", Motivo.VAZIO, motivo("pensador"))
+        var vez = 0; respostas["exigente"] = { if (++vez < 3) MockResponse().setResponseCode(400).setBody("{}") else fala("ok") }
+        assertEquals("ok", cliente.conversar(url, "k", "exigente", oi, 128)); assertEquals(3, vez)
+    }
+
+    @Test fun modeloMinusculoSoRespondeQuandoNaoSobraNinguem() {
+        fun conta(vararg ids: String) = """{"versao":1,"contas":[{"servico":"s","nome":"s","endereco":"$url","chave":"k","modelos":[${ids.joinToString { """{"id":"$it","situacao":"FUNCIONA","ms":200}""" }}]}],"fixado":""}"""
+        fun fila(vararg ids: String) = Modelos(Memoria(conta(*ids)), cliente).also { it.abrir() }.fila(Pedido.CONVERSA).map { it.second.id }
+        assertEquals(listOf("llama3.1-8b"), fila("bryllm-qwen35-08b", "llama3.1-8b")); assertEquals(listOf("bryllm-qwen35-08b"), fila("bryllm-qwen35-08b"))
     }
 
     @Test fun trocaSozinhoAteAlguemResponder() = runBlocking {

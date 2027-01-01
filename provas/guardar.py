@@ -45,9 +45,9 @@ a.senha("Senha da cópia (8 letras ou mais)", "segredo123"); a.senha("Repita a s
 a.adb("shell", "pm", "clear", a.APP); a.abrir(); a.achar("Adicionar uma chave grátis")
 a.abrir_ate("Abrir menu", "Configurações"); a.achar("Suas conversas aparecem aqui."); a.abrir_ate("Configurações", "Guardar nome"); a.achar("Proteção e cópia"); a.abrir_ate("Proteção e cópia", "Fazer cópia")
 a.tocar("Trazer uma cópia"); time.sleep(3)
-copia = next((n.get("text") for n in a.tela() if (n.get("text") or "").startswith("KouranAI-")), None)
+copia = next((n.get("text") for n in a.tela() if (n.get("text") or "").startswith("Khaoryn-")), None)
 if copia is None:
-    botao_do_android("show roots", "mostrar raízes"); botao_do_android("downloads"); time.sleep(2); copia = next(n.get("text") for n in a.tela() if (n.get("text") or "").startswith("KouranAI-"))
+    botao_do_android("show roots", "mostrar raízes"); botao_do_android("downloads"); time.sleep(2); copia = next(n.get("text") for n in a.tela() if (n.get("text") or "").startswith("Khaoryn-"))
 a.tocar(copia); time.sleep(2)
 a.senha("Senha usada na cópia", "errada123"); a.tocar("Substituir pelo que está na cópia"); a.achar("Senha errada", espera=30)
 a.senha("Senha usada na cópia", "segredo123"); a.tocar("Substituir pelo que está na cópia"); time.sleep(12)

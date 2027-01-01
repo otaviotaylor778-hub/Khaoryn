@@ -3,7 +3,7 @@ package ai.kouran.pessoal.voz
 import kotlin.math.max
 
 /**
- * Percebe a pessoa falando por cima do KouranAI sem confundir com o próprio som que sai do alto-falante.
+ * Percebe a pessoa falando por cima do Khaoryn sem confundir com o próprio som que sai do alto-falante.
  * Aprende o quanto do som tocado volta para o microfone e só aceita o que passa bem disso.
  */
 class Interrupcao {

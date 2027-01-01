@@ -43,7 +43,7 @@ object Sinais {
 @Composable
 fun NucleoVivo(estado: Estado, modifier: Modifier = Modifier, compacto: Boolean = false, cumprimentar: Boolean = false, decorativo: Boolean = false, aoTocar: () -> Unit = {}) {
     var falhou by remember { mutableStateOf(false) }
-    val nome = if (compacto || decorativo) "" else "Núcleo do KouranAI"
+    val nome = if (compacto || decorativo) "" else "Núcleo do Khaoryn"
     if (falhou) { Image(painterResource(R.drawable.singularidade), nome.ifEmpty { null }, modifier); return }
     var visto by remember { mutableStateOf<NucleoView?>(null) }
     AndroidView(

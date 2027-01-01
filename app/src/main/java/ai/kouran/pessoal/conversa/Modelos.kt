@@ -22,6 +22,10 @@ import kotlin.math.ln
 
 /** Um serviço conhecido. {@code gratis} decide o que o automático pode usar sem gastar dinheiro nem crédito. */
 class Servico(val id: String, val nome: String, val endereco: String, private val formato: Regex, val pegarEm: String, val gratis: (Oferta) -> Boolean) {
+    /** O serviço dá um crédito pré-pago, sem cartão. O que sai dele não vira conta para o dono, mas acaba. */
+    fun credito(o: Oferta) = id == "pollinations" && !gratis(o) && !o.soPago
+    /** Quantos testar. Onde há limite de pedidos por dia, testar demais gastaria o dia do dono. */
+    val maximo get() = when (id) { "pollinations" -> 120; "nvidia" -> 60; "openrouter" -> 20; "groq" -> 30; else -> 40 }
     fun reconhece(chave: String) = formato.matches(chave)
 
     companion object {
@@ -60,13 +64,13 @@ class Servico(val id: String, val nome: String, val endereco: String, private va
     }
 }
 
-enum class Situacao(val nome: String) { FUNCIONA("Funciona"), NAO_TESTADO("Não testado"), LIMITE("Limite atingido"), FALHOU("Não respondeu"), PAGO("Pago"), DESLIGADO("Indisponível") }
+enum class Situacao(val nome: String) { FUNCIONA("Funciona"), NAO_TESTADO("Não testado"), LIMITE("Limite atingido"), FALHOU("Não respondeu"), PAGO("Pago"), DESLIGADO("Indisponível"), OUTRO("Imagem, som ou outro uso") }
 
-data class Modelo(val id: String, val situacao: Situacao, val ms: Int = 0, val contexto: Int = 0, val ve: Boolean = false) {
+data class Modelo(val id: String, val situacao: Situacao, val ms: Int = 0, val contexto: Int = 0, val ve: Boolean = false, val credito: Boolean = false) {
     val nome get() = id.removePrefix("models/").substringAfterLast('/')
 }
 
-data class Conta(val servico: String, val nome: String, val endereco: String, val chave: String, val modelos: List<Modelo>)
+data class Conta(val servico: String, val nome: String, val endereco: String, val chave: String, val modelos: List<Modelo>, val usaCredito: Boolean = false)
 
 enum class Pedido { CONVERSA, CODIGO, RACIOCINIO, ESCRITA }
 
@@ -77,6 +81,18 @@ object Escolha {
     private val FRACO = Regex("(?:lite|mini|nano|small|tiny|instant|8b|7b|4b|3b|2b|1b|e2b|e4b)(?:[^a-z0-9]|$)")
     private val PARAMETROS = Regex("(?:^|[^a-z0-9])(\\d{1,4})b(?:[^a-z0-9]|$)")
     private val GERACAO = Regex("(?:gemini|gemma|gpt|claude[a-z-]*|llama|qwen|glm|grok|kimi-k|deepseek-v|mistral[a-z-]*)-?(\\d{1,2}(?:\\.\\d{1,2})?)(?![0-9b])")
+    /** Nomes conhecidos. Um modelo de que ninguém ouviu falar não responde na frente deles só por ser rápido. */
+    private val FAMILIA = Regex("gemini|gemma|gpt|claude|kimi|glm|grok|deepseek|llama|qwen|qwq|mistral|mixtral|magistral|ministral|codestral|devstral|command-|phi-|nemotron|minimax|hermes|(?:^|[^a-z0-9])o[1-9](?:[^a-z0-9]|$)")
+    private val ANAO = Regex("(?:^|[^a-z0-9])0[._-]?\\d{1,2}b")
+    val TIPOS = listOf("Programação", "Raciocínio", "Visão", "Rápido", "Imagem e som")
+    /** O que dá para dizer do modelo pelo nome e pelo teste, para os filtros da lista. */
+    fun capacidades(m: Modelo): List<String> {
+        val id = m.id.lowercase()
+        return listOfNotNull(if (m.situacao == Situacao.FUNCIONA) "Funciona" else null, if (Regex("code|coder|devstral|codestral").containsMatchIn(id)) "Programação" else null,
+            if (Regex("reason|think|r1|qwq|magistral|(?:^|[^a-z0-9])o[1-9]|-pro|opus|sol\\b|terra\\b").containsMatchIn(id)) "Raciocínio" else null, if (m.ve && m.situacao != Situacao.OUTRO) "Visão" else null,
+            if (m.situacao == Situacao.FUNCIONA && m.ms in 1..1_800) "Rápido" else null, if (m.situacao == Situacao.OUTRO) "Imagem e som" else null)
+    }
+    fun anao(id: String) = ANAO.containsMatchIn(id.lowercase())
     private val CODIGO = Regex("```|\\b(?:c[oó]digo|program\\w+|script|bug|depur\\w+|compil\\w+|html|css|javascript|typescript|python|kotlin|java|sql|react|regex|algoritmo|site|aplicativo|app)\\b", RegexOption.IGNORE_CASE)
     private val RACIOCINIO = Regex("\\b(?:calcul\\w+|resolv\\w+|prove|demonstr\\w+|equa[cç]\\w+|matem[aá]tic\\w+|passo a passo|analis\\w+|compar\\w+|planej\\w+|plano|estrat[eé]g\\w+|vantagens|probabilidade)\\b", RegexOption.IGNORE_CASE)
     private val FUNDO = Regex("\\b(?:pens[ea] (?:bem|muito|a fundo|direito|com calma)|a fundo|com profundidade|capriche?|seja rigoros[oa])\\b", RegexOption.IGNORE_CASE)
@@ -105,7 +121,7 @@ object Escolha {
     fun qualidade(nome: String): Double {
         val id = nome.lowercase()
         val geracao = GERACAO.find(id)?.groupValues?.get(1)?.toDoubleOrNull() ?: 0.0
-        var nota = 40.0 + when {
+        var nota = (if (FAMILIA.containsMatchIn(id)) 40.0 else 28.0) + when {
             "gemini" in id -> maxOf(geracao, 2.0) * 5
             "gemma" in id -> geracao * 2
             "gpt-oss" in id -> 9.0
@@ -117,6 +133,7 @@ object Escolha {
         if (Regex("ultra|opus|(?:^|[^a-z])pro(?:[^a-z]|$)").containsMatchIn(id)) nota += 14
         if ("flash" in id && "lite" !in id) nota += 6
         if (FRACO.containsMatchIn(id)) nota -= 10
+        if (ANAO.containsMatchIn(id)) nota -= 22
         PARAMETROS.find(id)?.groupValues?.get(1)?.toDoubleOrNull()?.let { nota += minOf(16.0, ln(maxOf(1.0, it)) / ln(2.0) * 2.4 - 6) }
         if ("preview" in id || "exp" in id) nota -= 1
         return nota
@@ -129,7 +146,7 @@ object Escolha {
         val pensa = Regex("think|reason|(?:^|[^a-z0-9])(?:r1|qwq|o[1-9])(?:[^a-z0-9]|$)").containsMatchIn(id)
         val q = qualidade(id)
         return when (tipo) {
-            Pedido.CONVERSA -> q * .5 + rapidez * 1.6 - (if (codifica) 12 else 0) - (if (pensa) 10 else 0)
+            Pedido.CONVERSA -> q * .9 + rapidez * 1.1 - (if (codifica) 12 else 0) - (if (pensa) 10 else 0)
             Pedido.ESCRITA -> q + rapidez * .5 - (if (codifica) 14 else 0)
             Pedido.CODIGO -> q * 1.3 + rapidez * .1 + if (codifica) 18 else 0
             Pedido.RACIOCINIO -> q * 1.3 + rapidez * .1 + (if (pensa) 12 else 0) - if (codifica) 6 else 0
@@ -176,8 +193,8 @@ class Modelos(private val cofre: Guarda, private val cliente: Cliente, private v
             guardadas.value = (0 until linhas.length()).map { i ->
                 val c = linhas.getJSONObject(i); val m = c.getJSONArray("modelos")
                 Conta(c.getString("servico"), c.getString("nome"), c.getString("endereco"), c.getString("chave"), (0 until m.length()).map { j ->
-                    m.getJSONObject(j).let { Modelo(it.getString("id"), Situacao.valueOf(it.getString("situacao")), it.optInt("ms"), it.optInt("contexto"), it.optBoolean("ve", Escolha.ve(it.getString("id")))) }
-                })
+                    m.getJSONObject(j).let { Modelo(it.getString("id"), Situacao.valueOf(it.getString("situacao")), it.optInt("ms"), it.optInt("contexto"), it.optBoolean("ve", Escolha.ve(it.getString("id"))), it.optBoolean("credito")) }
+                }, c.optBoolean("usaCredito"))
             }
             fixo.value = tudo.optString("fixado")
         }
@@ -187,8 +204,8 @@ class Modelos(private val cofre: Guarda, private val cliente: Cliente, private v
     private fun guardar(contas: List<Conta>, fixado: String = fixo.value) {
         val linhas = JSONArray()
         for (c in contas) linhas.put(JSONObject().put("servico", c.servico).put("nome", c.nome).put("endereco", c.endereco).put("chave", c.chave).put("modelos", JSONArray().also { m ->
-            c.modelos.forEach { m.put(JSONObject().put("id", it.id).put("situacao", it.situacao.name).put("ms", it.ms).put("contexto", it.contexto).put("ve", it.ve)) }
-        }))
+            c.modelos.forEach { m.put(JSONObject().put("id", it.id).put("situacao", it.situacao.name).put("ms", it.ms).put("contexto", it.contexto).put("ve", it.ve).put("credito", it.credito)) }
+        }).put("usaCredito", c.usaCredito))
         cofre.guardar(JSONObject().put("versao", 1).put("contas", linhas).put("fixado", fixado).toString())
         guardadas.value = contas
         fixo.value = fixado
@@ -209,53 +226,61 @@ class Modelos(private val cofre: Guarda, private val cliente: Cliente, private v
 
     /** Lê o catálogo e testa cada modelo grátis com um pedido mínimo. {@code andamento} recebe feitos e total. */
     suspend fun ligar(servico: Servico, chave: String, andamento: (Int, Int) -> Unit = { _, _ -> }): Conta {
-        val ofertas = cliente.catalogo(servico.endereco, chave).filter { Escolha.conversa(it.id) }.distinctBy { it.id }
+        val (ofertas, outros) = cliente.catalogo(servico.endereco, chave).distinctBy { it.id }.partition { Escolha.conversa(it.id) }
         if (ofertas.isEmpty()) throw Falha(Motivo.NENHUM, "catálogo vazio")
-        val (gratis, pagos) = ofertas.partition(servico.gratis)
-        val candidatos = gratis.sortedByDescending { Escolha.qualidade(it.id) }
-        val testar = (candidatos.take(MAXIMO / 2) + candidatos.sortedByDescending { Escolha.nota(Pedido.CONVERSA, Modelo(it.id, Situacao.NAO_TESTADO)) }).distinct().take(MAXIMO)
+        val (gratis, cobram) = ofertas.partition(servico.gratis)
+        val (comCredito, pagos) = cobram.partition(servico::credito)
+        val candidatos = gratis.sortedByDescending { Escolha.qualidade(it.id) } + comCredito.sortedByDescending { Escolha.qualidade(it.id) }
+        val testar = candidatos.take(servico.maximo)
         var feitos = 0
-        val fila = Semaphore(3)
+        val fila = Semaphore(if (servico.id == "pollinations" || servico.id == "nvidia") 6 else 3)
         val medidos = coroutineScope {
-            testar.map { oferta -> async { fila.withPermit { testar(servico.endereco, chave, oferta).also { andamento(++feitos, testar.size) } } } }.awaitAll()
+            testar.map { oferta -> async { fila.withPermit { testar(servico, chave, oferta).also { andamento(++feitos, testar.size) } } } }.awaitAll()
         }.toMutableList()
         // Três testes ao mesmo tempo podem estourar o limite por minuto. Quem falhou por pressa ganha outra chance, um por vez.
-        for ((i, m) in medidos.withIndex()) if (m.situacao == Situacao.LIMITE || m.situacao == Situacao.FALHOU) {
-            delay(1_500)
-            medidos[i] = testar(servico.endereco, chave, testar[i])
+        var chances = 14
+        for ((i, m) in medidos.withIndex()) if (chances > 0 && (m.situacao == Situacao.LIMITE || m.situacao == Situacao.FALHOU)) {
+            chances--; delay(1_500)
+            medidos[i] = testar(servico, chave, testar[i])
         }
         if (medidos.isNotEmpty() && medidos.all { it.situacao == Situacao.DESLIGADO } && medidos.size >= 3) throw Falha(Motivo.CHAVE, "nenhum modelo aceitou a chave")
-        val resto = (candidatos - testar.toSet()).map { Modelo(it.id, Situacao.NAO_TESTADO, contexto = it.contexto) } + pagos.map { Modelo(it.id, Situacao.PAGO, contexto = it.contexto) }
-        val conta = Conta(servico.id, servico.nome, servico.endereco, chave, medidos + resto)
+        val resto = (candidatos - testar.toSet()).map { Modelo(it.id, Situacao.NAO_TESTADO, contexto = it.contexto, ve = it.ve ?: Escolha.ve(it.id), credito = servico.credito(it)) } + pagos.map { Modelo(it.id, Situacao.PAGO, contexto = it.contexto, ve = it.ve ?: Escolha.ve(it.id)) } + outros.map { Modelo(it.id, Situacao.OUTRO) }
+        val conta = Conta(servico.id, servico.nome, servico.endereco, chave, medidos + resto, guardadas.value.firstOrNull { it.servico == servico.id }?.usaCredito ?: false)
         if (medidos.isNotEmpty() && medidos.all { it.situacao == Situacao.FALHOU }) throw Falha(Motivo.SOBRECARGA, "nenhum dos ${medidos.size} modelos respondeu")
         guardar(guardadas.value.filter { it.servico != servico.id } + conta)
         pausas.keys.removeAll { it.startsWith(servico.id + "\n") }
         return conta
     }
 
-    private suspend fun testar(endereco: String, chave: String, oferta: Oferta): Modelo {
-        val inicio = System.nanoTime()
+    fun usarCredito(conta: Conta, sim: Boolean) = guardar(guardadas.value.map { if (it.servico == conta.servico) it.copy(usaCredito = sim) else it })
+
+    private suspend fun testar(servico: Servico, chave: String, oferta: Oferta): Modelo {
+        val inicio = System.nanoTime(); val credito = servico.credito(oferta); val ve = oferta.ve ?: Escolha.ve(oferta.id)
         return try {
-            cliente.conversar(endereco, chave, oferta.id, listOf(Fala("user", "Responda só com a palavra: ok")))
-            Modelo(oferta.id, Situacao.FUNCIONA, ((System.nanoTime() - inicio) / 1_000_000).toInt(), oferta.contexto, oferta.ve ?: Escolha.ve(oferta.id))
+            cliente.conversar(servico.endereco, chave, oferta.id, listOf(Fala("user", "Responda só com a palavra: ok")), 128)
+            Modelo(oferta.id, Situacao.FUNCIONA, ((System.nanoTime() - inicio) / 1_000_000).toInt(), oferta.contexto, ve, credito)
         } catch (parou: CancellationException) { throw parou
         } catch (falha: Falha) {
             if (falha.motivo == Motivo.SEM_INTERNET) throw falha
-            Modelo(oferta.id, Escolha.situacao(falha.motivo), contexto = oferta.contexto)
-        } catch (caiu: Cliente.Interrompida) { Modelo(oferta.id, Situacao.FALHOU, contexto = oferta.contexto) }
+            Modelo(oferta.id, if (credito && falha.motivo == Motivo.SEM_SALDO) Situacao.LIMITE else Escolha.situacao(falha.motivo), contexto = oferta.contexto, ve = ve, credito = credito)
+        } catch (caiu: Cliente.Interrompida) { Modelo(oferta.id, Situacao.FALHOU, contexto = oferta.contexto, ve = ve, credito = credito) }
     }
 
     /** Quem pode responder, do melhor para o pior. O pago nunca entra sozinho. */
     fun fila(tipo: Pedido, comImagem: Boolean = false): List<Pair<Conta, Modelo>> {
         val agora = relogio()
-        val ordem = guardadas.value.flatMap { c -> c.modelos.filter { it.situacao != Situacao.PAGO && it.situacao != Situacao.DESLIGADO }.map { c to it } }
+        val ordem = guardadas.value.flatMap { c -> c.modelos.filter { it.situacao != Situacao.PAGO && it.situacao != Situacao.DESLIGADO && it.situacao != Situacao.OUTRO && (!it.credito || c.usaCredito) }.map { c to it } }
             .filter { (c, m) -> (pausas[c.servico + "\n" + m.id] ?: 0) < agora && (!comImagem || m.ve) }
+            // Um modelo minúsculo só responde quando não sobrou mais ninguém.
+            .let { todos -> todos.filter { (_, m) -> !Escolha.anao(m.id) }.ifEmpty { todos } }
             .sortedWith(compareBy<Pair<Conta, Modelo>> { it.second.situacao.ordinal }.thenByDescending { Escolha.nota(tipo, it.second) })
         val escolhido = fixo.value.split("\n").takeIf { it.size == 2 && it[0] != CELULAR } ?: return ordem
         return guardadas.value.filter { it.servico == escolhido[0] }.flatMap { c -> c.modelos.filter { it.id == escolhido[1] }.map { c to it } }
     }
 
     fun anotar(conta: Conta, modelo: Modelo, motivo: Motivo) {
+        // Crédito que acabou volta depois. O modelo descansa, mas continua na lista.
+        if (modelo.credito && motivo == Motivo.SEM_SALDO) { conta.modelos.filter { it.credito }.forEach { pausas[conta.servico + "\n" + it.id] = relogio() + 3 * 3_600_000 }; return }
         val nova = Escolha.situacao(motivo)
         if (nova == Situacao.PAGO || nova == Situacao.DESLIGADO) {
             guardar(guardadas.value.map { c -> if (c.servico != conta.servico) c else c.copy(modelos = c.modelos.map { if (it.id == modelo.id) it.copy(situacao = nova) else it }) })
@@ -366,7 +391,6 @@ class Modelos(private val cofre: Guarda, private val cliente: Cliente, private v
     }
 
     private companion object {
-        const val MAXIMO = 24
         const val CELULAR = "celular"
         val OUVINTES = mapOf("prova" to listOf("ouvinte"), "groq" to listOf("whisper-large-v3-turbo", "whisper-large-v3"), "gemini" to emptyList(), "mistral" to listOf("voxtral-mini-latest"))
     }

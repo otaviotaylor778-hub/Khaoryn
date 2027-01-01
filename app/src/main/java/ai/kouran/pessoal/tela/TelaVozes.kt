@@ -43,7 +43,7 @@ fun TelaVozes(vozes: VozesDoCelular, guardado: Guardado, falante: Falante, volta
                 Text("Baixe uma vez e use sem internet. Toque em uma voz pronta para escolher e ouvir.", color = Cores.suave, fontSize = 15.sp, lineHeight = 21.sp)
                 for (v in VozesDoCelular.VOZES) {
                     val e = estados[v.conjunto]
-                    Opcao(v.nome, v.detalhe, v.id == escolhida, e?.pronto == true) { escolhida = v.id; guardado.voz = v.id; falante.ler(-2, "Olá! Eu sou o KouranAI. Esta é a voz ${v.nome}.") }
+                    Opcao(v.nome, v.detalhe, v.id == escolhida, e?.pronto == true) { escolhida = v.id; guardado.voz = v.id; falante.ler(-2, "Olá! Eu sou o Khaoryn. Esta é a voz ${v.nome}.") }
                     Baixar(e, "Baixar ${v.nome}, ${tamanho(v.conjunto)} MB", { vozes.baixar(v.conjunto) }, { vozes.cancelar(v.conjunto) }) { if (VozesDoCelular.VOZES.any { it.id == escolhida && it.conjunto == v.conjunto }) { escolhida = ""; guardado.voz = "" }; vozes.apagar(v.conjunto) }
                 }
             }

@@ -102,7 +102,7 @@ jobs:
         run: |
           # O celular é arm64. As bibliotecas do computador de prova só ocupariam espaço.
           zip -qd saida/app.apk "lib/x86_64/*" "lib/x86/*" "lib/armeabi*/*" || true
-          bash assinatura/assinar.sh saida/app.apk "KouranAI-$V.apk"
-          gh release create "v$V" "KouranAI-$V.apk" --target "$GITHUB_SHA" --title "KouranAI $V" \
+          bash assinatura/assinar.sh saida/app.apk "Khaoryn-$V.apk"
+          gh release create "v$V" "Khaoryn-$V.apk" --target "$GITHUB_SHA" --title "Khaoryn $V" \
             --notes "Compilado, provado em um Android emulado e assinado com a chave do dono. Falta a aprovação no celular."
-          echo "::notice title=Versão::$V publicada, SHA-256 $(sha256sum "KouranAI-$V.apk" | cut -d' ' -f1)"
+          echo "::notice title=Versão::$V publicada, SHA-256 $(sha256sum "Khaoryn-$V.apk" | cut -d' ' -f1)"

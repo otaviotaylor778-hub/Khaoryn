@@ -1,4 +1,4 @@
-# KouranAI
+# Khaoryn
 
 Assistente pessoal para Android, feito do zero em Kotlin. Uso privado.
 

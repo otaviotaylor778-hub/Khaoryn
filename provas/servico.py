@@ -24,6 +24,7 @@ class Servico(BaseHTTPRequestHandler):
         self.end_headers(); self.wfile.write(corpo)
     def do_GET(self):
         if "/rss/" in self.path: return self.manda(200, "<rss><item><title>Manchete de prova</title><link>https://exemplo.com/n</link><pubDate>hoje</pubDate></item></rss>".encode(), Content_Type="application/xml")
+        if "/v1/prompt/" in self.path: desenhos.append({"prompt": self.path}); return self.manda(200, DESENHO + b"\0" * 2_500, Content_Type="image/png")
         if "/generate/check" in self.path: return self.manda(200, b'{"done": true, "is_possible": true}')
         if "/generate/status" in self.path: return self.manda(200, json.dumps({"generations": [{"img": base64.b64encode(DESENHO).decode(), "censored": False}]}).encode())
         if not self.path.endswith("/models"): return self.manda(404, b"{}")

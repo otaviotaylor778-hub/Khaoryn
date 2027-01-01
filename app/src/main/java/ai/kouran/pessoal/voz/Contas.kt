@@ -139,7 +139,7 @@ class Frases {
             val linha = texto.trim()
             if (linha.startsWith("|") || linha.matches(Regex("[-*_\\s|:]+"))) return ""
             return linha.replace(Regex("!?\\[([^]]+)]\\([^)]*\\)"), "$1").replace(Regex("https?://\\S+"), "o link na tela").replace(Regex("^\\s*(?:#{1,6}|>|[-*+•])\\s+"), "")
-                .replace(Regex("[*_`~#]+"), " ").replace(Regex("[\\x{1F000}-\\x{1FAFF}\\x{2600}-\\x{27BF}\\x{FE0F}\\x{200D}]"), "").replace(Regex("\\s+"), " ").trim()
+                .replace(Regex("[*_`~#]+"), " ").replace(Regex("[\\x{1F000}-\\x{1FAFF}\\x{2600}-\\x{27BF}\\x{FE0F}\\x{200D}]"), "").replace(Regex("\\s+"), " ").trim().let(ai.kouran.pessoal.Chamado::falar)
         }
     }
 }
