@@ -12,6 +12,20 @@ def adb(*a, ok=True):
     return r.stdout + r.stderr
 
 
+VISTOS = set()
+
+
+def travou():
+    """O Android disse que um app não responde: mostra onde a linha principal estava, para separar lentidão do emulador de defeito."""
+    adb("root", ok=False); time.sleep(2); adb("wait-for-device")
+    for n in adb("shell", "ls", "/data/anr", ok=False).split():
+        if n in VISTOS: continue
+        VISTOS.add(n); t = adb("shell", "cat", "/data/anr/" + n, ok=False)
+        if "kouran" not in t[:3000]: continue
+        i = t.find('"main" prio'); print("TRAVOU", n, re.findall(r"Subject:.*|CPU usage from.*|Load:.*", t)[:3], "\n" + t[i:i + 2600])
+    if JANELAS is not None: adb("reverse", "tcp:8099", "tcp:8099", ok=False)
+
+
 def tela():
     for _ in range(8):
         adb("shell", "uiautomator", "dump", *JANELAS, "/sdcard/t.xml", ok=False)
@@ -20,6 +34,7 @@ def tela():
             nos = list(ET.fromstring(bruto).iter("node"))
             espera = next((n for n in nos if n.get("text") in ("Wait", "Aguardar")), None)  # o emulador, sem placa gráfica, às vezes reclama
             if espera is None: return nos
+            travou()
             x1, y1, x2, y2 = map(int, re.findall(r"\d+", espera.get("bounds")))
             adb("shell", "input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2))
         time.sleep(2)
