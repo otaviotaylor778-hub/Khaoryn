@@ -269,7 +269,7 @@ private fun Resposta(m: Mensagem, ultima: Boolean, lendo: Boolean, acoes: AcoesD
         BotaoSolto(Icones.copiar, "Copiar resposta") { acoes.copiar(m.texto) }
         BotaoSolto(Icones.compartilhar, "Compartilhar resposta") { acoes.compartilhar(m.texto) }
         if (ultima) BotaoSolto(Icones.refazer, "Refazer resposta", aoTocar = acoes.refazer)
-        Text(listOf(m.modelo, hora(m.quando)).filter { it.isNotEmpty() }.joinToString(" · "), Modifier.padding(start = 4.dp), Cores.suave, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(listOf(m.modelo.substringAfterLast(" · "), hora(m.quando)).filter { it.isNotEmpty() }.joinToString(" · "), Modifier.padding(start = 4.dp), Cores.suave, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
