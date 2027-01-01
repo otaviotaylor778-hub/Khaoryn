@@ -70,6 +70,7 @@ import ai.kouran.pessoal.tela.TelaChamada
 import ai.kouran.pessoal.tela.TelaFora
 import ai.kouran.pessoal.tela.TelaGuarda
 import ai.kouran.pessoal.tela.TelaInicio
+import ai.kouran.pessoal.tela.QuemFazOQue
 import ai.kouran.pessoal.tela.TelaMemoria
 import ai.kouran.pessoal.tela.TelaModelos
 import ai.kouran.pessoal.tela.TelaTrancada
@@ -114,6 +115,8 @@ open class TelaPrincipal : ComponentActivity() {
             }
         }
         NucleoFlutuante.ligar(this); Escuta.ligar(this)
+        // Depois que o dono já teve tempo de falar: a varredura nunca disputa a primeira resposta.
+        (application as Kouran).varredura.comecar(espera = 25_000)
     }
 
     /** Conversa pedida por uma notificação. */
@@ -256,6 +259,7 @@ open class TelaPrincipal : ComponentActivity() {
             linha.launch {
                 verificacao = try {
                     val conta = app.modelos.ligar(servico, chave) { feitos, total -> verificacao = verificacao.copy(feitos = feitos, total = total) }
+                    app.varredura.comecar()
                     val bons = conta.modelos.count { it.situacao == Situacao.FUNCIONA && !it.credito }
                     val pagos = conta.modelos.count { it.situacao == Situacao.PAGO }
                     Verificacao(avisar = true, texto = if (bons > 0) "${servico.nome}: $bons modelos grátis funcionam." + (conta.modelos.count { it.situacao == Situacao.FUNCIONA && it.credito }.let { n -> if (n == 0) "" else " Mais $n usam o crédito grátis do serviço: toque em um para escolher, ou ligue o crédito no cartão dele." }) else if (pagos == conta.modelos.size) "${servico.nome}: a chave entrou, mas este serviço cobra por todos os modelos. Eu não uso nenhum sozinho. Para usar um, toque nele na lista."
@@ -272,7 +276,7 @@ open class TelaPrincipal : ComponentActivity() {
             if (chave.length < 8) verificacao = Verificacao(avisar = true, entrou = false, texto = "Não há uma chave copiada. Copie a chave no site do serviço e volte aqui.")
             else if (servico == null) verificacao = Verificacao(semServico = chave) else ligar(servico, chave)
         }, { conta -> ligar(Servico.de(conta.servico) ?: Servico.informado(conta.endereco, true) ?: return@TelaModelos, conta.chave) }, { app.modelos.remover(it) },
-            { getSystemService(ClipboardManager::class.java).primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(this)?.toString().orEmpty() }, ::ligar, { verificacao = verificacao.copy(avisar = false, semServico = "") }, { c, sim -> app.modelos.usarCredito(c, sim) }) { conta, m -> app.modelos.fixar(conta, m) }
+            { getSystemService(ClipboardManager::class.java).primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(this)?.toString().orEmpty() }, ::ligar, { verificacao = verificacao.copy(avisar = false, semServico = "") }, { c, sim -> app.modelos.usarCredito(c, sim); if (sim) app.varredura.comecar() }, { QuemFazOQue(app) }) { conta, m -> app.modelos.fixar(conta, m) }
     }
 
     private fun copiar(texto: String) = getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Khaoryn", texto))

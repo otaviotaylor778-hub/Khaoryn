@@ -184,4 +184,30 @@ class ConversaTest {
         assertTrue(falas.sumOf { it.texto.length } < 53_000)
         assertEquals(2, Cerebro.contexto(listOf(Mensagem(1, "user", "y".repeat(200_000), 0)), Sobre()).size)
     }
+
+    /** Cada modelo é bom em uma coisa: a varredura descobre, e a mensagem seguinte já vai para o certo. */
+    @Test fun varreduraDescobreQuemEhMelhorEmCadaTrabalho() = runBlocking {
+        catalogo = """{"data":[{"id":"gpt-falador"},{"id":"gpt-maos"},{"id":"gpt-contas"}]}"""
+        fun modelo(acerta: Funcao) = { -> MockResponse() } to acerta
+        val bons = listOf(modelo(Funcao.MENSAGENS), modelo(Funcao.TAREFAS), modelo(Funcao.CONTAS)).map { it.second }; val ids = listOf("gpt-falador", "gpt-maos", "gpt-contas")
+        servidor.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                if (request.path!!.endsWith("/models")) return MockResponse().setBody(catalogo)
+                val p = JSONObject(request.body.readUtf8()); val id = p.getString("model"); synchronized(pedidos) { pedidos += id }; val m = p.getJSONArray("messages"); val s = m.getJSONObject(0).getString("content"); val q = m.getJSONObject(m.length() - 1).getString("content")
+                val qual = Funcao.entries.firstOrNull { Exame.questao(it, 1).sistema.take(20) == s.take(20) } ?: return fala("ok")
+                if (qual != bons[ids.indexOf(id)]) return fala("the thing with you and that")
+                return fala(when (qual) { Funcao.MENSAGENS -> "poxa, descansa hoje que você merece, viu"; Funcao.TAREFAS -> "[[usar: lembrete | ${q.substringAfter("lembra ").replace(" às ", " ").replace(" de ", ":00 | ")}]]"
+                    else -> { val n = Regex("\\d+").findAll(q).map { it.value.toInt() }.toList(); val total = if ("caixas" in q) n[0] * n[1] else n[0]; "Resposta: ${(total - n[n.size - 2]) / n.last()}" } })
+            }
+        }
+        var hora = 100L * 86_400_000; val fichario = Memoria(); val guarda = Memoria()
+        val m = Modelos(guarda, cliente, relogio = { hora }, fichario = fichario); m.ligar(servico(), "k"); assertEquals(0 to 3, m.progresso())
+        m.varrer(passo = 0); assertEquals(3 to 3, m.progresso())
+        val quem = m.melhores().mapValues { it.value.second.id }; assertEquals("gpt-falador", quem[Funcao.MENSAGENS]); assertEquals("gpt-maos", quem[Funcao.TAREFAS]); assertEquals("gpt-contas", quem[Funcao.CONTAS])
+        // Guardado, e sem repetir prova em dia.
+        val outro = Modelos(guarda, cliente, relogio = { hora }, fichario = fichario).also { it.abrir() }; assertEquals("gpt-maos", outro.fila(Pedido.TAREFA).first().second.id)
+        pedidos.clear(); outro.varrer(passo = 0); assertEquals(0, pedidos.size); hora += 8L * 86_400_000
+        // Um modelo novo no serviço é descoberto e examinado sozinho.
+        catalogo = """{"data":[{"id":"gpt-falador"},{"id":"gpt-maos"}]}"""; outro.varrer(passo = 0); assertEquals(setOf("gpt-falador", "gpt-maos"), outro.contas.value.single().modelos.map { it.id }.toSet()); assertEquals(10, pedidos.size)
+    }
 }

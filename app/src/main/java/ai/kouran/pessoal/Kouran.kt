@@ -29,7 +29,8 @@ class Kouran : Application() {
 
     val vozes by lazy { VozesDoCelular(this) { guardado.ouvirAqui } }
     val locais by lazy { ModelosDoCelular(this) }
-    val modelos by lazy { Modelos(Cofre(this, "chaves"), Cliente(), locais, vozes) }
+    val modelos by lazy { Modelos(Cofre(this, "chaves"), Cliente(), locais, vozes, fichario = Cofre(this, "fichas")) }
+    val varredura by lazy { ai.kouran.pessoal.acao.Varredura(this) }
     val formas by lazy { ai.kouran.pessoal.nucleo.Formas(this) }
     val porta by lazy { Porta { guardado.trancado } }
     val copia by lazy { Copia(this, { banco.close() }) { banco.assentar() } }
@@ -51,6 +52,7 @@ class Kouran : Application() {
         guardado = Guardado(this)
         Sinais.parado = guardado.nucleoParado
         guardado.vestir()
+        ai.kouran.pessoal.acao.Varredura.agendar(this)
         guardado.registrarAbertura(BuildConfig.VERSION_CODE, BuildConfig.VERSION_NAME)
     }
 }

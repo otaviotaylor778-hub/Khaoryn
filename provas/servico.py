@@ -1,9 +1,9 @@
 """Um serviço de IA de mentira, que também sabe falhar como os de verdade."""
-import base64, datetime, json, struct, threading, time, zlib
+import base64, datetime, json, re, struct, threading, time, zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 RESPOSTA = "## Pronto\n\nIsto é uma **resposta** com lista:\n\n- primeiro item\n- segundo item\n\n```python\nprint('oi')\n```\n\nFim da resposta."
-pedidos, vozes, desenhos, modo = [], [], [], {"falha": None}
+pedidos, vozes, desenhos, provas, modo = [], [], [], [], {"falha": None}
 
 
 def png(lado=256):
@@ -35,6 +35,8 @@ class Servico(BaseHTTPRequestHandler):
         if "/generate/async" in self.path: desenhos.append(json.loads(corpo)); return self.manda(202, b'{"id": "abc"}')
         p = json.loads(corpo)
         if p["model"] == "groq/compound-mini": return self.manda(429, b"{}")
+        prova = self.exame(p)
+        if prova is not None: provas.append(p["model"]); return self.fala(prova)
         pedidos.append(p)
         if p["model"] == modo.get("alvo") and modo["falha"] == "saldo": return self.fala("This request needs about $0.9251 available.", X_Pollinations_Notice="INSUFFICIENT_BALANCE")
         if modo["falha"] == "tudo": return self.manda(503, b"{}")
@@ -42,6 +44,14 @@ class Servico(BaseHTTPRequestHandler):
         pronta = next((r for q, r in modo.get("respostas", {}).items() if isinstance(u["content"], str) and (u["content"] == q or q.startswith(("Resultado", "você disse")) and u["content"].startswith(q))), None)
         if pronta is not None: return self.fala(pronta)
         self.fala("[[usar: ver_tela]]" if p["messages"][-1]["content"] == "o que esta na tela" else ("Li a tela." if "Tela do" in p["messages"][-1]["content"] else "Nao li: " + p["messages"][-1]["content"][:300]) if "Resultado de ver_tela" in p["messages"][-1]["content"] else "[[usar: lembrete | " + (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(minutes=2)).strftime("%Y-%m-%d %H:%M") + " | beber agua]]" if p["messages"][-1]["content"] == "me lembre de beber agua" else "Pronto, marquei." if "Resultado de lembrete" in p["messages"][-1]["content"] else "[[usar: calcular | 12 * 12]]" if p["messages"][-1]["content"] == "quanto da a conta" else "A conta deu " + p["messages"][-1]["content"].split("= ")[1].split()[0] if "Resultado de calcular" in p["messages"][-1]["content"] else "ok" if "palavra: ok" in p["messages"][-1]["content"] else "Que nome bonito!\n\n[[lembrar: Tem uma gata chamada Lua]]" if "gata" in p["messages"][-1]["content"] else RESPOSTA if modo["falha"] != "lento" else "devagar " * 200)
+    def exame(self, p):
+        """As provas da varredura não são pedidos do dono. O reserva-8b vai bem nas tarefas e mal no resto."""
+        s, q = str(p["messages"][0]["content"]), str(p["messages"][-1]["content"]); bom = p["model"] == "melhor-70b"
+        if s.startswith("Você é um assistente pessoal brasileiro. Converse"): return "poxa, hoje tá de boa pra você descansar, viu" if bom else "The model and you with this"
+        if s.startswith("Você cuida do celular"): h, c = re.search(r"às (\d+) de (.+)", q).groups(); return "não sei fazer isso" if bom else f"[[usar: lembrete | amanhã {int(h):02d}:00 | {c}]]"
+        if s.startswith("Responda em português usando só os dados"): return "Agora tá R$ " + re.findall(r"R\$ (\d+,\d+)", s)[1] + ". O preço em Recife não consta nos dados." if bom else "BANANA"
+        if s.startswith("Você edita arquivos"): return "item,preco"
+        if s.startswith("Resolva com cuidado"): return "Resposta: 1"
     def fala(self, texto, **cabecalhos):
         self.send_response(200); self.send_header("Content-Type", "text/event-stream"); self.send_header("Connection", "close")
         for k, v in cabecalhos.items(): self.send_header(k.replace("_", "-"), v)

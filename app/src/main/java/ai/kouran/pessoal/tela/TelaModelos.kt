@@ -58,7 +58,7 @@ import ai.kouran.pessoal.conversa.Situacao
 data class Verificacao(val nome: String = "", val feitos: Int = 0, val total: Int = 0, val rodando: Boolean = false, val texto: String = "", val entrou: Boolean = true, val tecnico: String = "", val semServico: String = "", val avisar: Boolean = false)
 
 @Composable
-fun TelaModelos(contas: List<Conta>, fixado: String, verificacao: Verificacao, abriu: Boolean, noCelular: @Composable () -> Unit, voltar: () -> Unit, ligar: (String) -> Unit, verificar: (Conta) -> Unit, remover: (Conta) -> Unit, colar: () -> String, escolher: (Servico, String) -> Unit, esquecer: () -> Unit, credito: (Conta, Boolean) -> Unit, fixar: (Conta?, Modelo?) -> Unit) {
+fun TelaModelos(contas: List<Conta>, fixado: String, verificacao: Verificacao, abriu: Boolean, noCelular: @Composable () -> Unit, voltar: () -> Unit, ligar: (String) -> Unit, verificar: (Conta) -> Unit, remover: (Conta) -> Unit, colar: () -> String, escolher: (Servico, String) -> Unit, esquecer: () -> Unit, credito: (Conta, Boolean) -> Unit, trabalhos: @Composable () -> Unit, fixar: (Conta?, Modelo?) -> Unit) {
     val teclado = LocalSoftwareKeyboardController.current
     val chave = rememberTextFieldState()
     var removendo by remember { mutableStateOf<Conta?>(null) }
@@ -67,8 +67,9 @@ fun TelaModelos(contas: List<Conta>, fixado: String, verificacao: Verificacao, a
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp), Arrangement.spacedBy(16.dp), Alignment.CenterHorizontally) {
             if (!abriu) Text("As chaves guardadas não abriram. Reinicie o celular antes de adicionar outra.", color = Cores.perigo, fontSize = 15.sp)
             Cartao("Quem responde") {
-                Opcao("Automático", "Escolhe o melhor modelo grátis para cada pedido e troca sozinho se um falhar.", fixado.isEmpty()) { fixar(null, null) }
+                Opcao("Automático", "Usa o melhor modelo para cada trabalho, medido por provas, e troca sozinho se um falhar.", fixado.isEmpty()) { fixar(null, null) }
             }
+            if (contas.isNotEmpty()) trabalhos()
             Cartao("Adicionar chave") {
                 Text("Cole a chave. Eu reconheço o serviço, testo os modelos grátis e guardo a chave cifrada neste celular.", color = Cores.suave, fontSize = 15.sp, lineHeight = 21.sp)
                 Button({ val colada = colar(); if (colada.isNotBlank()) { chave.clearText(); teclado?.hide() }; ligar(colada) }, Modifier.fillMaxWidth().heightIn(min = 50.dp), !verificacao.rodando) { Text("Colar chave copiada") }

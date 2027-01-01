@@ -46,6 +46,8 @@ object Ordens {
 /** Confere se a resposta diz ter feito algo que nenhuma ferramenta fez, ou se devolve a tarefa sem tentar. */
 object Conferencia {
     private val PEDIU = Regex("\\b(?:abr[ae]|envi[ea]|mand[ea]|lig[au]e?|desligue?|toqu?e|cliqu?e|rol[ae]|escrev[ae] n|entr[ae] n|marqu?e|cri[ea] (?:um|uma) (?:lembrete|alarme|rotina|habilidade|skill|agente)|me (?:lembr[ea]|avis[ea])|vej[ae] (?:minhas|quais|no|na|o que)|toca|coloque?|apagu?e|procure|pesquise?)\\b")
+    /** O pedido é uma tarefa no celular, e não uma conversa. */
+    fun pedeAcao(pedido: String) = PEDIU.containsMatchIn(Celular.simples(pedido))
     private val FEZ = Regex("\\b(?:enviei|mandei|abri|liguei|desliguei|toquei|cliquei|rolei|marquei|criei (?:o|a|um|uma) (?:lembrete|alarme|rotina|habilidade|skill|agente)|mensagem (?:foi )?enviada|(?:lembrete|alarme) (?:foi )?(?:marcado|criado)|pronto marquei)\\b")
     private val DEVOLVEU = Regex("\\b(?:nao (?:consigo|posso|tenho (?:como|acesso|capacidade|permissao))|como (?:uma )?(?:ia|modelo|inteligencia)|sou (?:so |apenas )?(?:uma ia|um modelo)|infelizmente nao)\\b")
 

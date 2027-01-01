@@ -23,6 +23,7 @@
 | 0.18.0 | Ordens diretas sem modelo (`acao/Ordens.kt`), conferência, pensar a fundo (até três modelos), caminhos aprendidos, trabalhar sozinho e vigiar | Se as respostas melhoram com as chaves do dono |
 | 0.19.0 | Nome Khaoryn, ouvido novo, janela com tamanho livre e todas as opções, mais modelos, imagens pelo Pollinations, notificações, personalidade escrita | Acerto do nome com a voz do dono, Pollinations de verdade, resposta pelas notificações do WhatsApp |
 | 0.20.0 | Corpo próprio para cada agente (`nucleo/Forma.kt`, `NucleoDeAgente.kt`), imagem como corpo, vários agentes na conversa, arrastar, 27 expressões | Imagens reais como corpo, fluidez com muitos agentes |
+| 0.21.0 | Varredura dos modelos (`conversa/Exame.kt`, `acao/Varredura.kt`), melhor modelo por trabalho, painel “Quem faz o quê” | **Escrita, ainda não compilada.** Simulada fora do Android com 72 modelos |
 
 A 0.20.0 junta a 0.19.0. A cota grátis de janeiro do GitHub Actions acabou em 01/01/2027, e o dono deixou o repositório **público até a cota voltar**; depois ele volta a ser privado.
 
