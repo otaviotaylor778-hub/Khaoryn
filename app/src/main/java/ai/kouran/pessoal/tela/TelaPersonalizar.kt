@@ -42,18 +42,19 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import ai.kouran.pessoal.Guardado
 import ai.kouran.pessoal.conversa.Personalidade
 import ai.kouran.pessoal.nucleo.Estado
 import ai.kouran.pessoal.nucleo.Gesto
-import ai.kouran.pessoal.nucleo.NucleoVivo
 import ai.kouran.pessoal.nucleo.Sinais
 import kotlin.math.roundToInt
 import androidx.compose.foundation.layout.imePadding
 
 /** As cores e o temperamento do Khaoryn. Tudo muda na hora, com o núcleo à vista para conferir. */
 @Composable
-fun TelaPersonalizar(guardado: Guardado, voltar: () -> Unit) {
+fun TelaPersonalizar(app: ai.kouran.pessoal.Kouran, voltar: () -> Unit) {
+    val guardado = app.guardado
+    var montando by remember { mutableStateOf(false) }
+    if (montando) { TelaNucleo(app, 0, "Khaoryn") { montando = false }; return }
     var tom by remember { mutableIntStateOf(guardado.tom) }
     var vivo by remember { mutableFloatStateOf(guardado.vivo) }
     var jeito by remember { mutableStateOf(guardado.personalidade) }
@@ -61,8 +62,9 @@ fun TelaPersonalizar(guardado: Guardado, voltar: () -> Unit) {
     fun mudar(p: Personalidade) { jeito = p; guardado.personalidade = p; guardado.vestir(); Sinais.gesto(if (p.energia > 2) Gesto.CELEBRAR else Gesto.ACENAR) }
     Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding(), horizontalAlignment = Alignment.CenterHorizontally) {
         Cabecalho("Aparência e personalidade", voltar)
-        NucleoVivo(Estado.REPOUSO, Modifier.size(190.dp), cumprimentar = true)
+        NucleoDoDono(app, 0, Estado.REPOUSO, Modifier.size(190.dp))
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp), Arrangement.spacedBy(16.dp), Alignment.CenterHorizontally) {
+            androidx.compose.material3.Button({ montando = true }, Modifier.fillMaxWidth()) { Text("Mudar o corpo do núcleo") }
             Cartao("Cores") {
                 Text(Paleta.nome(tom, vivo), color = Cores.lavanda, fontSize = 15.sp)
                 FlowRow(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(12.dp)) {

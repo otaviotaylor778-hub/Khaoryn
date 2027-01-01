@@ -17,6 +17,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -110,10 +111,15 @@ class Voz(private val contexto: Context, private val cerebro: Cerebro, private v
         acompanhando = linha.launch {
             val conversa = cerebro.tela.value.conversa
             var leitura: Falante.Leitura? = null
-            var lido = ""
+            var lido = ""; var vistas = cerebro.tela.value.mensagens.size
             var acabou = false
             cerebro.tela.takeWhile { !acabou }.collect { tela ->
                 if (conversa != 0L && tela.conversa != conversa) { falante.parar(); acabou = true; return@collect }
+                Sinais.falando = tela.vez
+                // Em grupo, a resposta de um acaba e a do próximo começa: a voz termina uma antes de ir para a outra.
+                val feita = tela.mensagens.lastOrNull()
+                if (tela.ocupado && tela.mensagens.size > vistas && feita?.papel == "assistant") { (leitura?.takeIf { continua(lido, feita.texto) } ?: falante.comecar(AGORA)).texto(feita.texto, true); falante.falando.first { it == 0L }; leitura = null; lido = "" }
+                vistas = tela.mensagens.size
                 if (tela.ocupado) {
                     val escrito = tela.escrevendo.orEmpty()
                     // O texto mudou ou foi trocado por outro: a voz não continua lendo o que já saiu da tela.

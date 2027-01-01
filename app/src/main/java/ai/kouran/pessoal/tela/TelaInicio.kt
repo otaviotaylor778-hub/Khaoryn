@@ -54,6 +54,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -89,7 +90,6 @@ import ai.kouran.pessoal.nucleo.Estado
 import ai.kouran.pessoal.voz.EstadoDaVoz
 import ai.kouran.pessoal.voz.Etapa
 import ai.kouran.pessoal.voz.Voz
-import ai.kouran.pessoal.nucleo.NucleoVivo
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -147,7 +147,7 @@ fun TelaInicio(tela: Tela, anexos: List<Anexo>, rascunho: TextFieldState, modelo
 @Composable
 private fun Boasvindas(estado: Estado, temChave: Boolean, acoes: AcoesDaConversa, comecar: (String) -> Unit) =
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
-        BoxWithConstraints(Modifier.fillMaxWidth(), Alignment.Center) { NucleoVivo(estado, Modifier.size(min(maxWidth, 440.dp)), cumprimentar = true) }
+        BoxWithConstraints(Modifier.fillMaxWidth(), Alignment.Center) { NucleoDoDono(androidx.compose.ui.platform.LocalContext.current.applicationContext as ai.kouran.pessoal.Kouran, 0, estado, Modifier.size(min(maxWidth, 440.dp))) }
         Pontinhos()
         Text(marca("Olá! Eu sou o "), Modifier.padding(top = 14.dp).semantics { heading() }, Cores.branco, fontSize = 26.sp, fontWeight = FontWeight.SemiBold)
         Text("Seu assistente de IA avançado.\nComo posso te ajudar hoje?", Modifier.padding(16.dp, 8.dp), Cores.suave, fontSize = 16.sp, lineHeight = 23.sp, textAlign = TextAlign.Center)
@@ -167,6 +167,16 @@ private fun Boasvindas(estado: Estado, temChave: Boolean, acoes: AcoesDaConversa
             }
         }
     }
+
+/** Quando foi um agente que falou, o rosto e a cor dele vêm na frente. */
+@Composable
+private fun Autor(m: Mensagem) {
+    val app = androidx.compose.ui.platform.LocalContext.current.applicationContext as ai.kouran.pessoal.Kouran
+    val todos by app.cerebro.ajudantes.collectAsState()
+    val a = todos.firstOrNull { it.papel == ai.kouran.pessoal.conversa.Papel.AGENTE && m.modelo.startsWith(it.nome + " · ") } ?: return
+    val f = app.formas.doAgente(a.id)
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) { ai.kouran.pessoal.nucleo.NucleoDeAgente(f, Estado.REPOUSO, Modifier.size(44.dp), a.id, parado = true); Text(a.nome, color = androidx.compose.ui.graphics.lerp(androidx.compose.ui.graphics.Color(f.cor1), Cores.branco, .35f), fontSize = 15.sp, fontWeight = FontWeight.SemiBold) }
+}
 
 /** Os pontos sob o núcleo, só enfeite da referência. */
 @Composable
@@ -195,6 +205,7 @@ private fun Conversa(tela: Tela, lendo: Long, acoes: AcoesDaConversa, lendoAntig
         }
         if (tela.ocupado) item("escrevendo") {
             Balao {
+                if (tela.vez != 0L) Autor(Mensagem(0, "assistant", "", 0, (( androidx.compose.ui.platform.LocalContext.current.applicationContext as ai.kouran.pessoal.Kouran).cerebro.ajudantes.value.firstOrNull { it.id == tela.vez }?.nome ?: "") + " · "))
                 if (tela.escrevendo.isNullOrBlank()) Text(tela.etapa, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, Cores.suave, fontSize = 16.sp)
                 else { TextoRico(tela.escrevendo, acoes.copiar); if (tela.etapa.isNotEmpty()) Text(tela.etapa, color = Cores.suave, fontSize = 14.sp) }
             }
@@ -242,6 +253,7 @@ private fun MinhaFala(m: Mensagem, podeEditar: Boolean, acoes: AcoesDaConversa, 
 
 @Composable
 private fun Resposta(m: Mensagem, ultima: Boolean, lendo: Boolean, acoes: AcoesDaConversa) = Balao {
+    Autor(m)
     SelectionContainer { TextoRico(m.texto, acoes.copiar) }
     m.anexos.filter { it.tipo == Tipo.IMAGEM }.forEach { a ->
         Imagem(a, acoes.imagem.gaveta, Modifier.fillMaxWidth())

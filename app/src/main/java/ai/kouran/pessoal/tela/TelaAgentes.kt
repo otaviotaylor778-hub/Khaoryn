@@ -56,6 +56,9 @@ fun TelaAgentes(todos: List<Ajudante>, cerebro: Cerebro, compartilhar: (String) 
         if (uri != null) linha.launch { problema = try { val a = cerebro.lerAjudante(uri, trazendo); if (a == null) "Este arquivo não tem instruções." else { editando = a; "" } } catch (falha: IOException) { falha.message ?: "Não consegui ler o arquivo." } }
     }
     // Um arquivo de fora só vale depois que o dono vê o conteúdo e toca em Guardar.
+    val app = androidx.compose.ui.platform.LocalContext.current.applicationContext as ai.kouran.pessoal.Kouran; val naConversa by app.cerebro.tela.collectAsState()
+    var montando by remember { mutableStateOf<Ajudante?>(null) }
+    montando?.let { a -> TelaNucleo(app, a.id, a.nome) { montando = null }; return }
     editando?.let { a -> Editar(a, { editando = null }) { cerebro.guardarAjudante(it); editando = null }; return }
     Column(Modifier.fillMaxSize().safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
         Cabecalho("Agentes e habilidades", voltar)
@@ -66,18 +69,21 @@ fun TelaAgentes(todos: List<Ajudante>, cerebro: Cerebro, compartilhar: (String) 
                 item(papel.name) {
                     Column(Modifier.fillMaxWidth().padding(top = 10.dp)) {
                         Text(if (agente) "Agentes" else "Habilidades", color = Cores.branco, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
-                        Text(if (agente) "Um agente conduz a conversa inteira com um papel próprio." else "Uma habilidade entra sozinha quando o assunto combina. Para chamar direto, comece a mensagem com /nome.", color = Cores.suave, fontSize = 14.sp, lineHeight = 20.sp)
+                        Text(if (agente) "Cada um tem corpo, jeito e função próprios. Chame quantos quiser para a mesma conversa: “chame o Planejador e o Professor”. Para falar com um só, diga o nome dele." else "Uma habilidade entra sozinha quando o assunto combina. Para chamar direto, comece a mensagem com /nome.", color = Cores.suave, fontSize = 14.sp, lineHeight = 20.sp)
                         Row { TextButton({ editando = Ajudante(0, papel, "", "", "") }) { Text(if (agente) "Criar agente" else "Criar habilidade", color = Cores.lavanda) }; TextButton({ trazendo = papel; arquivo.launch(arrayOf("*/*")) }) { Text("Trazer .md", color = Cores.lavanda) } }
                     }
                 }
                 items(todos.filter { it.papel == papel }, key = { it.id }) { a ->
                     Cartao {
                         Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (agente) NucleoDoDono(app, a.id, ai.kouran.pessoal.nucleo.Estado.REPOUSO, Modifier.size(92.dp))
                             Column(Modifier.weight(1f)) { Text(a.nome, color = Cores.branco, fontSize = 17.sp, fontWeight = FontWeight.Medium); if (a.descricao.isNotEmpty()) Text(a.descricao, color = Cores.suave, fontSize = 14.sp, lineHeight = 19.sp) }
                             if (!agente) Switch(a.ligada, { cerebro.guardarAjudante(a.copy(ligada = it)) }, Modifier.semantics { contentDescription = "Usar ${a.nome}" })
                         }
-                        Row {
+                        androidx.compose.foundation.layout.FlowRow {
+                            if (agente) TextButton({ montando = a }) { Text("Personalizar", color = Cores.lavanda) }
                             if (agente) TextButton({ conversar(a) }) { Text("Conversar", color = Cores.lavanda) }
+                            if (agente && naConversa.conversa != 0L) TextButton({ app.cerebro.turma(a.id, a.id !in naConversa.presentes) }) { Text(if (a.id in naConversa.presentes) "Tirar da conversa" else "Pôr na conversa atual", color = Cores.lavanda) }
                             if (a.deFabrica) TextButton({ editando = a.copy(id = 0, nome = a.nome + " (meu)") }) { Text("Copiar e mudar", color = Cores.lavanda) }
                             else {
                                 TextButton({ editando = a }) { Text("Editar", color = Cores.lavanda) }
@@ -91,7 +97,7 @@ fun TelaAgentes(todos: List<Ajudante>, cerebro: Cerebro, compartilhar: (String) 
             item { Text("", Modifier.padding(8.dp)) }
         }
     }
-    apagando?.let { a -> Confirmar("Apagar “${a.nome}”?", "As instruções saem do celular. As conversas continuam.", "Apagar", { apagando = null }) { cerebro.apagarAjudante(a.id) } }
+    apagando?.let { a -> Confirmar("Apagar “${a.nome}”?", "As instruções saem do celular. As conversas continuam.", "Apagar", { apagando = null }) { cerebro.apagarAjudante(a.id); app.formas.esquecer(a.id) } }
 }
 
 @Composable

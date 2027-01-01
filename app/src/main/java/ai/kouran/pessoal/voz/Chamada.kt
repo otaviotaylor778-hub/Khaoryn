@@ -167,7 +167,7 @@ class Chamada(private val contexto: Context, private val cerebro: Cerebro, priva
         delay(200)
     }
 
-    private fun comecarAFalar(): Falante.Leitura { fase(Fase.FALANDO); return falante.comecar(Voz.AGORA) }
+    private fun comecarAFalar(): Falante.Leitura { Sinais.falando = cerebro.tela.value.vez; fase(Fase.FALANDO); return falante.comecar(Voz.AGORA) }
 
     /** Um problema é dito e mostrado como problema. Não entra na conversa. */
     private suspend fun avisar(texto: String) {

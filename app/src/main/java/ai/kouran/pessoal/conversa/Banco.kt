@@ -10,17 +10,20 @@ import android.database.sqlite.SQLiteOpenHelper
 
 data class Conversa(val id: Long, val titulo: String, val quando: Long, val fixada: Boolean, val agente: Long = 0,
     /** O começo da conversa resumido até a mensagem {@code resumida}, e a conversa que esta continua. */
-    val resumo: String = "", val resumida: Long = 0, val origem: Long = 0)
+    val resumo: String = "", val resumida: Long = 0, val origem: Long = 0, /** Os agentes que estão nesta conversa. */ val presentes: List<Long> = emptyList())
 /** {@code papel}: user ou assistant. {@code modelo} é quem respondeu. {@code inteira} false quando foi parada ou caiu. */
-data class Mensagem(val id: Long, val papel: String, val texto: String, val quando: Long, val modelo: String = "", val inteira: Boolean = true, val anexos: List<Anexo> = emptyList())
+data class Mensagem(val id: Long, val papel: String, val texto: String, val quando: Long, val modelo: String = "", val inteira: Boolean = true, val anexos: List<Anexo> = emptyList()) {
+    /** O agente que escreveu, ou vazio quando foi o Khaoryn. */
+    fun autor(agentes: Set<String>) = modelo.substringBefore(" · ", "").takeIf { it in agentes }.orEmpty()
+}
 
 /** Histórico no armazenamento privado do app, fora dos backups do Android. Chame fora da linha da tela. */
-class Banco(contexto: Context, nome: String? = "conversas.db") : SQLiteOpenHelper(contexto, nome, null, 7) {
+class Banco(contexto: Context, nome: String? = "conversas.db") : SQLiteOpenHelper(contexto, nome, null, 8) {
     override fun onConfigure(db: SQLiteDatabase) { db.setForeignKeyConstraintsEnabled(true); db.enableWriteAheadLogging() }
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE conversa (id INTEGER PRIMARY KEY AUTOINCREMENT, titulo TEXT NOT NULL, quando INTEGER NOT NULL, fixada INTEGER NOT NULL DEFAULT 0, agente INTEGER NOT NULL DEFAULT 0, " +
-            "resumo TEXT NOT NULL DEFAULT '', resumida INTEGER NOT NULL DEFAULT 0, origem INTEGER NOT NULL DEFAULT 0)")
+            "resumo TEXT NOT NULL DEFAULT '', resumida INTEGER NOT NULL DEFAULT 0, origem INTEGER NOT NULL DEFAULT 0, presentes TEXT NOT NULL DEFAULT '')")
         db.execSQL("CREATE TABLE mensagem (id INTEGER PRIMARY KEY AUTOINCREMENT, conversa INTEGER NOT NULL REFERENCES conversa(id) ON DELETE CASCADE, papel TEXT NOT NULL, " +
             "texto TEXT NOT NULL, quando INTEGER NOT NULL, modelo TEXT NOT NULL DEFAULT '', inteira INTEGER NOT NULL DEFAULT 1, anexos TEXT NOT NULL DEFAULT '')")
         db.execSQL("CREATE INDEX por_conversa ON mensagem(conversa, id)")
@@ -44,6 +47,7 @@ class Banco(contexto: Context, nome: String? = "conversas.db") : SQLiteOpenHelpe
         if (oldVersion < 5) marcados(db)
         if (oldVersion < 7) licoes(db)
         if (oldVersion < 6) { db.execSQL("ALTER TABLE conversa ADD COLUMN resumo TEXT NOT NULL DEFAULT ''"); db.execSQL("ALTER TABLE conversa ADD COLUMN resumida INTEGER NOT NULL DEFAULT 0"); db.execSQL("ALTER TABLE conversa ADD COLUMN origem INTEGER NOT NULL DEFAULT 0") }
+        if (oldVersion < 8) { db.execSQL("ALTER TABLE conversa ADD COLUMN presentes TEXT NOT NULL DEFAULT ''"); db.execSQL("UPDATE conversa SET presentes = agente WHERE agente <> 0") }
     }
 
     /** O caminho que deu certo em um pedido. O mesmo pedido, feito de novo, troca o caminho antigo. Ficam os 80 mais novos. */
@@ -65,12 +69,13 @@ class Banco(contexto: Context, nome: String? = "conversas.db") : SQLiteOpenHelpe
         }
     }
 
-    fun conversa(id: Long): Conversa? = readableDatabase.rawQuery("SELECT id, titulo, quando, fixada, agente, resumo, resumida, origem FROM conversa WHERE id = ?", arrayOf(id.toString())).use { c ->
-        if (c.moveToFirst()) Conversa(c.getLong(0), c.getString(1), c.getLong(2), c.getInt(3) != 0, c.getLong(4), c.getString(5), c.getLong(6), c.getLong(7)) else null
+    fun conversa(id: Long): Conversa? = readableDatabase.rawQuery("SELECT id, titulo, quando, fixada, agente, resumo, resumida, origem, presentes FROM conversa WHERE id = ?", arrayOf(id.toString())).use { c ->
+        if (c.moveToFirst()) Conversa(c.getLong(0), c.getString(1), c.getLong(2), c.getInt(3) != 0, c.getLong(4), c.getString(5), c.getLong(6), c.getLong(7), c.getString(8).split(",").mapNotNull { it.toLongOrNull() }) else null
     }
     /** O começo da conversa em poucas palavras, até a mensagem {@code ate}. As mensagens continuam todas guardadas. */
     fun resumir(conversa: Long, resumo: String, ate: Long) { writableDatabase.execSQL("UPDATE conversa SET resumo = ?, resumida = ? WHERE id = ?", arrayOf<Any>(resumo, ate, conversa)) }
     fun continuar(titulo: String, quando: Long, agente: Long, origem: Long, resumo: String): Long = writableDatabase.insertOrThrow("conversa", null, ContentValues().apply { put("titulo", titulo); put("quando", quando); put("agente", agente); put("origem", origem); put("resumo", resumo) })
+    fun porPresentes(conversa: Long, quem: List<Long>) { writableDatabase.execSQL("UPDATE conversa SET presentes = ? WHERE id = ?", arrayOf<Any>(quem.joinToString(","), conversa)) }
     fun porAgente(conversa: Long, agente: Long) { writableDatabase.execSQL("UPDATE conversa SET agente = ? WHERE id = ?", arrayOf<Any>(agente, conversa)) }
 
     fun mensagens(conversa: Long): List<Mensagem> =

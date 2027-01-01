@@ -44,6 +44,40 @@ object Ajudantes {
         }
         return null
     }
+    /** Todos os agentes chamados de uma vez: "chame o Planejador e o Professor", "traga todos os agentes". */
+    fun chamados(todos: List<Ajudante>, texto: String): List<Ajudante> {
+        val t = Celular.simples(texto).replace(Regex("\\s+"), " "); val agentes = todos.filter { it.papel == Papel.AGENTE }
+        if (Regex("\\b(?:whatsapp|zap|telefone|sms)\\b").containsMatchIn(t)) return emptyList()
+        if (Regex("\\b(?:cham[ea]r?|traga|traz|convid[ea]r?|coloca|coloque|bot[ae]|reun[aei]\\w*|junt[ae]\\w*) (?:todos|todo mundo|a equipe|a galera|a turma|os agentes)\\b").containsMatchIn(t)) return agentes
+        val um = chamado(todos, texto) ?: return emptyList()
+        val resto = t.substring(CHAMAR.find(t)!!.range.first)
+        return (listOf(um) + citados(agentes, resto)).distinct()
+    }
+    private fun dito(nome: String, t: String) = Celular.simples(nome).let { n -> n.isNotEmpty() && Regex("(?<![a-z0-9])" + Regex.escape(n) + "(?![a-z0-9])").containsMatchIn(t) }
+    /** Os que têm o nome no texto, na ordem em que aparecem. */
+    fun citados(quais: List<Ajudante>, texto: String): List<Ajudante> { val t = Celular.simples(texto).replace(Regex("\\s+"), " "); return quais.filter { dito(it.nome, t) }.sortedBy { t.indexOf(Celular.simples(it.nome)) } }
+    private val TODOS = Regex("\\b(?:todos|todo mundo|voces|cada um|galera|pessoal|gente|equipe|turma)\\b")
+    private val EU_MESMO = Regex("(?<![a-z0-9])${ai.kouran.pessoal.Chamado.NOME}(?![a-z0-9])")
+
+    /** Quem sai com esta frase. "Todo mundo pode sair" esvazia a conversa. */
+    fun saindo(presentes: List<Ajudante>, texto: String): List<Ajudante> {
+        val t = Celular.simples(texto); if (t.length > 80 || !SAIR.containsMatchIn(t)) return emptyList()
+        return if (TODOS.containsMatchIn(t) || "agentes" in t) presentes else if ("agente" in t && presentes.size == 1) presentes else citados(presentes, texto)
+    }
+
+    /**
+     * De quem é a vez, na ordem. 0 é o Khaoryn. Quem acabou de chegar fala; senão, quem foi citado pelo nome; "vocês" faz todos falarem;
+     * sem nada disso, continua quem estava falando.
+     */
+    fun vez(presentes: List<Ajudante>, novos: List<Ajudante>, atual: Long, texto: String): List<Long> {
+        if (presentes.isEmpty()) return listOf(0)
+        if (novos.isNotEmpty()) return novos.map { it.id }
+        val t = Celular.simples(texto); val nomes = citados(presentes, texto).map { it.id } + if (EU_MESMO.containsMatchIn(t)) listOf(0L) else emptyList()
+        if (nomes.isNotEmpty()) return nomes
+        if (TODOS.containsMatchIn(t)) return presentes.map { it.id } + 0L
+        return listOf(if (atual == 0L || presentes.any { it.id == atual }) atual else 0L)
+    }
+
     /** "Pode sair, planejador": devolve a conversa ao Khaoryn. */
     fun dispensado(atual: Ajudante, texto: String): Boolean { val t = Celular.simples(texto); return t.length < 80 && SAIR.containsMatchIn(t) && (Celular.simples(atual.nome) in t || "agente" in t) || Regex("^(?:volta|volte|quero falar com) (?:o |a )?${ai.kouran.pessoal.Chamado.NOME}").containsMatchIn(t) }
 

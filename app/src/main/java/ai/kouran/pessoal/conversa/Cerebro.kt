@@ -15,6 +15,7 @@ import ai.kouran.pessoal.anexo.Internet
 import ai.kouran.pessoal.anexo.NaoAbriu
 import ai.kouran.pessoal.anexo.Tipo
 import ai.kouran.pessoal.nucleo.Estado
+import ai.kouran.pessoal.nucleo.Humor
 import org.json.JSONArray
 import org.json.JSONObject
 import ai.kouran.pessoal.nucleo.Sinais
@@ -39,6 +40,8 @@ data class Tela(
     val conversa: Long = 0, val titulo: String = "", val mensagens: List<Mensagem> = emptyList(), val escrevendo: String? = null, val etapa: String = "",
     val aviso: Aviso? = null, val estado: Estado = Estado.REPOUSO, val ocupado: Boolean = false,
     val guardou: Guardou? = null, val agente: Long = 0, val pergunta: Consulta? = null,
+    /** Os agentes nesta conversa, e quem está respondendo agora. 0 é o Khaoryn. */
+    val presentes: List<Long> = emptyList(), val vez: Long = 0,
     val resumo: String = "", val resumida: Long = 0, val origem: Long = 0,
     /** A conversa passou do tamanho que cabe em uma pergunta. Nada se perde, mas o dono escolhe se continua aqui ou em outra. */
     val cheia: Boolean = false,
@@ -56,7 +59,7 @@ data class Sobre(val nome: String = "", val jeito: String = "", val memoria: Boo
 enum class Pesquisa { NAO_PRECISOU, ACHOU, FALHOU }
 
 /** Conduz a conversa: guarda, pede resposta, para, refaz e corrige. Vive enquanto o app vive, então girar a tela não interrompe nada. */
-class Cerebro(private val banco: Banco, private val modelos: Modelos, private val gaveta: Gaveta, private val internet: Internet, private val desenhista: Desenhista, private val extras: List<Ferramenta> = emptyList(), private val sobre: () -> Sobre) {
+class Cerebro(private val banco: Banco, private val modelos: Modelos, private val gaveta: Gaveta, private val internet: Internet, private val desenhista: Desenhista, private val extras: List<Ferramenta> = emptyList(), private val jeitoDe: (Long) -> String = { "" }, private val sobre: () -> Sobre) {
     private val linha = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val agora = MutableStateFlow(Tela())
     val tela: StateFlow<Tela> = agora.asStateFlow()
@@ -79,12 +82,12 @@ class Cerebro(private val banco: Banco, private val modelos: Modelos, private va
     /** Começa uma conversa com este agente. */
     fun conversarCom(a: Ajudante) {
         nova()
-        linha.launch { abrirCom(a.nome, Ajudantes.cumprimento(a)) { banco.criar(a.nome, quandoAgora(), a.id) } }
+        linha.launch { abrirCom(a.nome, Ajudantes.cumprimento(a)) { banco.criar(a.nome, quandoAgora(), a.id).also { banco.porPresentes(it, listOf(a.id)) } } }
     }
     /** Uma conversa nova em que o Khaoryn fala primeiro. */
     private suspend fun abrirCom(titulo: String, fala: String, criar: () -> Long) {
         val (c, m) = fora { val id = criar(); val m = banco.guardar(id, Mensagem(0, "assistant", fala, quandoAgora())); banco.conversa(id)!! to m }
-        agora.value = Tela(c.id, titulo, listOf(m), agente = c.agente, estado = Estado.FELIZ, resumo = c.resumo, resumida = c.resumida, origem = c.origem)
+        agora.value = Tela(c.id, titulo, listOf(m), agente = c.agente, presentes = c.presentes, vez = c.agente, estado = Estado.FELIZ, resumo = c.resumo, resumida = c.resumida, origem = c.origem)
         atualizarLista()
     }
     /** Lê um arquivo .md escolhido pelo dono. Null quando não há instruções nele. */
@@ -160,14 +163,14 @@ class Cerebro(private val banco: Banco, private val modelos: Modelos, private va
     /** Ao voltar para o app, começa em uma conversa nova, a menos que haja algo acontecendo ou uma resposta que o dono ainda não viu. */
     fun voltou(saiu: Long) { val t = agora.value; if (t.conversa != 0L && !t.ocupado && (t.mensagens.lastOrNull()?.quando ?: 0) < saiu) nova() }
     /** A ligação tem a conversa dela. O agente que estava atendendo continua. */
-    fun novaLigacao() { val a = agora.value.agente; nova(); agora.update { it.copy(agente = a) } }
+    fun novaLigacao() { val t = agora.value; nova(); agora.update { it.copy(agente = t.agente, presentes = t.presentes, vez = t.agente) } }
 
     fun abrir(id: Long) {
         if (id == agora.value.conversa) return
         parar()
         linha.launch {
             val (c, mensagens) = fora { banco.conversa(id) to banco.mensagens(id) }
-            if (c != null) agora.value = Tela(id, c.titulo, mensagens, agente = c.agente, resumo = c.resumo, resumida = c.resumida, origem = c.origem)
+            if (c != null) agora.value = Tela(id, c.titulo, mensagens, agente = c.agente, presentes = c.presentes, vez = c.agente, resumo = c.resumo, resumida = c.resumida, origem = c.origem)
         }
     }
 
@@ -183,20 +186,39 @@ class Cerebro(private val banco: Banco, private val modelos: Modelos, private va
         agora.update { it.copy(ocupado = true, aviso = null, estado = Estado.ENVIANDO, escrevendo = "", etapa = "Pensando…", guardou = null, cheia = false) }
         trabalho = linha.launch {
             if (pedido != null) guardarFato(pedido)
-            val atual = equipe.value.firstOrNull { it.id == agora.value.agente }
-            val chamado = Ajudantes.chamado(equipe.value, limpo)
-            val agente = if (chamado != null) chamado.id else if (atual != null && Ajudantes.dispensado(atual, limpo)) 0 else agora.value.agente
-            if (agente != agora.value.agente) { agora.update { it.copy(agente = agente) }; agora.value.conversa.let { c -> if (c != 0L) fora { banco.porAgente(c, agente) } } }
+            Humor.de(limpo)?.let { Sinais.expressar(agora.value.vez, it, 2.5f) }
+            val la = equipe.value.filter { it.id in agora.value.presentes }
+            val novos = Ajudantes.chamados(equipe.value, limpo); val saem = if (novos.isEmpty()) Ajudantes.saindo(la, limpo) else emptyList()
+            val ficam = (la + novos).distinct() - saem.toSet()
+            val vez = Ajudantes.vez(ficam, novos, agora.value.agente, limpo).let { if (porTelefone) it.take(1) else it }
+            mudarTurma(ficam.map { it.id }, vez.last())
+            agora.update { it.copy(vez = vez.first()) }
             var id = agora.value.conversa
             val quando = System.currentTimeMillis()
             if (id == 0L) {
                 val titulo = limpo.lineSequence().first().take(48).trim()
-                id = fora { banco.criar(titulo, quando, agora.value.agente) }
+                id = fora { banco.criar(titulo, quando, agora.value.agente).also { banco.porPresentes(it, agora.value.presentes) } }
                 agora.update { it.copy(conversa = id, titulo = titulo) }
             }
             val minha = fora { banco.guardar(id, Mensagem(0, "user", limpo, quando, anexos = anexos)) }
             agora.update { it.copy(mensagens = it.mensagens + minha) }
-            responder(id)
+            rodada(id, vez)
+        }
+    }
+
+    private suspend fun mudarTurma(presentes: List<Long>, agente: Long) {
+        agora.update { it.copy(presentes = presentes, agente = agente) }
+        agora.value.conversa.let { c -> if (c != 0L) fora { banco.porPresentes(c, presentes); banco.porAgente(c, agente) } }
+    }
+    /** Põe ou tira um agente desta conversa pelos botões. */
+    fun turma(id: Long, entra: Boolean) { if (!agora.value.ocupado) linha.launch { val t = agora.value; val l = if (entra) (t.presentes + id).distinct() else t.presentes - id; mudarTurma(l, if (entra) id else if (t.agente == id) 0 else t.agente) } }
+
+    /** Cada um responde na sua vez, sabendo o que os outros disseram. Um erro para a fila: o aviso precisa aparecer. */
+    private suspend fun rodada(conversa: Long, vez: List<Long>) {
+        for ((i, quem) in vez.withIndex()) {
+            agora.update { it.copy(vez = quem, ocupado = true, escrevendo = if (i == 0) it.escrevendo else "", etapa = if (i == 0) it.etapa else "Pensando…", estado = if (i == 0) it.estado else Estado.PENSANDO) }
+            responder(conversa, quem, vez.size > 1, i < vez.lastIndex)
+            if (agora.value.aviso != null || agora.value.conversa != conversa) return
         }
     }
 
@@ -210,7 +232,8 @@ class Cerebro(private val banco: Banco, private val modelos: Modelos, private va
             val depois = tela.mensagens.firstOrNull { it.id > pergunta.id }
             if (depois != null) fora { banco.cortar(tela.conversa, depois.id) }
             agora.update { it.copy(mensagens = it.mensagens.filter { m -> m.id <= pergunta.id }) }
-            responder(tela.conversa)
+            val la = equipe.value.filter { it.id in agora.value.presentes }; val vez = Ajudantes.vez(la, emptyList(), agora.value.agente, pergunta.texto)
+            rodada(tela.conversa, vez)
         }
     }
 
@@ -225,9 +248,11 @@ class Cerebro(private val banco: Banco, private val modelos: Modelos, private va
         }
     }
 
-    private suspend fun responder(conversa: Long) {
-        val pergunta = agora.value.mensagens.last()
-        val agente = equipe.value.firstOrNull { it.id == agora.value.agente && it.papel == Papel.AGENTE }
+    private suspend fun responder(conversa: Long, quem: Long, emGrupo: Boolean, temMais: Boolean) {
+        val pergunta = agora.value.mensagens.last { it.papel == "user" }
+        val agente = equipe.value.firstOrNull { it.id == quem && it.papel == Papel.AGENTE }
+        val outros = equipe.value.filter { it.id in agora.value.presentes && it.id != quem }
+        continua = temMais
         var escrito = ""
         try {
             val desenho = if (porTelefone || pergunta.anexos.isNotEmpty()) null else Desenhista.pedido(pergunta.texto)
@@ -240,14 +265,14 @@ class Cerebro(private val banco: Banco, private val modelos: Modelos, private va
                 achados = internet.procurar(pergunta.texto, Internet.mora(memoria.value.map { it.texto }))
                 agora.update { it.copy(estado = Estado.PENSANDO, etapa = "Pensando…") }
             }
-            val prontas = fora { comDocumentos(agora.value.mensagens.filter { it.id > agora.value.resumida }) }
+            val prontas = fora { comDocumentos(comAutores(agora.value.mensagens.filter { it.id > agora.value.resumida }, agente, outros, emGrupo)) }
             val fotos = agora.value.mensagens.takeLast(5).lastOrNull { m -> m.papel == "user" && m.anexos.any { it.tipo == Tipo.IMAGEM } }?.anexos?.filter { it.tipo == Tipo.IMAGEM }.orEmpty().take(4)
-            val dono = sobre()
+            val dono = sobre().let { d -> if (agente == null) d else jeitoDe(agente.id).let { j -> if (j.isBlank()) d else d.copy(jeito = j) } }
             val passado = if (dono.memoria && Memoria.falaDoPassado(pergunta.texto)) fora { banco.trechos(Memoria.palavras(pergunta.texto), conversa) } else emptyList()
             val licao = Memoria.licao(pergunta.texto, licoes.value)
             var falas = contexto(prontas, dono.copy(licao = licao, lembrancas = if (dono.memoria) Memoria.escolher(memoria.value, pergunta.texto) else emptyList(), trechos = passado, porTelefone = porTelefone,
                 internet = if (achados != null) Pesquisa.ACHOU else if (precisa) Pesquisa.FALHOU else Pesquisa.NAO_PRECISOU, achados = achados?.texto.orEmpty(),
-                resumo = agora.value.resumo, agente = agente?.let { "você é o agente “${it.nome}”. ${it.instrucoes}" + if (Ajudantes.chamado(equipe.value, pergunta.texto)?.id == it.id) "\nO dono acabou de chamar você para esta conversa. Se ele ainda não disse o que quer, apresente-se em uma frase, diga no que pode ajudar com base no que vocês já conversaram e faça uma pergunta para começar." else "" }.orEmpty(), habilidades = Ajudantes.combinam(equipe.value, pergunta.texto), ferramentas = if (Conferencia.conversaFiada(pergunta.texto)) "" else Ferramentas.explicar(ferramentas)))
+                resumo = agora.value.resumo, agente = agente?.let { "você é o agente “${it.nome}”. ${it.instrucoes}" + if (Ajudantes.chamado(equipe.value, pergunta.texto)?.id == it.id) "\nO dono acabou de chamar você para esta conversa. Se ele ainda não disse o que quer, apresente-se em uma frase, diga no que pode ajudar com base no que vocês já conversaram e faça uma pergunta para começar." else "" }.orEmpty() + (if (outros.isEmpty()) "" else "\nTambém estão nesta conversa: " + (outros.map { "${it.nome} (${it.descricao})" } + if (agente != null) listOf("Khaoryn, o assistente principal") else emptyList()).joinToString("; ") + ". Fale só por você, com a sua opinião, sem repetir o que eles já disseram. Pode concordar, discordar e chamar pelo nome."), habilidades = Ajudantes.combinam(equipe.value, pergunta.texto), ferramentas = if (Conferencia.conversaFiada(pergunta.texto)) "" else Ferramentas.explicar(ferramentas)))
             if (fotos.isNotEmpty()) falas = fora { falas.dropLast(1) + Fala("user", "", JSONArray().put(JSONObject().put("type", "text").put("text", falas.last().texto)).also { p -> fotos.mapNotNull(gaveta::embutida).forEach { p.put(JSONObject().put("type", "image_url").put("image_url", JSONObject().put("url", it))) } }) }
             val fontes = achados?.fontes.orEmpty().toMutableList()
             var mostrado = 0L
@@ -429,6 +454,17 @@ class Cerebro(private val banco: Banco, private val modelos: Modelos, private va
         return id to texto
     }
 
+    private var continua = false
+    /** Em grupo, cada modelo precisa saber quem disse o quê: só as falas dele são dele, e as dos outros chegam com o nome. */
+    private fun comAutores(l: List<Mensagem>, eu: Ajudante?, outros: List<Ajudante>, emGrupo: Boolean): List<Mensagem> {
+        if (outros.isEmpty() && eu == null) return l
+        val meu = eu?.nome.orEmpty(); val nomes = equipe.value.filter { it.papel == Papel.AGENTE }.map { it.nome }.toSet()
+        val feitas = l.map { m -> if (m.papel == "user") m else { val autor = m.autor(nomes); if (autor == meu) m else m.copy(papel = "user", texto = "(${autor.ifEmpty { "Khaoryn" }} disse) ${m.texto}") } }
+        // Depois da fala de outro, o pedido do dono volta para o fim: é a ele que se responde.
+        val ultima = l.lastOrNull()
+        return if (ultima == null || ultima.papel == "user" || !emGrupo) feitas else feitas + Mensagem(Long.MAX_VALUE, "user", "(Agora é a vez de ${meu.ifEmpty { "Khaoryn" }}. Responda ao dono sobre: “${l.last { it.papel == "user" }.texto.take(1_500)}”)", System.currentTimeMillis())
+    }
+
     private suspend fun perguntar(texto: String): Boolean {
         val resposta = CompletableDeferred<Boolean>()
         agora.update { it.copy(pergunta = Consulta(texto, resposta), estado = Estado.REPOUSO) }
@@ -460,7 +496,8 @@ class Cerebro(private val banco: Banco, private val modelos: Modelos, private va
 
     private suspend fun guardar(conversa: Long, texto: String, modelo: String, inteira: Boolean, estado: Estado, anexos: List<Anexo> = emptyList()) = withContext(NonCancellable) {
         val nova = fora { banco.guardar(conversa, Mensagem(0, "assistant", texto, System.currentTimeMillis(), modelo, inteira, anexos)) }
-        agora.update { if (it.conversa == conversa) it.copy(mensagens = it.mensagens + nova, ocupado = false, escrevendo = null, etapa = "", estado = estado) else it }
+        agora.update { if (it.conversa == conversa) it.copy(mensagens = it.mensagens + nova, ocupado = continua && estado == Estado.FELIZ, escrevendo = null, etapa = "", estado = estado) else it }
+        Humor.de(texto)?.let { Sinais.expressar(agora.value.vez, it, 7f) }
         atualizarLista()
     }
 

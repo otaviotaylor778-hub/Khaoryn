@@ -74,7 +74,7 @@ import ai.kouran.pessoal.tela.TelaMemoria
 import ai.kouran.pessoal.tela.TelaModelos
 import ai.kouran.pessoal.tela.TelaTrancada
 import ai.kouran.pessoal.nucleo.Sinais
-import ai.kouran.pessoal.tela.Companheiro
+import ai.kouran.pessoal.tela.Turma
 import ai.kouran.pessoal.tela.TelaPersonalizar
 import ai.kouran.pessoal.tela.TelaVozes
 import ai.kouran.pessoal.tela.TemaKouran
@@ -205,14 +205,14 @@ open class TelaPrincipal : ComponentActivity() {
                     Menu(nome, conversas, tela.conversa, AcoesDoMenu(::fecharMenu, { app.cerebro.nova(); fecharMenu() }, { app.cerebro.abrir(it); fecharMenu() }, app.cerebro::atualizarLista, { app.cerebro.fixar(it.id, !it.fixada) },
                         { c, titulo -> app.cerebro.renomear(c.id, titulo) }, { app.cerebro.apagar(it.id) }, { destino = it; fecharMenu() }))
                 }, drawerState = menu, scrimColor = Cores.fundo.copy(alpha = .7f)) {
-                    TelaInicio(tela.copy(estado = humor), anexos, rascunho, ajudantes.firstOrNull { it.id == tela.agente }?.let { "${it.nome} · $modelo" } ?: modelo, temQuem, voz, lendo, { antigas = it }, AcoesDaConversa(imagem,
+                    TelaInicio(tela.copy(estado = humor), anexos, rascunho, ajudantes.filter { it.id in tela.presentes }.let { l -> if (l.isEmpty()) modelo else if (l.size < 3) l.joinToString(" e ") { it.nome } + " · $modelo" else "${l.size} agentes · $modelo" }, temQuem, voz, lendo, { antigas = it }, AcoesDaConversa(imagem,
                         { if (!temQuem) { rascunho.edit { append(it) }; destino = Destino.MODELOS } else { app.voz.calar(); app.cerebro.enviar(it, anexos.toList()); anexos.clear(); if (app.guardado.leitura == Leitura.SEMPRE) app.voz.acompanhar() } }, { app.voz.calar(); app.cerebro.parar() }, app.cerebro::refazer, app.cerebro::corrigir, { app.cerebro.renomear(tela.conversa, it) },
                         app.cerebro::digitando, ::copiar, ::enviar, { linha.launch { menu.open() } }, { destino = Destino.MODELOS }, app.cerebro::nova,
                         { if (!temQuem) destino = Destino.MODELOS else if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) falar(false) else { querLigar = false; pedirMicrofone.launch(Manifest.permission.RECORD_AUDIO) } },
                         { if (!temQuem) destino = Destino.MODELOS else if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) falar(true) else { querLigar = true; pedirMicrofone.launch(Manifest.permission.RECORD_AUDIO) } }, app.voz, app.cerebro::desfazerMemoria, { destino = Destino.MEMORIA }, app.cerebro::seguirAqui, app.cerebro::continuarEmOutra, { app.cerebro.abrir(tela.origem) }))
                 }
                 Destino.MODELOS -> Modelos(app, abriu) { destino = Destino.INICIO }
-                Destino.PERSONALIZAR -> TelaPersonalizar(app.guardado) { destino = Destino.AJUSTES }
+                Destino.PERSONALIZAR -> TelaPersonalizar(app) { destino = Destino.AJUSTES }
                 Destino.VOZES -> TelaVozes(app.vozes, app.guardado, app.falante) { destino = Destino.AJUSTES }
                 Destino.GUARDA -> TelaGuarda(app, { protegerPrevia(it) }) { destino = Destino.AJUSTES }
                 Destino.ENSINAR -> TelaEnsinar { if (app.guardado.escuta) Escuta.ligar(this@TelaPrincipal); destino = Destino.FORA }
@@ -228,7 +228,7 @@ open class TelaPrincipal : ComponentActivity() {
             // Por cima de todas as telas, para poder chegar a qualquer canto delas.
             // Com o menu aberto, ou a caminho de abrir, nada aparece por cima dele.
             if (!(destino == Destino.INICIO && (menu.isOpen || menu.targetValue == DrawerValue.Open)) && destino != Destino.CHAMADA && destino != Destino.MEDICAO && destino != Destino.PERSONALIZAR)
-                Companheiro(humor, destino == Destino.INICIO && (tela.mensagens.isNotEmpty() || tela.ocupado), antigas, Sinais.agito)
+                Turma(app, tela, humor, destino == Destino.INICIO && (tela.mensagens.isNotEmpty() || tela.ocupado), antigas, Sinais.agito)
         }
     }
 

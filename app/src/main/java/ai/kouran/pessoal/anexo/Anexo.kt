@@ -123,7 +123,7 @@ class Gaveta(private val contexto: Context) {
     }
 
     /** Apaga do celular o que nenhuma conversa usa mais. */
-    fun limpar(usados: Set<String>) { pasta.listFiles()?.filter { it.name !in usados && System.currentTimeMillis() - it.lastModified() > 86_400_000 }?.forEach { it.delete() } }
+    fun limpar(usados: Set<String>) { pasta.listFiles()?.filter { it.name !in usados && !it.name.startsWith("nucleo-") && System.currentTimeMillis() - it.lastModified() > 86_400_000 }?.forEach { it.delete() } }
 
     private companion object { const val LADO = 1_280 }
 }

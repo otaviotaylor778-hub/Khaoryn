@@ -42,6 +42,9 @@ class Animacao(private val compacto: Boolean = false, private val sorte: Random 
     private var desde = 0f
     private var gestoDesde = 0f
     private var expressaoPropria: Expressao? = null
+    /** O que o rosto mostra agora. */
+    @Volatile var expressao = Expressao.SERENA; private set
+    private var quietoDesde = 0f
     private var expressaoAte = 0f
     private var onda = 0
     private var piscar = 2f
@@ -59,8 +62,8 @@ class Animacao(private val compacto: Boolean = false, private val sorte: Random 
     fun mudar(novo: Estado) {
         if (novo == estado && novo.dura == 0f) return
         estado = novo
-        desde = t
-        expressaoPropria = null
+        desde = t; quietoDesde = t
+        if (novo != Estado.FELIZ && novo != Estado.REPOUSO) expressaoPropria = null
         if (novo.explode > 0) { poeira.explodir(novo.explode); ondular(0f, 0f, .8f) }
         azulado = novo == Estado.TROCANDO || azulado && novo == Estado.PENSANDO
         if (novo == Estado.CANCELADO) { fala = null; escrita = 0f; gesto = null }
@@ -85,12 +88,12 @@ class Animacao(private val compacto: Boolean = false, private val sorte: Random 
         tocado = t + 1.6f
         mudaOlhar = 1.6f
         pulso += .5f
-        expressar(if (sorte.nextBoolean()) Expressao.ALEGRE else Expressao.CURIOSA, 1.8f)
+        expressar(TOQUE[sorte.nextInt(TOQUE.size)], 2.2f); quietoDesde = t
     }
 
     private fun ondular(x: Float, y: Float, forca: Float) { floatArrayOf(x, y, 0f, forca).copyInto(ondas, onda * 4); onda = (onda + 1) % 3 }
 
-    private fun expressar(qual: Expressao, segundos: Float) { expressaoPropria = qual; expressaoAte = t + segundos }
+    fun expressar(qual: Expressao, segundos: Float) { expressaoPropria = qual; expressaoAte = t + segundos }
 
     /** Vida própria: em repouso ou conversando, o núcleo faz algo por conta dele de tempos em tempos. */
     private fun viver() {
@@ -99,7 +102,12 @@ class Animacao(private val compacto: Boolean = false, private val sorte: Random 
         proximaVida = t + (4 + sorte.nextFloat() * 6) / agito
         if (estado == Estado.OUVINDO) { alvoInclina = floatArrayOf(sorte.nextFloat() * 1.6f - .8f, .3f); return }
         if (estado != Estado.REPOUSO) { gesticular(FALANDO[sorte.nextInt(FALANDO.size)]); return }
-        when (sorte.nextInt(8)) {
+        // Sem nada para fazer há um bom tempo, ele fica com sono.
+        if (t - quietoDesde > 75 && sorte.nextInt(3) > 0) { expressar(if (sorte.nextInt(4) == 0) Expressao.ENTEDIADA else Expressao.SONOLENTA, 6f); return }
+        when (sorte.nextInt(13)) {
+            8, 9 -> { expressar(SOLTAS[sorte.nextInt(SOLTAS.size)], 2.6f + sorte.nextFloat() * 2); pulso += .2f }
+            10 -> { expressar(Expressao.BRINCALHONA, 2.8f); gesticular(Gesto.BRINCAR) }
+            11 -> { expressar(Expressao.PISCADELA, 1.4f); gesticular(Gesto.ACENAR) }
             0, 1 -> { alvoOlhar = floatArrayOf(if (sorte.nextBoolean()) .9f else -.9f, .2f); mudaOlhar = 2.2f; expressar(Expressao.CURIOSA, 2.4f) }
             2 -> { expressar(Expressao.ALEGRE, 2.6f); pulso += .4f }
             3 -> { poeira.explodir(.35f); ondular(0f, 0f, .4f); expressar(Expressao.ENTUSIASMADA, 1.6f) }
@@ -135,7 +143,8 @@ class Animacao(private val compacto: Boolean = false, private val sorte: Random 
 
     private fun rosto(e: Estado, dt: Float, k: (Float) -> Float) {
         if (expressaoPropria != null && t > expressaoAte) expressaoPropria = null
-        val r = (expressaoPropria ?: e.expressao).rosto
+        expressao = expressaoPropria ?: e.expressao
+        val r = expressao.rosto
         piscar -= dt
         if (piscar < -.13f) piscar = if (sorte.nextInt(5) == 0) .12f else 2 + sorte.nextFloat() * 4
         val fechado = piscar < 0
@@ -207,6 +216,8 @@ class Animacao(private val compacto: Boolean = false, private val sorte: Random 
 
     private companion object {
         val DEDOS = arrayOf(.106f to .088f, .120f to .100f, .109f to .089f, .083f to .069f)
+        val TOQUE = arrayOf(Expressao.ALEGRE, Expressao.CURIOSA, Expressao.RINDO, Expressao.PISCADELA, Expressao.SURPRESA, Expressao.ENVERGONHADA, Expressao.BRINCALHONA)
+        val SOLTAS = arrayOf(Expressao.SONHADORA, Expressao.MALICIOSA, Expressao.ORGULHOSA, Expressao.CURIOSA, Expressao.DESCONFIADA, Expressao.ALIVIADA, Expressao.DETERMINADA, Expressao.RINDO)
         val SOZINHO = arrayOf(Gesto.ACENAR, Gesto.BRINCAR, Gesto.ESPREGUICAR, Gesto.DUVIDA, Gesto.APONTAR, Gesto.CUMPRIMENTAR)
         val FALANDO = arrayOf(Gesto.EXPLICAR, Gesto.EXPLICAR, Gesto.ENFATIZAR, Gesto.APONTAR, Gesto.DUVIDA)
     }

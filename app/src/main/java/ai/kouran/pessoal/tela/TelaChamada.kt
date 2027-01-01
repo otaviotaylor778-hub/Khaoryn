@@ -23,6 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -55,7 +56,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
-import ai.kouran.pessoal.nucleo.NucleoVivo
 import ai.kouran.pessoal.nucleo.Sinais
 import ai.kouran.pessoal.voz.Chamada
 import ai.kouran.pessoal.voz.EstadoDaChamada
@@ -102,7 +102,8 @@ fun TelaChamada(estado: EstadoDaChamada, frase: String, modelo: String, chamada:
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), Alignment.Center) {
                 val lado = min(min(maxWidth, maxHeight), 460.dp)
                 Canvas(Modifier.size(lado)) { radar(relogio.floatValue, som.floatValue, estado.fase) }
-                NucleoVivo(estado.fase.nucleo, Modifier.size(lado * .74f).semantics { onClick("Interromper") { chamada.interromper(); true } }, cumprimentar = true, aoTocar = chamada::interromper)
+                val app = androidx.compose.ui.platform.LocalContext.current.applicationContext as ai.kouran.pessoal.Kouran; val tela by app.cerebro.tela.collectAsState()
+                androidx.compose.runtime.key(tela.vez) { NucleoDoDono(app, tela.vez, estado.fase.nucleo, Modifier.size(lado * .74f).semantics { onClick("Interromper") { chamada.interromper(); true } }, chamada::interromper) }
             }
             Text(if (estado.mudo && estado.fase == Fase.OUVINDO) "Seu microfone está desligado" else estado.fase.nome, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, Cores.lavanda, fontSize = 18.sp, fontWeight = FontWeight.Medium)
             val corte = CutCornerShape(topStart = 16.dp, bottomEnd = 16.dp)

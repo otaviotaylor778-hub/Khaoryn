@@ -20,7 +20,9 @@ import kotlin.math.roundToInt
  * não obedece à opção "animações desligadas" do Android: só para quando não está visível.
  */
 @SuppressLint("ViewConstructor", "ClickableViewAccessibility")
-class NucleoView(contexto: Context, private val compacto: Boolean) : TextureView(contexto), TextureView.SurfaceTextureListener {
+class NucleoView(contexto: Context, private val compacto: Boolean) : TextureView(contexto), TextureView.SurfaceTextureListener, Vivo {
+    override val quem get() = 0L
+    override val expressao get() = linha?.expressao ?: Expressao.SERENA
     private val pedidos = ConcurrentLinkedQueue<(Animacao) -> Unit>()
     private var linha: Linha? = null
     private var estado = Estado.REPOUSO
@@ -43,7 +45,7 @@ class NucleoView(contexto: Context, private val compacto: Boolean) : TextureView
         }
     }
 
-    fun pedir(acao: (Animacao) -> Unit) { if (pedidos.size < 200) pedidos += acao }
+    override fun pedir(acao: (Animacao) -> Unit) { if (pedidos.size < 200) pedidos += acao }
 
     fun mudar(novo: Estado) {
         if (novo == estado) return
@@ -62,7 +64,7 @@ class NucleoView(contexto: Context, private val compacto: Boolean) : TextureView
         return false
     }
 
-    fun acordar() { linha?.visivel(false); linha?.visivel(true) }
+    override fun acordar() { linha?.visivel(false); linha?.visivel(true) }
 
     override fun onWindowVisibilityChanged(visibility: Int) {
         super.onWindowVisibilityChanged(visibility)
@@ -72,6 +74,7 @@ class NucleoView(contexto: Context, private val compacto: Boolean) : TextureView
     private inner class Linha(private val superficie: SurfaceTexture, private var largura: Int, private var altura: Int) : HandlerThread("nucleo"), Choreographer.FrameCallback {
         private lateinit var mao: Handler
         private val animacao = Animacao(compacto).also { it.mudar(estado) }
+        val expressao get() = animacao.expressao
         private val nitidez = Nitidez(compacto)
         private val monitor = E.eglGetDisplay(E.EGL_DEFAULT_DISPLAY)
         private var tela = E.EGL_NO_SURFACE
