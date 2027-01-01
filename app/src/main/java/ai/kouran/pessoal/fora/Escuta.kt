@@ -4,7 +4,6 @@ import ai.kouran.pessoal.Kouran
 import ai.kouran.pessoal.R
 import ai.kouran.pessoal.Sinal
 import ai.kouran.pessoal.Som
-import ai.kouran.pessoal.TelaPrincipal
 import ai.kouran.pessoal.acao.Avisos
 import ai.kouran.pessoal.conversa.Falha
 import ai.kouran.pessoal.nucleo.Sinais
@@ -19,16 +18,11 @@ import ai.kouran.pessoal.voz.SemSom
 import ai.kouran.pessoal.voz.Voz
 import android.Manifest
 import android.app.KeyguardManager
-import android.app.Notification
-import android.app.NotificationChannel
-import android.app.NotificationManager
-import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
-import android.graphics.drawable.Icon
 import android.media.AudioManager
 import android.os.IBinder
 import android.os.SystemClock
@@ -69,13 +63,8 @@ class Escuta : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == "desligar") app.guardado.escuta = false
         if (!pode(this)) { stopSelf(); return START_NOT_STICKY }
-        val canal = "escuta"
-        getSystemService(NotificationManager::class.java).createNotificationChannel(NotificationChannel(canal, "Ativação por voz", NotificationManager.IMPORTANCE_LOW))
-        val desligar = PendingIntent.getService(this, 3, Intent(this, Escuta::class.java).setAction("desligar"), PendingIntent.FLAG_IMMUTABLE)
-        val aviso = Notification.Builder(this, canal).setSmallIcon(R.drawable.ic_aviso).setContentTitle("Esperando você dizer “Khaoryn”").setContentText("O som fica no celular até você chamar.")
-            .setContentIntent(PendingIntent.getActivity(this, 4, Intent(this, TelaPrincipal::class.java), PendingIntent.FLAG_IMMUTABLE)).addAction(Notification.Action.Builder(null as Icon?, "Desligar", desligar).build()).build()
         // O Android só deixa abrir o microfone com o app à vista. Fora disso, espera a próxima vez que o dono abrir.
-        try { startForeground(8, aviso, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE) } catch (_: RuntimeException) { stopSelf(); return START_NOT_STICKY }
+        try { startForeground(Presenca.NUMERO, Presenca.aviso(this), ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE) } catch (_: RuntimeException) { stopSelf(); return START_NOT_STICKY }
         if (!rodando) { rodando = true; linha.launch { viver() } }
         return START_NOT_STICKY
     }

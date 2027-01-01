@@ -46,6 +46,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import ai.kouran.pessoal.fora.Carteiro
 import ai.kouran.pessoal.fora.Escuta
 import ai.kouran.pessoal.fora.Ouvindo
+import ai.kouran.pessoal.fora.Presenca
 import kotlinx.coroutines.delay
 
 /** Tudo aqui nasce desligado. Cada permissão é dada pelo dono nos ajustes do Android. */
@@ -92,7 +93,7 @@ fun TelaFora(guardado: Guardado, ensinar: () -> Unit, voltar: () -> Unit) {
                     Slider(fino, { fino = it }, Modifier.semantics { contentDescription = "Sensibilidade" }, valueRange = -.1f..0.12f, onValueChangeFinished = { guardado.ouvidoFino = fino; Escuta.desligar(contexto) })
                     Text("Para a direita ele atende mais fácil, mas pode aparecer sem ser chamado.", color = Cores.suave, fontSize = 13.sp, lineHeight = 18.sp)
                 }
-                Text("Até ouvir o nome, o som é comparado dentro do celular e jogado fora: nada é gravado nem enviado. O Android mostra o sinal verde do microfone e uma notificação o tempo todo, e isso gasta um pouco mais de bateria. Depois de reiniciar o celular, abra o Khaoryn uma vez para voltar a escutar.", color = Cores.suave, fontSize = 14.sp, lineHeight = 20.sp)
+                Text("Até ouvir o nome, o som é comparado dentro do celular e jogado fora: nada é gravado nem enviado. O Android mostra o sinal verde do microfone o tempo todo, e isso gasta um pouco mais de bateria. Depois de reiniciar o celular, abra o Khaoryn uma vez para voltar a escutar.", color = Cores.suave, fontSize = 14.sp, lineHeight = 20.sp)
                 Text("Se ele parar de atender depois de um tempo, o Xiaomi fechou a escuta: nos ajustes do app, ponha a Economia de bateria em “Sem restrições” e ligue o Início automático.", color = Cores.suave, fontSize = 14.sp, lineHeight = 20.sp)
                 TextButton({ contexto.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", contexto.packageName, null))) }) { Text("Abrir ajustes do app", color = Cores.lavanda) }
             }
@@ -102,6 +103,12 @@ fun TelaFora(guardado: Guardado, ensinar: () -> Unit, voltar: () -> Unit) {
                 Button({ contexto.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }, Modifier.fillMaxWidth().heightIn(min = 50.dp)) { Text(if (olha) "Desligar nos ajustes do Android" else "Ligar nos ajustes do Android") }
                 if (!olha) Text("Se o Android disser que a opção é restrita, abra os ajustes do app, toque nos três pontos e escolha “Permitir configurações restritas”.", color = Cores.suave, fontSize = 13.sp, lineHeight = 18.sp)
                 if (!olha) TextButton({ contexto.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", contexto.packageName, null))) }) { Text("Abrir ajustes do app", color = Cores.lavanda) }
+            }
+            Cartao("Aviso de que estou ativo") {
+                var some by remember { mutableStateOf(Presenca.escondida(contexto)) }; var existe by remember { mutableStateOf(Presenca.existe(contexto)) }
+                LaunchedEffect(Unit) { while (true) { delay(1_500); some = Presenca.escondida(contexto); existe = Presenca.existe(contexto) } }
+                Text(if (some) "Escondido. O núcleo e a voz continuam funcionando." else "O Android obriga a existir um aviso enquanto o núcleo flutua ou eu espero você me chamar. Agora é um só, calado e fora da tela bloqueada. Para sumir de vez, toque abaixo e desligue a chave: nada para de funcionar.", color = Cores.suave, fontSize = 15.sp, lineHeight = 21.sp)
+                if (existe) Button({ Presenca.ajustar(contexto) }, Modifier.fillMaxWidth().heightIn(min = 50.dp)) { Text(if (some) "Mostrar de novo" else "Esconder de vez") }
             }
             Cartao("Notificações") {
                 var le by remember { mutableStateOf(Carteiro.ligado(contexto)) }; var conta by remember { mutableStateOf(guardado.contar) }

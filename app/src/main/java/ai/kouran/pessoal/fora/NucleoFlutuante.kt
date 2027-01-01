@@ -6,16 +6,11 @@ import ai.kouran.pessoal.R
 import ai.kouran.pessoal.TelaPrincipal
 import ai.kouran.pessoal.nucleo.NucleoView
 import android.annotation.SuppressLint
-import android.app.Notification
-import android.app.NotificationChannel
-import android.app.NotificationManager
-import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.graphics.PixelFormat
-import android.graphics.drawable.Icon
 import android.os.Build
 import android.os.IBinder
 import android.provider.Settings
@@ -72,12 +67,8 @@ class NucleoFlutuante : Service() {
     }
 
     private fun avisar() {
-        getSystemService(NotificationManager::class.java).createNotificationChannel(NotificationChannel("flutuante", "Núcleo flutuante", NotificationManager.IMPORTANCE_MIN))
-        val desligar = PendingIntent.getService(this, 1, Intent(this, NucleoFlutuante::class.java).setAction("desligar"), PendingIntent.FLAG_IMMUTABLE)
-        val abrir = PendingIntent.getService(this, 2, Intent(this, NucleoFlutuante::class.java).setAction("janela"), PendingIntent.FLAG_IMMUTABLE)
-        val aviso = Notification.Builder(this, "flutuante").setSmallIcon(R.drawable.ic_aviso).setContentTitle("Khaoryn por perto").setContentText("Toque para abrir a janela").setContentIntent(abrir)
-            .addAction(Notification.Action.Builder(null as Icon?, "Desligar", desligar).build()).build()
-        if (Build.VERSION.SDK_INT >= 34) startForeground(7, aviso, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE) else startForeground(7, aviso)
+        val aviso = Presenca.aviso(this)
+        if (Build.VERSION.SDK_INT >= 34) startForeground(Presenca.NUMERO, aviso, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE) else startForeground(Presenca.NUMERO, aviso)
     }
 
     // ---- A bolinha
