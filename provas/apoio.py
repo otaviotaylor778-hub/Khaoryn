@@ -37,7 +37,7 @@ def achar(texto, rolar=True, exato=False, espera=0):
             if texto in (no.get("text"), no.get("content-desc")) if exato else texto in (no.get("text") or ""): return no
         if rolar and not espera: adb("shell", "input", "swipe", "500", "1500", "500", "900", "300")
         time.sleep(1)
-    print("\n".join(l for l in adb("logcat", "-d", "-b", "crash", ok=False).splitlines())[:3000]); foto("falha-achar")
+    foto("falha-achar")
     raise SystemExit("Não apareceu na tela: " + texto + "\n" + "\n".join(n.get("text") for n in tela() if n.get("text")))
 
 
@@ -125,6 +125,8 @@ def escrever(texto, campo=None):
 
 
 def foto(nome):
+    if nome.startswith("falha"):  # por que o app saiu da tela
+        print(adb("logcat", "-d", "-b", "crash", ok=False)[-3500:]); print("\n".join(l for l in adb("logcat", "-d", "-b", "events", ok=False).splitlines() if re.search(r"am_(proc_died|kill|crash|anr|low_memory)|wm_finish|wm_destroy|wm_create", l) and "kouran" in l)[-2500:])
     with open(f"{FOTOS}/{nome}.png", "wb") as f: f.write(subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True).stdout)
 
 
