@@ -43,7 +43,11 @@ class Olho : AccessibilityService() {
     private var numerados = emptyList<AccessibilityNodeInfo>()
 
     override fun onServiceConnected() { super.onServiceConnected(); vivo = this }
-    override fun onUnbind(intent: Intent?): Boolean { vivo = null; tirarFaixa(); linha.cancel(); return super.onUnbind(intent) }
+    override fun onUnbind(intent: Intent?): Boolean {
+        // Se o Android desligar o serviço no meio de um pedido, a conversa não pode ficar escondida.
+        if (vigia?.isActive == true) mostrarPainel(application as Kouran)
+        vivo = null; tirarFaixa(); linha.cancel(); return super.onUnbind(intent)
+    }
     override fun onAccessibilityEvent(event: AccessibilityEvent?) = Unit
     override fun onInterrupt() = Unit
 
