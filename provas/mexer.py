@@ -30,7 +30,7 @@ def maos():
     a.adb("shell", "settings", "put", "secure", "enabled_accessibility_services", a.APP + "/ai.kouran.pessoal.fora.Olho"); a.adb("shell", "settings", "put", "secure", "accessibility_enabled", "1"); time.sleep(3)
 
 
-a.adb("install", sys.argv[1]); a.adb("install", sys.argv[3]); a.adb("shell", "settings", "put", "global", "hide_error_dialogs", "1"); a.sem_teclado_da_tela(); a.abrir(); time.sleep(3)
+a.adb("install", sys.argv[1]); a.adb("install", sys.argv[3]); a.sem_teclado_da_tela(); a.abrir(); time.sleep(3)
 a.abrir_ate("Adicionar uma chave grátis para conversar", "Adicionar e testar")
 # Sem nada copiado, ou com um formato desconhecido, o app diz o que houve em vez de ficar calado.
 a.senha("Chave de API", "chavedesconhecida123"); a.tocar("Adicionar e testar"); a.achar("De onde é esta chave?", espera=10); a.foto("1-de-onde"); a.adb("shell", "input", "keyevent", "4"); time.sleep(2)
