@@ -159,7 +159,7 @@ private fun Malha(tempo: () -> Float) = Canvas(Modifier.fillMaxSize()) {
 /** Anéis com marcas, um ponteiro que varre e o som em volta, barra por barra. */
 private fun DrawScope.radar(t: Float, som: Float, fase: Fase) {
     val r = size.minDimension / 2; val c = center; val fino = 1.dp.toPx()
-    fun arco(raio: Float, de: Float, quanto: Float, cor: Color, grosso: Float) = drawArc(cor, de, quanto, false, Offset(c.x - raio, c.y - raio), Size(raio * 2, raio * 2), style = Stroke(grosso, cap = StrokeCap.Round))
+    fun arco(raio: Float, de: Float, quanto: Float, cor: Color, grosso: Float, ponta: StrokeCap = StrokeCap.Round) = drawArc(cor, de, quanto, false, Offset(c.x - raio, c.y - raio), Size(raio * 2, raio * 2), style = Stroke(grosso, cap = ponta))
     val vivo = when (fase) { Fase.PENSANDO -> 3.2f; Fase.FALANDO -> 1.4f; else -> .7f }
     // As barras: o som real, mais forte na frente e espelhado dos dois lados.
     for (i in 0 until 72) {
@@ -174,7 +174,7 @@ private fun DrawScope.radar(t: Float, som: Float, fase: Fase) {
     arco(r * .985f, t * 24 * vivo, 52f, Cores.lavanda, 2 * fino); arco(r * .985f, t * 24 * vivo + 180, 26f, Cores.violeta, 2 * fino)
     arco(r * .775f, -t * 16 * vivo, 96f, Cores.violeta.copy(alpha = .8f), 1.5f * fino); arco(r * .775f, -t * 16 * vivo + 150, 40f, Cores.lavanda.copy(alpha = .7f), 1.5f * fino)
     // O ponteiro do radar, com um rastro que some.
-    val p = t * 50 * vivo; for (i in 0 until 14) arco(r * .875f, p - i * 3f, 3f, Cores.roxo.copy(alpha = .22f * (1 - i / 14f)), r * .11f)
+    val p = t * 50 * vivo; for (i in 0 until 14) arco(r * .875f, p - i * 3f, 3f, Cores.roxo.copy(alpha = .22f * (1 - i / 14f)), r * .11f, StrokeCap.Butt)
 }
 
 @Composable

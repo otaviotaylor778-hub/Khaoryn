@@ -11,7 +11,12 @@ a = trazer("apoio"); a.APP, a.FOTOS = "ai.kouran.pessoal.prova", sys.argv[2]
 s = trazer("servico"); pedidos, vozes, desenhos, modo = s.pedidos, s.vozes, s.desenhos, s.modo
 
 
-def perguntar(texto): a.tocar("Mensagem"); time.sleep(1); a.escrever(texto, "Mensagem"); a.tocar("Enviar")
+def perguntar(texto):
+    a.tocar("Mensagem"); time.sleep(1); a.escrever(texto, "Mensagem")
+    for _ in range(4):  # o emulador sobrecarregado às vezes perde o toque
+        a.tocar("Enviar")
+        if not a.tem("Enviar"): return
+        time.sleep(3)
 
 
 a.adb("install", sys.argv[1]); a.sem_teclado_da_tela(); a.abrir(); time.sleep(4); a.foto("a-inicio")
@@ -61,7 +66,7 @@ perguntar("ultimas noticias"); a.achar("Fontes", espera=20); a.foto("l-internet"
 assert "Manchete de prova" in pedidos[-1]["messages"][0]["content"], "o resultado da internet deve ir junto"
 perguntar("crie uma imagem de um planeta"); time.sleep(4); a.achar("Aqui est", espera=25); time.sleep(2); a.foto("m-imagem"); assert desenhos and desenhos[0]["nsfw"] is False
 
-modo["falha"] = "tudo"; perguntar("falha geral"); a.achar("Tentar de novo", espera=20); a.foto("d-falha")
+modo["falha"] = "tudo"; perguntar("falha geral"); a.achar("Tentar de novo", espera=20); time.sleep(8); a.foto("d-falha")
 a.tempo_passa()
 a.abrir(); a.abrir_ate("Abrir menu", "Nova conversa"); a.foto("e-menu"); a.tocar("oi kouran"); time.sleep(2)
 a.achar("oi kouran"); a.abrir_ate("Abrir menu", "Modelos de IA"); a.abrir_ate("Opções de oi kouran", "Renomear"); a.abrir_ate("Apagar", "Cancelar"); a.foto("f-confirmar"); a.tocar("Apagar"); time.sleep(1)

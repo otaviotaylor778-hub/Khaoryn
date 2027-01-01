@@ -11,7 +11,12 @@ a = trazer("apoio"); a.APP, a.FOTOS = "ai.kouran.pessoal.prova", sys.argv[2]
 s = trazer("servico"); pedidos, vozes, desenhos, modo = s.pedidos, s.vozes, s.desenhos, s.modo
 
 
-def perguntar(texto): a.tocar("Mensagem"); time.sleep(1); a.escrever(texto, "Mensagem"); a.tocar("Enviar")
+def perguntar(texto):
+    a.tocar("Mensagem"); time.sleep(1); a.escrever(texto, "Mensagem")
+    for _ in range(4):  # o emulador sobrecarregado às vezes perde o toque
+        a.tocar("Enviar")
+        if not a.tem("Enviar"): return
+        time.sleep(3)
 def botao_do_android(*nomes, espera=25):
     fim = time.time() + espera
     while time.time() < fim:

@@ -11,7 +11,12 @@ a = trazer("apoio"); a.APP, a.FOTOS = "ai.kouran.pessoal.prova", sys.argv[2]
 s = trazer("servico"); pedidos, modo = s.pedidos, s.modo
 
 
-def perguntar(texto): a.tocar("Mensagem"); time.sleep(1); a.escrever(texto, "Mensagem"); a.tocar("Enviar")
+def perguntar(texto):
+    a.tocar("Mensagem"); time.sleep(1); a.escrever(texto, "Mensagem")
+    for _ in range(4):  # o emulador sobrecarregado às vezes perde o toque
+        a.tocar("Enviar")
+        if not a.tem("Enviar"): return
+        time.sleep(3)
 def resultado(de): return next((m["content"] for p in reversed(pedidos) for m in reversed(p["messages"]) if isinstance(m["content"], str) and m["content"].startswith("Resultado de " + de)), "")
 
 
