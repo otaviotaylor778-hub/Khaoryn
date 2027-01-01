@@ -32,6 +32,52 @@ object Recorte {
         return true
     }
 
+    /** O melhor recorte para cada imagem: fundo escuro vira luz transparente, fundo liso é apagado e foto cheia de cena ganha um portal redondo. */
+    fun melhor(p: IntArray, l: Int, a: Int) {
+        val beira = (0 until l).flatMap { listOf(it, (a - 1) * l + it) } + (0 until a).flatMap { listOf(it * l, it * l + l - 1) }
+        if (beira.count { p[it] ushr 24 < 20 } > beira.size / 2) return
+        fun luz(c: Int) = maxOf(r(c), g(c), b(c))
+        if (beira.map { luz(p[it]) }.sorted()[beira.size / 2] <= 56) return escuro(p, l, a, beira)
+        if (!fundo(p, l, a)) portal(p, l, a)
+    }
+
+    /**
+     * Brilho sobre fundo escuro: cortar com tesoura mataria a luz em volta. Cada ponto fica tão opaco quanto claro, e o miolo, que a
+     * beirada não alcança pelo escuro, continua sólido.
+     */
+    private fun escuro(p: IntArray, l: Int, a: Int, beira: List<Int>) {
+        fun luz(c: Int) = maxOf(r(c), g(c), b(c))
+        val base = beira.map { luz(p[it]) }.sorted()[beira.size / 2]; val corte = base + 34
+        val fila = IntArray(l * a); var ini = 0; var fim = 0; val fora = BooleanArray(l * a)
+        for (i in beira) if (!fora[i] && luz(p[i]) <= corte) { fora[i] = true; fila[fim++] = i }
+        while (ini < fim) { val i = fila[ini++]; val x = i % l
+            for (j in intArrayOf(if (x > 0) i - 1 else -1, if (x < l - 1) i + 1 else -1, i - l, i + l)) if (j in p.indices && !fora[j] && luz(p[j]) <= corte) { fora[j] = true; fila[fim++] = j } }
+        // A passagem do sólido para a luz é larga e macia: não pode aparecer um contorno.
+        var solido = FloatArray(l * a) { if (fora[it]) 0f else 1f }; val raio = maxOf(l, a) / 50 + 1
+        repeat(2) { solido = borrar(borrar(solido, l, a, raio, 1), l, a, raio, l) }
+        for (i in p.indices) { val c = p[i]; val v = ((luz(c) - base * 1.1f) / (255f - base)).coerceIn(0f, 1f); val cheio = ((solido[i] - .55f) / .4f).coerceIn(0f, 1f)
+            // Perto da beirada do arquivo tudo some, para não sobrar um quadrado.
+            val x = i % l; val y = i / l; val borda = (minOf(x, l - 1 - x, minOf(y, a - 1 - y)) / (minOf(l, a) * .05f)).coerceIn(0f, 1f)
+            val alfa = maxOf(v, cheio) * borda; if (alfa < .004f) { p[i] = 0; continue }
+            // A cor volta à força original, porque o transparente já escurece.
+            val k = if (cheio > .999f) 1f else 1 / maxOf(v, cheio); fun f(x: Int) = ((x - base * (1 - cheio) * .9f) * k).toInt().coerceIn(0, 255)
+            p[i] = ((alfa * 255).toInt() shl 24) or (f(r(c)) shl 16) or (f(g(c)) shl 8) or f(b(c)) }
+    }
+
+    /** Média corrida em linha ({@code passo} 1) ou em coluna ({@code passo} l). */
+    private fun borrar(e: FloatArray, l: Int, a: Int, raio: Int, passo: Int): FloatArray {
+        val s = FloatArray(e.size); val linhas = if (passo == 1) a else l; val n = if (passo == 1) l else a; val pulo = if (passo == 1) l else 1
+        for (k in 0 until linhas) { val o = k * pulo; var soma = 0f; for (i in -raio..raio) soma += e[o + i.coerceIn(0, n - 1) * passo]
+            for (i in 0 until n) { s[o + i * passo] = soma / (raio * 2 + 1); soma += e[o + (i + raio + 1).coerceAtMost(n - 1) * passo] - e[o + (i - raio).coerceAtLeast(0) * passo] } }
+        return s
+    }
+
+    /** Cena inteira, sem fundo para tirar: fica a maior roda, com a beirada macia. */
+    private fun portal(p: IntArray, l: Int, a: Int) {
+        val q = minOf(l, a) / 2f
+        for (i in p.indices) { val d = kotlin.math.hypot(i % l - l / 2f, i / l - a / 2f) / q; val k = ((1 - d) / .06f).coerceIn(0f, 1f); p[i] = (p[i] and 0xFFFFFF) or (((p[i] ushr 24) * k).toInt() shl 24) }
+    }
+
     /** O retângulo que tem desenho: esquerda, alto, direita, baixo. */
     fun caixa(p: IntArray, l: Int, a: Int): IntArray {
         var x0 = l; var y0 = a; var x1 = -1; var y1 = -1

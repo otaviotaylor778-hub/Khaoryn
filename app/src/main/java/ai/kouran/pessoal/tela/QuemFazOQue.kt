@@ -41,3 +41,13 @@ fun QuemFazOQue(app: Kouran) {
         Text("Cada modelo faz cinco provas com resposta conhecida. Varro sozinho quando entra uma chave, quando você abre o app e uma vez por dia. Nada seu vai nas provas, e quando você pede para refazer uma resposta, quem respondeu perde pontos.", color = Cores.suave, fontSize = 13.sp, lineHeight = 18.sp)
     }
 }
+
+/** De onde vêm as pesquisas. */
+@Composable
+fun CartaoDaBusca(app: Kouran) {
+    val chave by app.modelos.busca.collectAsState()
+    Cartao("Pesquisa na internet") {
+        Text(if (chave.isEmpty()) "Usando o modo aberto do Tavily, que é limitado. Com a sua chave grátis (app.tavily.com, sem cartão) são 1.000 buscas por mês: cole em Adicionar chave." else "Tavily ligado com a sua chave. Uma pesquisa completa gasta de 3 a 4 buscas das 1.000 do mês.", color = Cores.suave, fontSize = 15.sp, lineHeight = 21.sp)
+        if (chave.isNotEmpty()) androidx.compose.material3.TextButton({ app.modelos.ligarBusca("") }) { Text("Remover a chave do Tavily", color = Cores.perigo, maxLines = 1) }
+    }
+}

@@ -64,7 +64,7 @@ for _ in range(20):
     if "beber agua" in a.adb("shell", "dumpsys", "notification", "--noredact"): break
     time.sleep(10)
 else: raise SystemExit("o lembrete não avisou")
-perguntar("ultimas noticias"); a.achar("Fontes", espera=20); a.foto("l-internet")
+perguntar("ultimas noticias"); a.achar("Li 1 página", espera=20); a.foto("l-internet")
 assert "Manchete de prova" in pedidos[-1]["messages"][0]["content"], "o resultado da internet deve ir junto"
 perguntar("crie uma imagem de um planeta"); time.sleep(4); a.achar("Aqui est", espera=25); time.sleep(2); a.foto("m-imagem"); assert desenhos and "prompt" in desenhos[0]
 

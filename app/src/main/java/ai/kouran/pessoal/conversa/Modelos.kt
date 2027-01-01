@@ -187,6 +187,10 @@ class Modelos(private val cofre: Guarda, private val cliente: Cliente, private v
     val contas: StateFlow<List<Conta>> = guardadas.asStateFlow()
     /** "servico\nmodelo" fixado pelo dono, ou vazio para o automático. */
     private val fixo = MutableStateFlow("")
+    /** A chave do Tavily, que não tem modelos: só pesquisa. */
+    private val chaveDaBusca = MutableStateFlow("")
+    val busca: StateFlow<String> = chaveDaBusca.asStateFlow()
+    fun ligarBusca(chave: String) { chaveDaBusca.value = chave; guardar(guardadas.value) }
     val fixado: StateFlow<String> = fixo.asStateFlow()
     private val pausas = ConcurrentHashMap<String, Long>()
 
@@ -201,7 +205,7 @@ class Modelos(private val cofre: Guarda, private val cliente: Cliente, private v
                     m.getJSONObject(j).let { Modelo(it.getString("id"), Situacao.valueOf(it.getString("situacao")), it.optInt("ms"), it.optInt("contexto"), it.optBoolean("ve", Escolha.ve(it.getString("id"))), it.optBoolean("credito")) }
                 }, c.optBoolean("usaCredito"))
             }
-            fixo.value = tudo.optString("fixado")
+            fixo.value = tudo.optString("fixado"); chaveDaBusca.value = tudo.optString("busca")
         }
         abrirFichas()
         true
@@ -212,7 +216,7 @@ class Modelos(private val cofre: Guarda, private val cliente: Cliente, private v
         for (c in contas) linhas.put(JSONObject().put("servico", c.servico).put("nome", c.nome).put("endereco", c.endereco).put("chave", c.chave).put("modelos", JSONArray().also { m ->
             c.modelos.forEach { m.put(JSONObject().put("id", it.id).put("situacao", it.situacao.name).put("ms", it.ms).put("contexto", it.contexto).put("ve", it.ve).put("credito", it.credito)) }
         }).put("usaCredito", c.usaCredito))
-        cofre.guardar(JSONObject().put("versao", 1).put("contas", linhas).put("fixado", fixado).toString())
+        cofre.guardar(JSONObject().put("versao", 1).put("contas", linhas).put("fixado", fixado).put("busca", chaveDaBusca.value).toString())
         guardadas.value = contas
         fixo.value = fixado
     }

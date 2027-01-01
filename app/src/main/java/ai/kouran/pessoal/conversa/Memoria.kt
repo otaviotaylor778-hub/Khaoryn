@@ -26,7 +26,7 @@ object Memoria {
         val i = parcial.lastIndexOf("[[")
         if (i < 0) return if (parcial.endsWith("[")) parcial.dropLast(1) else parcial
         val resto = parcial.substring(i).lowercase().replace(" ", "")
-        return if (INICIOS.any { it.startsWith(resto) || resto.startsWith(it) }) parcial.substring(0, i).trimEnd() else parcial
+        return if (INICIOS.any { it.startsWith(resto) || resto.startsWith(it) } || ai.kouran.pessoal.acao.Ferramentas.nomes.any { n -> "[[$n".startsWith(resto) || resto.startsWith("[[$n") }) parcial.substring(0, i).trimEnd() else parcial
     }
 
     private val SEGREDO = Regex("senha|password|\\bpin\\b|cpf|\\brg\\b|cart[aã]o|c[oó]digo de|token|chave de api|\\d[\\d .-]{7,}\\d", RegexOption.IGNORE_CASE)

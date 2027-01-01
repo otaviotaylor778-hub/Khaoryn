@@ -45,7 +45,9 @@ class Desenhista(private val endereco: String = "https://aihorde.net/api/v2", ba
     suspend fun desenhar(descricao: String, chave: String?, andamento: (String) -> Unit): Desenho {
         andamento("Desenhando…")
         if (chave != null) direto("$comChave/${java.net.URLEncoder.encode(descricao.take(900), "UTF-8").replace("+", "%20")}?model=flux&width=1024&height=1024&safe=true", chave)?.let { return Desenho(it, "Pollinations") }
-        direto("$classico/${java.net.URLEncoder.encode(descricao.take(900), "UTF-8").replace("+", "%20")}?width=768&height=768&nologo=true&safe=true", null)?.let { return Desenho(it, "Pollinations") }
+        // A porta aberta atende uma imagem por vez: quando está ocupada, vale esperar a vez antes de ir para a fila dos voluntários.
+        for (vez in 0..2) { if (vez > 0) { andamento("Esperando a vez no desenhista…"); delay(passo * 4) }
+            direto("$classico/${java.net.URLEncoder.encode(descricao.take(900), "UTF-8").replace("+", "%20")}?width=768&height=768&nologo=true&safe=true&seed=${(1..999_999).random()}", null)?.let { return Desenho(it, "Pollinations") } }
         andamento("Procurando outro desenhista…")
         return Desenho(criar(descricao, andamento), "AI Horde")
     }
@@ -104,7 +106,25 @@ class Desenhista(private val endereco: String = "https://aihorde.net/api/v2", ba
         private val DESENHE = Regex("^(?:${ai.kouran.pessoal.Chamado.NOME}[,:]?\\s+)?(?:por favor,?\\s+)?desenh[ae]\\s+(.{3,})$", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
 
         /** O que desenhar, ou null se a frase não pede uma imagem. */
-        fun pedido(texto: String): String? = (PEDIDO.find(texto.trim()) ?: DESENHE.find(texto.trim()))?.groupValues?.get(1)?.trim()?.trimEnd('.', '!')
+        fun pedido(texto: String): String? = ((PEDIDO.find(texto.trim()) ?: DESENHE.find(texto.trim()))?.groupValues?.get(1) ?: LIVRE.find(texto.trim())?.takeIf { !OUTRA_COISA.containsMatchIn(texto) && !TEXTO.containsMatchIn(ai.kouran.pessoal.conversa.Entender.consertar(it.groupValues[1])) }?.groupValues?.get(2))?.trim()?.trimEnd('.', '!')?.takeIf { it.length > 2 }
+        private const val FAZER = "(?:cri|ger|fa[cç]|faz|desenh|mont|produz|imagin|pint|ilustr)\\w*"
+        private const val COISA = "(?:imagem|imagens|foto\\w*|ilustra\\w+|desenho|logo\\w*|wallpaper|papel de parede|avatar|figurinha|pintura|arte|capa|p[oô]ster|retrato)"
+        /** O pedido no meio de uma frase qualquer: "mano, quero que vc gere uma foto de um gato de armadura". */
+private val LIVRE = Regex("\\b(?:$FAZER((?:\\s+\\S+){0,3}?)\\s+$COISA|(?:quero|queria|manda|me d[aá])\\s+(?:ver\\s+)?(?:(?:uma?|outra|outro|a|o)\\s+)?(?:imagem|foto|desenho|ilustra\\w+|wallpaper|avatar|figurinha|logo))\\b\\s*(?:bem \\w+ |muito \\w+ )?(?:d[aeo]s?|com|que|mostrando|sobre|:)?\\s*(.{3,})$", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
+        private val OUTRA_COISA = Regex("\\b(?:analis\\w*|o que (?:h[aá]|tem) n|c[oó]digo|site|aplicativo|programa|html|n[aã]o (?:quero|precisa|faz|ger|cri)|como (?:fa[cç]o|se faz|criar|gerar)|salv\\w*|apag\\w*|explic\\w*|edita\\w*)\\b", RegexOption.IGNORE_CASE)
+        private val DE_NOVO = Regex("^(?:(?:entao|agora|mano|cara|por favor|ta|ok|e|mas) )*(?:cade\\b.{0,40}|(?:tent|refa[cz])\\w*.{0,40}|(?:$FAZER|manda|mostra|quero)(?:$| (?:logo|ai|es[st][ea]|isso|ele|ela|o|a|outr[oa]|de novo|novamente|dnv|agora|mais|melhor|com|sem|que)\\b.{0,60}))$", RegexOption.IGNORE_CASE)
+        private val TEXTO = Regex("\\b(?:texto|codigo|lista|resumo|redacao|site|planilha|conta|lembrete|alarme|piada|historia|habilidade|agente|pergunta|pesquisa)\\b")
+        private val PROMETEU = Regex("(?:n[aã]o (?:consigo|posso|tenho|sei|sou capaz|conseg\\w+)|sem (?:acesso|capacidade)|apenas descrev)[^.!?\\n]{0,80}(?:imag|desenh|foto|ilustra|figura)", RegexOption.IGNORE_CASE)
+
+        /** "Gere esse gato", "cadê", "tenta de novo": continua um pedido de imagem que já estava na conversa. */
+        fun continua(texto: String, anteriores: List<String>): Boolean {
+            val t = ai.kouran.pessoal.conversa.Entender.consertar(texto)
+            return DE_NOVO.containsMatchIn(t) && !TEXTO.containsMatchIn(t) && anteriores.takeLast(3).any { pedido(it) != null || Regex("\\b$COISA\\b", RegexOption.IGNORE_CASE).containsMatchIn(it) && Regex("\\b$FAZER\\b", RegexOption.IGNORE_CASE).containsMatchIn(it) }
+        }
+        private val EXPLICITO = Regex("\\b(?:nu|nua|nus|nuas|pelad[oa]s?|sem roupa|sexo|sexual|porn\\w*|er[oó]tic\\w*|hentai|nude|genital\\w*)\\b", RegexOption.IGNORE_CASE)
+        fun explicito(texto: String) = EXPLICITO.containsMatchIn(texto)
+        /** O modelo de texto disse que não faz imagens. Ele não faz, mas o app faz. */
+        fun desistiu(resposta: String) = PROMETEU.containsMatchIn(resposta)
         fun tempo(segundos: Int) = if (segundos < 90) "$segundos segundos" else "${(segundos + 30) / 60} minutos"
     }
 }

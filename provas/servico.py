@@ -3,7 +3,7 @@ import base64, datetime, json, re, struct, threading, time, zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 RESPOSTA = "## Pronto\n\nIsto é uma **resposta** com lista:\n\n- primeiro item\n- segundo item\n\n```python\nprint('oi')\n```\n\nFim da resposta."
-pedidos, vozes, desenhos, provas, modo = [], [], [], [], {"falha": None}
+pedidos, vozes, desenhos, provas, buscas, modo = [], [], [], [], [], {"falha": None}
 
 
 def png(lado=256):
@@ -34,6 +34,9 @@ class Servico(BaseHTTPRequestHandler):
         if self.path.endswith("/audio/transcriptions"): vozes.append(len(corpo)); return self.manda(200, json.dumps({"text": modo.get("ouvido", "pergunta falada")}).encode())
         if "/generate/async" in self.path: desenhos.append(json.loads(corpo)); return self.manda(202, b'{"id": "abc"}')
         p = json.loads(corpo)
+        if self.path.endswith("/search"):
+            buscas.append(p["query"]); texto = "Um bom pedido descreve a cena, a luz e o movimento da câmera em 3 partes.\n\nAceite os cookies do site para continuar a leitura."
+            return self.manda(200, json.dumps({"results": [{"title": f"Site {len(buscas)}", "url": f"https://exemplo.com/{len(buscas)}", "content": texto, "raw_content": texto, "score": .9}]}).encode())
         if p["model"] == "groq/compound-mini": return self.manda(429, b"{}")
         prova = self.exame(p)
         if prova is not None: provas.append(p["model"]); return self.fala(prova)

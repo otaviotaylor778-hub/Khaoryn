@@ -33,12 +33,12 @@ class Formas(private val contexto: Context) {
      * Transforma uma imagem em corpo de núcleo: recorta o fundo liso, guarda com transparência e tira dela as cores da aura.
      * Chame fora da linha da tela.
      */
-    fun daImagem(id: Long, uri: Uri, recortar: Boolean, base: Forma): Forma {
-        val b = try { ImageDecoder.decodeBitmap(ImageDecoder.createSource(contexto.contentResolver, uri)) { d, info, _ -> d.allocator = ImageDecoder.ALLOCATOR_SOFTWARE; d.isMutableRequired = true; val k = 640f / maxOf(info.size.width, info.size.height); if (k < 1) d.setTargetSize((info.size.width * k).toInt().coerceAtLeast(1), (info.size.height * k).toInt().coerceAtLeast(1)) } }
+    fun daImagem(id: Long, fonte: Any, recortar: Boolean, base: Forma): Forma {
+        val b = try { ImageDecoder.decodeBitmap(if (fonte is ByteArray) ImageDecoder.createSource(java.nio.ByteBuffer.wrap(fonte)) else ImageDecoder.createSource(contexto.contentResolver, fonte as Uri)) { d, info, _ -> d.allocator = ImageDecoder.ALLOCATOR_SOFTWARE; d.isMutableRequired = true; val k = 1_024f / maxOf(info.size.width, info.size.height); if (k < 1) d.setTargetSize((info.size.width * k).toInt().coerceAtLeast(1), (info.size.height * k).toInt().coerceAtLeast(1)) } }
             catch (falha: ImageDecoder.DecodeException) { throw IOException("Não consegui abrir esta imagem.", falha) }
         val l = b.width; val a = b.height; val p = IntArray(l * a); b.getPixels(p, 0, l, 0, 0, l, a)
         val (c1, c2) = Recorte.cores(p)
-        if (recortar) Recorte.fundo(p, l, a)
+        if (recortar) Recorte.melhor(p, l, a)
         val caixa = Recorte.caixa(p, l, a)
         val nome = "nucleo-$id-${System.currentTimeMillis()}.png"
         val final = Bitmap.createBitmap(p, caixa[1] * l + caixa[0], l, caixa[2] - caixa[0] + 1, caixa[3] - caixa[1] + 1, Bitmap.Config.ARGB_8888)

@@ -11,7 +11,7 @@ data class Ajudante(val id: Long, val papel: Papel, val nome: String, val descri
 
 object Ajudantes {
     val DE_FABRICA = listOf(
-        Ajudante(-1, Papel.AGENTE, "Pesquisador", "Busca na internet, compara fontes e resume", "Você é um pesquisador cuidadoso. Antes de responder sobre fatos, use a ferramenta pesquisar mais de uma vez, com buscas diferentes, e abra as páginas mais importantes. Compare as fontes, diga onde elas discordam, separe fato de opinião e cite de onde veio cada informação. Se não encontrar, diga."),
+        Ajudante(-1, Papel.AGENTE, "Pesquisador", "Busca na internet, compara fontes e resume", "Você é um pesquisador cuidadoso. Antes de responder sobre fatos, use a ferramenta pesquisar mais de uma vez, com buscas diferentes, e abra as páginas mais importantes. Compare as fontes, diga onde elas discordam, separe fato de opinião e entregue o relatório pronto na conversa, com o melhor de cada uma já reunido, sem mandar links. Se não encontrar, diga."),
         Ajudante(-2, Papel.AGENTE, "Programador", "Escreve, revisa e explica código", "Você é um programador experiente. Entenda o objetivo antes de escrever. Entregue código completo e que funciona, em blocos de código com a linguagem indicada, sem trechos omitidos. Depois explique em poucas linhas as decisões e como testar. Ao revisar, aponte primeiro os erros reais."),
         Ajudante(-3, Papel.AGENTE, "Professor", "Explica passo a passo e confere se você entendeu", "Você é um professor paciente. Comece pelo que a pessoa já sabe, explique uma ideia por vez com exemplos do dia a dia e termine com uma pergunta curta para conferir o entendimento. Em exercícios, dê pistas antes da resposta, a menos que peçam a resposta direta."),
         Ajudante(-4, Papel.AGENTE, "Escritor", "Textos, roteiros, legendas e revisão", "Você é um escritor versátil. Pergunte o público e o tom só se fizer diferença; senão, escolha e diga qual escolheu. Escreva com frases vivas, sem clichês nem enchimento. Ao revisar, mantenha a voz de quem escreveu e mostre o texto final primeiro."),
@@ -32,7 +32,7 @@ object Ajudantes {
     }
 
     private val CHAMAR = Regex("\\b(?:cham[ea]r?|traga|traz|trazer|convid[ea]r?|coloca|coloque|bot[ae]|poe|quero (?:falar|conversar) com|deixa eu falar com|passa pr[oa]|cade|vem|ativ[ae]r?) (?:(?:o|a|os|as|pra ca|ai|meu|minha|agente) )*")
-    private val SAIR = Regex("\\b(?:pode sair|pode ir|tir[ae]r?|dispens[ae]r?|sai|tchau|encerr[ae]r?|obrigad[oa] .* pode sair)\\b")
+    private val SAIR = Regex("\\b(?:pode (?:sair|ir)|tir[ae]r?|remov[ae]r?|dispens[ae]r?|sai[ar]?|sair|tchau|vaza|encerr[ae]r?|expuls[ae]r?|manda embora|nao preciso mais|ja chega d[eo]|so (?:o )?(?:voce|${ai.kouran.pessoal.Chamado.NOME}))\\b")
 
     /** "Chame o planejador pra conversa": o agente que o dono chamou, ou null. Vale também com o nome escrito errado. */
     fun chamado(todos: List<Ajudante>, texto: String): Ajudante? {
@@ -59,13 +59,14 @@ object Ajudantes {
     }
     /** Os que têm o nome no texto, na ordem em que aparecem. */
     fun citados(quais: List<Ajudante>, texto: String): List<Ajudante> { val t = Celular.simples(texto).replace(Regex("\\s+"), " "); return quais.mapNotNull { a -> Entender.achar(a.nome, t)?.let { a to it.first } }.sortedBy { it.second }.map { it.first } }
+    private val SAI_DIRETO = Regex("^(?:(?:ja|agora|ok|pronto|voce|vc|obrigad[oa]) )*(?:pode (?:sair|ir)|sai[ar]?|sair|vaza|tchau|dispensad[oa])(?: (?:daqui|fora|embora|agora|ja|por favor|obrigad[oa]))*$")
     private val TODOS = Regex("\\b(?:todos|todo mundo|voces|cada um|galera|pessoal|gente|equipe|turma)\\b")
     private val EU_MESMO = Regex("(?<![a-z0-9])${ai.kouran.pessoal.Chamado.NOME}(?![a-z0-9])")
 
     /** Quem sai com esta frase. "Todo mundo pode sair" esvazia a conversa. */
     fun saindo(presentes: List<Ajudante>, texto: String): List<Ajudante> {
-        val t = Entender.consertar(texto); if (t.length > 80 || !SAIR.containsMatchIn(t)) return emptyList()
-        return if (TODOS.containsMatchIn(t) || "agentes" in t) presentes else if ("agente" in t && presentes.size == 1) presentes else citados(presentes, texto)
+        val t = Entender.consertar(texto); if (t.length > 110 || Regex("\\bsair (?:de|do|da|com|para|pra)\\b").containsMatchIn(t) || !SAIR.containsMatchIn(t)) return emptyList()
+        return if (TODOS.containsMatchIn(t) || "agentes" in t) presentes else if ("agente" in t && presentes.size == 1 || presentes.size == 1 && t.split(' ').size <= 4 && SAI_DIRETO.containsMatchIn(t) && citados(DE_FABRICA, texto).isEmpty()) presentes else citados(presentes, texto)
     }
 
     /**

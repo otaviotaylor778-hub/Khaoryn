@@ -69,9 +69,9 @@ fun TelaModelos(contas: List<Conta>, fixado: String, verificacao: Verificacao, a
             Cartao("Quem responde") {
                 Opcao("Automático", "Usa o melhor modelo para cada trabalho, medido por provas, e troca sozinho se um falhar.", fixado.isEmpty()) { fixar(null, null) }
             }
-            if (contas.isNotEmpty()) trabalhos()
+            trabalhos()
             Cartao("Adicionar chave") {
-                Text("Cole a chave. Eu reconheço o serviço, testo os modelos grátis e guardo a chave cifrada neste celular.", color = Cores.suave, fontSize = 15.sp, lineHeight = 21.sp)
+                Text("Cole a chave. Eu reconheço o serviço, testo os modelos grátis e guardo a chave cifrada neste celular. A do Tavily, de pesquisa, entra aqui também.", color = Cores.suave, fontSize = 15.sp, lineHeight = 21.sp)
                 Button({ val colada = colar(); if (colada.isNotBlank()) { chave.clearText(); teclado?.hide() }; ligar(colada) }, Modifier.fillMaxWidth().heightIn(min = 50.dp), !verificacao.rodando) { Text("Colar chave copiada") }
                 OutlinedSecureTextField(chave, Modifier.fillMaxWidth(), label = { Text("Chave de API") }, supportingText = { if (chave.text.isNotEmpty()) Text("${chave.text.length} letras", color = Cores.suave) })
                 Button({ teclado?.hide(); ligar(chave.text.toString()); chave.clearText() }, Modifier.fillMaxWidth().heightIn(min = 50.dp), !verificacao.rodando && chave.text.isNotBlank()) { Text("Adicionar e testar") }
@@ -80,7 +80,7 @@ fun TelaModelos(contas: List<Conta>, fixado: String, verificacao: Verificacao, a
                     Text("Testando ${verificacao.nome}: ${verificacao.feitos} de ${verificacao.total}", color = Cores.suave, fontSize = 14.sp)
                 }
                 if (verificacao.texto.isNotEmpty()) Text(verificacao.texto, (if (verificacao.entrou || verificacao.avisar) Modifier else Modifier.alvo(ALVO_ERRO)).semantics { liveRegion = LiveRegionMode.Polite }, if (verificacao.entrou) Cores.branco else Cores.perigo, fontSize = 15.sp, lineHeight = 21.sp)
-                Text("Onde criar uma chave: " + Servico.TODOS.take(4).joinToString { "${it.nome} (${it.pegarEm})" } + ". No Gemini, use um projeto sem cobrança ativada.", color = Cores.suave, fontSize = 13.sp, lineHeight = 18.sp)
+                Text("Onde criar uma chave: " + Servico.TODOS.take(4).joinToString { "${it.nome} (${it.pegarEm})" } + ", Tavily para pesquisas (app.tavily.com). No Gemini, use um projeto sem cobrança ativada.", color = Cores.suave, fontSize = 13.sp, lineHeight = 18.sp)
             }
             noCelular()
             for (conta in contas) key(conta, fixado, verificacao.rodando, verificar, { removendo = conta }, credito, fixar)

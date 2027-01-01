@@ -85,8 +85,11 @@ fun TelaNucleo(app: Kouran, id: Long, nome: String, voltar: () -> Unit) {
     val f = forma ?: Forma()
     fun mudar(nova: Forma) = formas.mudar(id, nova)
     var vivo by remember { mutableStateOf<Vivo?>(null) }; var qual by remember { mutableIntStateOf(0) }
-    var recortar by remember { mutableStateOf(true) }; var ultima by remember { mutableStateOf<Uri?>(null) }; var recado by remember { mutableStateOf("") }; var fazendo by remember { mutableStateOf(false) }
-    fun daImagem(uri: Uri) { ultima = uri; fazendo = true; recado = "Transformando a imagem…"; linha.launch { recado = try { mudar(withContext(Dispatchers.Default) { formas.daImagem(id, uri, recortar, f) }); "Pronto! Ele ficou com o corpo e as cores da imagem." } catch (falha: IOException) { falha.message ?: "Não consegui abrir a imagem." } catch (_: SecurityException) { "O Android não deixou abrir a imagem." } finally { fazendo = false } } }
+    var recortar by remember { mutableStateOf(true) }; var ultima by remember { mutableStateOf<Any?>(null) }; var recado by remember { mutableStateOf("") }; var fazendo by remember { mutableStateOf(false) }
+    fun daImagem(uri: Any) { ultima = uri; fazendo = true; recado = "Transformando a imagem…"; linha.launch { recado = try { mudar(withContext(Dispatchers.Default) { formas.daImagem(id, uri, recortar, f) }); "Pronto! Ele ficou com o corpo e as cores da imagem." } catch (falha: IOException) { falha.message ?: "Não consegui abrir a imagem." } catch (_: SecurityException) { "O Android não deixou abrir a imagem." } finally { fazendo = false } } }
+    var pedindo by remember { mutableStateOf(false) }
+    val dosArquivos = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let(::daImagem) }
+    if (pedindo) PedirTexto("Imagem de um site", "", "Usar", 1, { pedindo = false }) { link -> fazendo = true; recado = "Buscando a imagem…"; linha.launch { try { daImagem(app.internet.imagem(link)) } catch (falha: IOException) { fazendo = false; recado = falha.message?.takeIf { it.length > 20 } ?: "Não consegui abrir este endereço. Confira a internet." } } }
     val escolher = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { it?.let(::daImagem) }
 
     Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding(), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -101,9 +104,10 @@ fun TelaNucleo(app: Kouran, id: Long, nome: String, voltar: () -> Unit) {
                 Ficha(if (id == 0L) "Voltar à singularidade" else "Voltar ao original", false) { mudarPara(app, id) }
             }
             Cartao("A partir de uma imagem") {
-                Text("Escolha a imagem de um núcleo, personagem ou desenho. Ela vira o corpo dele, com as mesmas cores, e ganha movimento. O fundo liso é recortado.", color = Cores.suave, fontSize = 15.sp, lineHeight = 21.sp)
+                Text("Use qualquer imagem: da galeria, dos arquivos ou o link de um site. Ela vira o corpo dele, idêntica, e ganha brilho, profundidade e movimento. Fundo escuro vira luz, fundo liso some e uma foto inteira ganha um portal redondo.", color = Cores.suave, fontSize = 15.sp, lineHeight = 21.sp)
                 Chave("Recortar o fundo", recortar) { recortar = it; ultima?.let(::daImagem) }
                 Button({ escolher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, Modifier.fillMaxWidth().heightIn(min = 50.dp), !fazendo) { Text(if (f.corpo == Corpo.IMAGEM) "Trocar a imagem" else "Escolher imagem") }
+                Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) { Ficha("Dos arquivos", false) { if (!fazendo) dosArquivos.launch(arrayOf("image/*")) }; Ficha("Colar link", false) { if (!fazendo) pedindo = true } }
                 if (recado.isNotEmpty()) Text(recado, color = Cores.lavanda, fontSize = 14.sp)
                 if (f.corpo == Corpo.IMAGEM) {
                     Chave("Desenhar um rosto por cima", f.comRosto) { mudar(f.copy(comRosto = it)) }

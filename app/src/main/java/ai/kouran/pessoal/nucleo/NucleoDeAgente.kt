@@ -1,5 +1,6 @@
 package ai.kouran.pessoal.nucleo
 
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Paint
 import android.graphics.Typeface
@@ -13,6 +14,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.animation.core.withInfiniteAnimationFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -24,6 +26,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -33,6 +36,7 @@ import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -62,7 +66,10 @@ class VivoDeAgente(override val quem: Long) : Vivo {
 fun NucleoDeAgente(forma: Forma, estado: Estado, modifier: Modifier = Modifier, quem: Long = -999, nome: String = "", parado: Boolean = false, aoCriar: (Vivo) -> Unit = {}) {
     val vivo = remember(quem) { VivoDeAgente(quem) }
     val contexto = LocalContext.current
-    val imagem by produceState<ImageBitmap?>(null, forma.imagem, forma.corpo) { value = if (forma.corpo != Corpo.IMAGEM || forma.imagem.isEmpty()) null else withContext(Dispatchers.IO) { BitmapFactory.decodeFile(File(File(contexto.filesDir, "anexos"), forma.imagem).path)?.asImageBitmap() } }
+    // A imagem é reduzida para perto do tamanho em que aparece: nítida, sem pontilhado e sem gastar memória à toa.
+    var lado by remember { mutableStateOf(0) }
+    val imagem by produceState<ImageBitmap?>(null, forma.imagem, forma.corpo, lado) { value = if (lado == 0 || forma.corpo != Corpo.IMAGEM || forma.imagem.isEmpty()) null else withContext(Dispatchers.IO) { BitmapFactory.decodeFile(File(File(contexto.filesDir, "anexos"), forma.imagem).path)?.let { b -> val k = lado / maxOf(b.width, b.height).toFloat(); (if (k >= 1) b else Bitmap.createScaledBitmap(b, (b.width * k).toInt().coerceAtLeast(1), (b.height * k).toInt().coerceAtLeast(1), true)).asImageBitmap() } } }
+    val vidro = remember { Vidro.criar(contexto) }
     val quadro = remember { mutableLongStateOf(0) }
     val agora by rememberUpdatedState(estado)
     DisposableEffect(vivo) { if (!parado) Sinais.entrar(vivo); aoCriar(vivo); onDispose { Sinais.sair(vivo) } }
@@ -73,6 +80,7 @@ fun NucleoDeAgente(forma: Forma, estado: Estado, modifier: Modifier = Modifier, 
         while (true) {
             withInfiniteAnimationFrameNanos { t ->
                 vivo.animacao.mudar(agora); vivo.animacao.agito = forma.energia
+                if (antes != 0L) Vidro.medir((t - antes) / 1e6f)
                 if (!Sinais.parado) { vivo.animacao.passo(if (antes == 0L) .016f else (t - antes) / 1e9f); quadro.longValue = t }
                 antes = t
             }
@@ -80,7 +88,7 @@ fun NucleoDeAgente(forma: Forma, estado: Estado, modifier: Modifier = Modifier, 
         }
     }
     val lapis = remember { Lapis() }
-    Canvas(modifier.semantics { if (nome.isNotEmpty()) contentDescription = nome }) { quadro.longValue; lapis.run { pintar(forma, vivo.animacao, imagem) } }
+    Canvas(modifier.onSizeChanged { s -> lado = minOf(s.width, s.height).let { if (it <= 0) 0 else if (it < 200) 192 else if (it < 420) 384 else if (it < 800) 768 else 1_024 } }.semantics { if (nome.isNotEmpty()) contentDescription = nome }) { quadro.longValue; lapis.run { pintar(forma, vivo.animacao, imagem, vidro) } }
 }
 
 /** As ferramentas de desenho, guardadas para não criar objetos a cada quadro. */
@@ -88,19 +96,22 @@ private class Lapis {
     private val corpo = Path(); private val risco = Path()
     private val pontos = FloatArray(Contorno.PONTOS * 2)
 
-    fun DrawScope.pintar(f: Forma, n: Animacao, imagem: ImageBitmap?) {
+    fun DrawScope.pintar(f: Forma, n: Animacao, imagem: ImageBitmap?, pronto: Vidro?) {
+        val vidro = pronto?.takeIf { Vidro.pode() && drawContext.canvas.nativeCanvas.isHardwareAccelerated }
         val t = n.t; val s = min(size.width, size.height); val r = s * .30f * f.tamanho
         val c1 = Color(f.cor1).perto(n.alerta); val c2 = Color(f.cor2).perto(n.alerta)
         val pulo = if (n.estado == Estado.FELIZ) abs(sin(t * 7)) * r * .30f else 0f
         val treme = if (n.estado == Estado.ERRO) sin(t * 34) * r * .02f else 0f
         val meio = Offset(size.width / 2 + n.lugar[0] * s + treme, size.height / 2 + n.lugar[1] * s * 1.3f + r * .08f - pulo)
         val respira = 1 + .025f * sin(t * 1.7f) + n.pulso * .07f; val achata = if (n.estado == Estado.FELIZ) 1 + .10f * cos(t * 14) else 1 + .015f * cos(t * 1.7f)
-        aura(f, n, meio, r, c1, c2)
+        if (vidro == null) aura(f, n, meio, r, c1, c2)
         // Sombra no chão: dá peso e mostra o pulo.
         drawOval(Color.Black.copy(alpha = .28f - pulo / r * .3f), Offset(meio.x - r * .6f, size.height / 2 + r * 1.28f), Size(r * 1.2f, r * .16f))
         withTransform({ translate(meio.x, meio.y); rotate(n.inclina[0] * 7 + (if (n.estado == Estado.PENSANDO) sin(t * 2) * 6 else 0f) + if (n.desfaz > .02f) n.desfaz * 360 else 0f, Offset.Zero); scale(respira * (2 - achata), respira * achata, Offset.Zero) }) {
+            // A luz vai até a beirada da tela deste núcleo, e nunca passa dela.
+            if (vidro != null) drawIntoCanvas { vidro.pintar(it.nativeCanvas, f, n, r, (s * .5f / r).coerceIn(1.3f, 1.72f), c1, c2, imagem?.asAndroidBitmap(), s > 150) }
             if (f.acessorio == Acessorio.ASAS) asas(n, r, c1, c2)
-            if (f.corpo == Corpo.IMAGEM && imagem != null) foto(imagem, r) else forma(f, n, r, c1, c2)
+            if (vidro == null) if (f.corpo == Corpo.IMAGEM && imagem != null) foto(imagem, r) else forma(f, n, r, c1, c2)
             if (f.corpo != Corpo.IMAGEM || f.comRosto) withTransform({ translate(f.rostoX * r + n.olhar[0] * r * .07f, f.rostoY * r - n.olhar[1] * r * .06f); scale(f.rostoTamanho, f.rostoTamanho, Offset.Zero) }) {
                 if (f.corpo == Corpo.IMAGEM && f.cobrir) drawOval(Brush.radialGradient(listOf(c2, c2, c2.copy(alpha = 0f)), Offset(0f, r * .1f), r * .72f), Offset(-r * .66f, -r * .46f), Size(r * 1.32f, r * 1.12f))
                 rosto(f, n, r)
@@ -160,6 +171,7 @@ private class Lapis {
         fun sobrancelha(lado: Int, o: FloatArray) { val k = o[3]; if (abs(k) < .2f || o[1] < .016f) return; val x = lado * r * .32f; val y = -r * (.16f + (o[1] * 2.6f).coerceAtMost(.26f)) - r * .06f; val d = k * r * .30f; drawLine(cor, Offset(x - lado * r * .15f, y - d), Offset(x + lado * r * .15f, y + d), r * .055f, StrokeCap.Round) }
         fun olho(lado: Int, o: FloatArray) {
             val x = lado * r * .32f; val y = -r * .10f; val w = r * .17f * (o[0] / .088f); val abre = o[1]; val curva = o[2]
+            if (!escuroOuClaro(cor)) drawCircle(Brush.radialGradient(listOf(cor.copy(alpha = .38f), lerp(cor, Color(f.cor1), .6f).copy(alpha = .14f), Color.Transparent), Offset(x, y), w * 2.3f), w * 2.3f, Offset(x, y))
             withTransform({ translate(x, y); rotate(-Math.toDegrees(o[3].toDouble()).toFloat() * lado * -1, Offset.Zero) }) {
                 val coracao = f.olhos == Olhos.CORACAO || e == Expressao.APAIXONADA
                 when {
@@ -192,6 +204,7 @@ private class Lapis {
         boca(f, n, r, cor, escuro)
     }
 
+    private fun escuroOuClaro(c: Color) = c.red + c.green + c.blue < 1.2f
     private fun DrawScope.arco(w: Float, curva: Float, grosso: Float, cor: Color) { risco.rewind(); risco.moveTo(-w, curva * .5f); risco.quadraticTo(0f, -curva * 1.1f, w, curva * .5f); drawPath(risco, cor, style = Stroke(grosso.coerceAtLeast(1f), cap = StrokeCap.Round)) }
     private fun DrawScope.coracao(o: Offset, r: Float, cor: Color) { risco.rewind(); risco.moveTo(o.x, o.y + r * .9f); risco.cubicTo(o.x - r * 1.7f, o.y - r * .2f, o.x - r * .7f, o.y - r * 1.3f, o.x, o.y - r * .35f); risco.cubicTo(o.x + r * .7f, o.y - r * 1.3f, o.x + r * 1.7f, o.y - r * .2f, o.x, o.y + r * .9f); drawPath(risco, cor) }
     private fun DrawScope.estrelaCheia(r: Float, cor: Color, gira: Float) { risco.rewind(); for (i in 0..9) { val a = i * VOLTA / 10 - VOLTA / 4 + gira / 57.3f; val q = if (i % 2 == 0) r else r * .45f; if (i == 0) risco.moveTo(cos(a) * q, sin(a) * q) else risco.lineTo(cos(a) * q, sin(a) * q) }; risco.close(); drawPath(risco, cor) }

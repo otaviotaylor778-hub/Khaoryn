@@ -103,7 +103,7 @@ object Contorno {
             Corpo.ENGRENAGEM -> { val dente = ((cos(onde * VOLTA) + .15f) * (5f - 3.6f * f.macio)).coerceIn(-1f, 1f); 1 - f.recorte * .5f * (1 - dente) }
             Corpo.CUBO -> { val p = 2.2f + (1 - f.macio) * 9; (abs(sin(a)).pow(p) + abs(cos(a)).pow(p)).pow(-1 / p) * .84f }
             Corpo.GOTA -> .74f + .50f * max(0f, cos(a)).pow(12) + .05f * max(0f, cos(a))
-            Corpo.CHAMA -> { val alto = max(0f, cos(a)); .74f + .34f * alto.pow(4) + (sin(a * 5 + t * 5) * .5f + sin(a * 9 - t * 7.3f) * .5f) * .09f * (.25f + alto) }
+            Corpo.CHAMA -> { val b = a + sin(t * 2.6f) * .10f; val alto = max(0f, cos(b)); val longe = abs(b).let { if (it > PI) abs(VOLTA - it) else it }; .74f + .52f * (1 - longe / .80f).coerceAtLeast(0f).pow(1.5f) + .06f * alto + (sin(a * 5 + t * 5) * .5f + sin(a * 9 - t * 7.3f) * .5f) * .05f * (.2f + alto) }
             Corpo.NUVEM -> .80f + .17f * abs(sin(a * n / 2 + .4f))
             Corpo.GATO -> max(.86f, .86f + .40f * max(perto(.62f, .30f), perto(VOLTA - .62f, .30f)))
             Corpo.COELHO -> .74f + .46f * max(perto(.34f, .24f), perto(VOLTA - .34f, .24f)).pow(.45f)

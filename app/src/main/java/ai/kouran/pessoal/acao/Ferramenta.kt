@@ -19,10 +19,22 @@ class Ferramenta(val nome: String, val uso: String, val etapa: String, val confi
 object Ferramentas {
     private val PEDIDO = Regex("\\[{1,2}\\s*usar\\s*:\\s*([\\p{L}_]+)\\s*(?:\\|\\s*(.*?))?\\s*](?:]|\\s*$)", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
 
-    fun pedida(resposta: String): Pair<String, String>? = PEDIDO.find(resposta)?.let { it.groupValues[1].lowercase() to it.groupValues[2].trim().take(12_000) }
+    /** Os nomes que existem. Um modelo que escreve [[pesquisar | x]], sem o "usar", também está pedindo a ferramenta. */
+    @Volatile var nomes: Set<String> = emptySet()
+    private val CURTO = Regex("\\[{1,2}\\s*([\\p{L}_]{4,})\\s*(?:[|:]\\s*(.*?))?\\s*](?:]|\\s*$)", RegexOption.DOT_MATCHES_ALL)
+    private val SEM_COLCHETE = Regex("(?m)^\\s*`{0,3}usar\\s*:\\s*([\\p{L}_]+)\\s*(?:\\|\\s*(.*?))?`{0,3}\\s*$", RegexOption.IGNORE_CASE)
+    private val JSON = Regex("\\{\\s*\"(?:name|tool|function)\"\\s*:\\s*\"([\\w]+)\"\\s*,\\s*\"(?:arguments|parameters|input)\"\\s*:\\s*(\\{.*?\\}|\".*?\")\\s*\\}", RegexOption.DOT_MATCHES_ALL)
+
+    fun pedida(resposta: String): Pair<String, String>? {
+        PEDIDO.find(resposta)?.let { return it.groupValues[1].lowercase() to it.groupValues[2].trim().take(12_000) }
+        CURTO.findAll(resposta).firstOrNull { it.groupValues[1].lowercase() in nomes }?.let { return it.groupValues[1].lowercase() to it.groupValues[2].trim().take(12_000) }
+        SEM_COLCHETE.find(resposta)?.takeIf { it.groupValues[1].lowercase() in nomes }?.let { return it.groupValues[1].lowercase() to it.groupValues[2].trim().take(12_000) }
+        JSON.find(resposta)?.takeIf { it.groupValues[1].lowercase() in nomes }?.let { m -> return m.groupValues[1].lowercase() to Regex(":\\s*\"((?:[^\"\\\\]|\\\\.)*)\"").findAll(m.groupValues[2].let { if (it.startsWith("{")) it else ":$it" }).joinToString(" | ") { it.groupValues[1].replace("\\n", "\n").replace("\\\"", "\"") }.take(12_000) }
+        return null
+    }
 
     /** Um pedido que sobrou no fim não é resposta. */
-    fun semPedido(t: String) = PEDIDO.replace(t, "").trim()
+    fun semPedido(t: String): String { var r = PEDIDO.replace(t, ""); r = CURTO.replace(r) { if (it.groupValues[1].lowercase() in nomes) "" else it.value }; r = SEM_COLCHETE.replace(r) { if (it.groupValues[1].lowercase() in nomes) "" else it.value }; return JSON.replace(r) { if (it.groupValues[1].lowercase() in nomes) "" else it.value }.trim() }
 
     fun explicar(quais: List<Ferramenta>) = if (quais.isEmpty()) "" else "Ferramentas do app. Quando uma delas for necessária, responda SÓ com a linha [[usar: nome | dados]], sem mais nada, e espere o resultado. " +
         "Use uma por vez, só quando o pedido precisar. Um pedido com vários passos usa várias, uma depois da outra, até terminar. Nunca diga que fez algo sem o resultado confirmar, e não peça permissão em texto: o app pergunta quando precisa.\n" + quais.joinToString("\n") { "- ${it.nome}: ${it.uso}" }

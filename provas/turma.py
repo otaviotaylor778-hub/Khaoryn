@@ -53,6 +53,17 @@ a.achar("Planejador e Professor"); a.foto("1-dois-agentes")
 antes = perguntar("professor explica fracao"); p = esperar(1, antes); assert len(p) == 1 and "agente “Professor”" in sistema(p[0]), [sistema(x)[:80] for x in p]
 antes = perguntar("o que voces acham disso"); p = esperar(3, antes, 120); a.achar("Planejador e Professor"); assert len(p) == 3 and "agente “" not in sistema(p[2]), len(p); a.foto("2-todos-falam")
 antes = perguntar("pode sair professor"); esperar(1, antes); assert a.tem("Planejador · Automático"); a.foto("3-saiu-um")
+# Com o nome escrito errado também sai, e quem responde é o Khaoryn.
+antes = perguntar("sai daqui planejdor"); p = esperar(1, antes); assert "Você é o Khaoryn" in sistema(p[0]) and "Planejador acabou de sair" in sistema(p[0]), sistema(p[0])[-600:]; assert not a.tem("Planejador · Automático"); a.foto("3a-saiu-com-erro")
+
+# Pesquisa: várias buscas, leitura do conteúdo e relatório na conversa, sem lista de links.
+a.tocar("Nova conversa"); time.sleep(2); antes = perguntar("pesquise sobre pedidos para video"); p = esperar(2, antes, 90); assert len(s.buscas) >= 3, s.buscas
+assert "escreva agora o relatório completo" in sistema(p[-1]) and "a luz e o movimento" in sistema(p[-1]) and "cookies" not in sistema(p[-1]), sistema(p[-1])[-900:]; a.achar("páginas"); a.foto("3c-relatorio")
+# O modelo que esquece o "usar" continua sendo entendido, e o pedido dele nunca aparece como resposta.
+modo["respostas"] = {"como faz pao caseiro": "[[pesquisar | pao caseiro]]"}; n = len(s.buscas); antes = perguntar("como faz pao caseiro"); p = esperar(2, antes, 60); assert len(s.buscas) > n and not any("[[" in (x.get("text") or "") for x in a.tela())
+# "Gere esse gato" continua o desenho que já estava na conversa.
+modo["respostas"] = {}; a.tocar("Nova conversa"); time.sleep(2); n = len(s.desenhos); antes = perguntar("gere uma imagem de um gato laranja de armadura"); esperar(1, antes); antes = perguntar("gere esse gato de novo"); p = esperar(1, antes); time.sleep(6)
+assert len(s.desenhos) >= n + 2 and "gato laranja de armadura" in str(p[0]["messages"]), (len(s.desenhos), str(p[0])[:600]); a.foto("3d-gato")
 
 # Sem dizer o nome: a inteligência escolhe o agente, e ele já responde.
 a.tocar("Nova conversa"); time.sleep(2); modo["respostas"] = {"preciso de alguem que entenda de texto": "[[usar: chamar_agente | escritr]]"}

@@ -7,7 +7,9 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.runInterruptible
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
+import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Request
 import org.json.JSONException
 import org.json.JSONObject
@@ -20,7 +22,7 @@ data class Achados(val texto: String, val fontes: List<Anexo>)
 class Internet(
     private val pesquisador: suspend (String) -> Achados?,
     private val clima: String = "https://api.open-meteo.com", private val lugares: String = "https://geocoding-api.open-meteo.com", private val noticias: String = "https://news.google.com",
-    private val enciclopedia: String = "https://pt.wikipedia.org", private val moedas: String = "https://economia.awesomeapi.com.br", base: OkHttpClient = Cliente.padrao,
+    private val enciclopedia: String = "https://pt.wikipedia.org", private val moedas: String = "https://economia.awesomeapi.com.br", private val busca: String = "https://api.tavily.com", private val chaveDeBusca: () -> String = { "" }, base: OkHttpClient = Cliente.padrao,
 ) {
     private val rede = base.newBuilder().callTimeout(15, TimeUnit.SECONDS).build()
 
@@ -45,7 +47,48 @@ class Internet(
         val prontos = juntar(tarefas.map { t -> async { tentar { t() } } }.map { it.await() })
         if (prontos != null) return@coroutineScope prontos
         val busca = limpar(pergunta)
-        tentar { pesquisador(busca) } ?: juntar(listOf(async { tentar { manchetes(busca) } }, async { tentar { verbete(busca) } }).map { it.await() })
+        buscar(listOf(busca), 5, 9_000) ?: tentar { pesquisador(busca) } ?: juntar(listOf(async { tentar { manchetes(busca) } }, async { tentar { verbete(busca) } }).map { it.await() })
+    }
+
+    /**
+     * Lê vários sites de uma vez e traz só os trechos que respondem. Com a chave do Tavily vale a cota do dono; sem ela, o modo aberto dele,
+     * que é mais limitado. Null quando nada veio.
+     */
+    suspend fun buscar(consultas: List<String>, porConsulta: Int = 6, total: Int = 24_000): Achados? = coroutineScope {
+        val paginas = consultas.distinct().take(4).map { c -> async { tentar { tavily(c, porConsulta) }.orEmpty() } }.flatMap { it.await() }.distinctBy { it.onde.substringBefore('#').trimEnd('/') }.sortedByDescending { it.nota }.take(10)
+        if (paginas.isEmpty()) return@coroutineScope null
+        val palavras = consultas.flatMap { Leitura.palavras(it) }.toSet(); val cada = (total / paginas.size).coerceIn(900, 5_000)
+        Achados(paginas.joinToString("\n\n") { "[${it.titulo}] (${it.onde})\n${Leitura.melhor(it.texto, palavras, cada)}" }, paginas.map { Anexo(Tipo.FONTE, it.titulo.take(120), it.onde) })
+    }
+
+    private class Pagina(val titulo: String, val onde: String, val texto: String, val nota: Double)
+    private suspend fun tavily(consulta: String, quantos: Int): List<Pagina> {
+        val r = JSONObject(mandar("$busca/search", chaveDeBusca(), JSONObject().put("query", consulta.take(380)).put("search_depth", "basic").put("max_results", quantos).put("include_raw_content", true).put("include_answer", false)))
+        val l = r.optJSONArray("results") ?: return emptyList()
+        return (0 until l.length()).mapNotNull { l.optJSONObject(it) }.filter { it.optString("url").startsWith("http") }.map { p -> val cheio = if (p.isNull("raw_content")) "" else p.optString("raw_content"); Pagina(p.optString("title").ifBlank { p.optString("url") }, p.optString("url"), p.optString("content") + "\n\n" + cheio.take(60_000), p.optDouble("score", .0)) }
+    }
+    private suspend fun mandar(url: String, chave: String, corpo: JSONObject): String = runInterruptible(Dispatchers.IO) {
+        val p = Request.Builder().url(url).post(corpo.toString().toRequestBody("application/json".toMediaType())).also { if (chave.isEmpty()) it.header("X-Tavily-Access-Mode", "keyless") else it.header("Authorization", "Bearer $chave") }.build()
+        rede.newBuilder().callTimeout(30, TimeUnit.SECONDS).readTimeout(28, TimeUnit.SECONDS).build().newCall(p).execute().use { r -> if (!r.isSuccessful) throw IOException("HTTP ${r.code}"); r.body?.string().orEmpty() }
+    }
+    /** A imagem de um endereço. Se for uma página, a imagem principal dela. */
+    suspend fun imagem(link: String): ByteArray = runInterruptible(Dispatchers.IO) {
+        fun baixar(url: String, pagina: Boolean): ByteArray {
+            val p = try { Request.Builder().url(url).header("User-Agent", "Mozilla/5.0 (Android) Khaoryn").header("Accept", "image/*,text/html;q=0.8").build() } catch (_: IllegalArgumentException) { throw IOException("Este endereço não parece certo.") }
+            return rede.newBuilder().callTimeout(30, TimeUnit.SECONDS).build().newCall(p).execute().use { r ->
+                if (!r.isSuccessful) throw IOException("O site não entregou a imagem (erro ${r.code}). Salve a imagem no celular e escolha pela galeria.")
+                val corpo = r.body ?: throw IOException("O site não mandou nada."); val bytes = corpo.byteStream().readNBytes(20_000_000)
+                if (!corpo.contentType().toString().startsWith("text/html")) return@use bytes
+                val achada = if (!pagina) null else Regex("<meta[^>]+(?:og:image|twitter:image)[^>]*>", RegexOption.IGNORE_CASE).findAll(String(bytes)).firstNotNullOfOrNull { Regex("content=[\"']([^\"']+)", RegexOption.IGNORE_CASE).find(it.value)?.groupValues?.get(1) }
+                baixar(r.request.url.resolve(achada?.replace("&amp;", "&") ?: throw IOException("Não achei uma imagem neste endereço. Abra a imagem sozinha no navegador e copie o link dela."))?.toString().orEmpty(), false)
+            }
+        }
+        baixar(link.trim().let { if ("://" in it) it else "https://$it" }, true)
+    }
+
+    /** Confere uma chave nova com uma busca de verdade. Devolve o problema, ou null quando ela serve. */
+    suspend fun conferirChave(chave: String): String? = try { mandar("$busca/search", chave, JSONObject().put("query", "previsão do tempo").put("search_depth", "basic").put("max_results", 1)); null } catch (falha: IOException) {
+        when (falha.message) { "HTTP 401", "HTTP 403" -> "O Tavily recusou a chave. Copie de novo em app.tavily.com."; "HTTP 429", "HTTP 432", "HTTP 433" -> null; else -> "Não consegui falar com o Tavily agora. Confira a internet e tente de novo." }
     }
 
     private fun juntar(partes: List<Achados?>) = partes.filterNotNull().takeIf { it.isNotEmpty() }?.let { p -> Achados(p.joinToString("\n\n") { it.texto }, p.flatMap { it.fontes }) }
@@ -103,6 +146,9 @@ class Internet(
         private val PEDIDO = Regex("\\b(?:pesquis[ea]r?|procur[ea]r?|busc(?:a|ar|que))\\b.{0,40}\\b(?:internet|web|google|online|not[ií]cias?)\\b|^\\s*pesquis[ea]\\b|\\bna internet\\b", RegexOption.IGNORE_CASE)
         private val ATUAL = Regex("\\b(?:not[ií]cias?|[uú]ltimas novidades|manchetes?|quem ganhou|quanto (?:foi|ficou) o jogo|resultado do jogo|placar|que aconteceu (?:hoje|ontem)|(?:atual|atualmente|neste momento|essa semana|esta semana)|lan[cç]amentos?|pre[cç]o d[aeo]s?|quem [eé] o (?:presidente|governador|prefeito|t[eé]cnico))\\b", RegexOption.IGNORE_CASE)
 
+        private val FUNDO = Regex("\\b(?:pesquis\\w*|investig\\w*|relat[oó]rio|levantamento|estud[ae] sobre|descubr\\w*|tudo sobre|a fundo)\\b", RegexOption.IGNORE_CASE)
+        /** Pede um estudo de verdade, e não um dado rápido como o tempo ou o dólar. */
+        fun querRelatorio(pergunta: String) = links(pergunta).isEmpty() && FUNDO.containsMatchIn(ai.kouran.pessoal.conversa.Entender.consertar(pergunta)) && !CLIMA.containsMatchIn(pergunta) && !MOEDA.containsMatchIn(pergunta)
         fun links(texto: String) = LINK.findAll(texto).map { it.value.trimEnd('.', ',', ';', '!', '?') }.distinct().toList()
         fun precisa(pergunta: String) = links(pergunta).isNotEmpty() || listOf(CLIMA, MOEDA, PEDIDO, ATUAL).any { it.containsMatchIn(pergunta) || it.containsMatchIn(ai.kouran.pessoal.conversa.Entender.consertar(pergunta)) }
         fun limpar(pergunta: String) = pergunta.replace(Regex("^\\s*(?:${ai.kouran.pessoal.Chamado.NOME}[,:]?\\s*)?(?:por favor,?\\s*)?(?:pesquis[ea]|procur[ea]|busque)\\s*(?:na (?:internet|web)|no google|online)?\\s*(?:sobre|por|:)?\\s*", RegexOption.IGNORE_CASE), "").trim().take(300).ifEmpty { pergunta.take(300) }

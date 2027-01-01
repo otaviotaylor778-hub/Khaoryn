@@ -260,8 +260,10 @@ private fun Resposta(m: Mensagem, ultima: Boolean, lendo: Boolean, acoes: AcoesD
         Row { BotaoSolto(Icones.baixar, "Salvar na galeria") { acoes.imagem.salvar(a) }; BotaoSolto(Icones.compartilhar, "Compartilhar imagem") { acoes.imagem.compartilhar(a) } }
     }
     m.anexos.filter { it.tipo == Tipo.FONTE }.takeIf { it.isNotEmpty() }?.let { fontes ->
-        Text("Fontes", color = Cores.suave, fontSize = 13.sp)
-        fontes.forEach { f -> Text(f.nome, Modifier.clickable(role = Role.Button) { acoes.imagem.abrirLink(f.onde) }.padding(vertical = 5.dp), Cores.lavanda, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, textDecoration = TextDecoration.Underline) }
+        // O conteúdo já está na resposta. Quem quiser conferir abre a lista.
+        var abertas by remember(m.id) { mutableStateOf(false) }
+        Row(Modifier.clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button) { abertas = !abertas }.padding(vertical = 8.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) { Icon(Icones.globo, null, Modifier.size(15.dp), Cores.suave); Text("Li ${fontes.size} ${if (fontes.size == 1) "página" else "páginas"}", color = Cores.suave, fontSize = 13.sp); Icon(if (abertas) Icones.abaixo else Icones.seta, null, Modifier.size(13.dp), Cores.suave) }
+        if (abertas) fontes.forEach { f -> Text(f.nome, Modifier.clickable(role = Role.Button) { acoes.imagem.abrirLink(f.onde) }.padding(vertical = 5.dp), Cores.lavanda, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, textDecoration = TextDecoration.Underline) }
     }
     if (!m.inteira) Text("Resposta incompleta", color = Cores.suave, fontSize = 13.sp)
     Row(verticalAlignment = Alignment.CenterVertically) {
