@@ -150,6 +150,8 @@ def escrever(texto, campo=None):
 def foto(nome):
     if nome.startswith("falha"):  # por que o app saiu da tela
         print(adb("logcat", "-d", "-b", "crash", ok=False)[-3500:]); print("\n".join(l for l in adb("logcat", "-d", "-b", "events", ok=False).splitlines() if re.search(r"am_(proc_died|kill|crash|anr|low_memory)|wm_finish|wm_destroy|wm_create", l) and "kouran" in l)[-2500:])
+        for caixa in adb("shell", "dumpsys", "dropbox", "--print", "data_app_anr", ok=False).split("========================================")[-2:]:  # onde a linha principal estava presa
+            i = caixa.find('"main" prio'); print("PRESO: " + caixa[:600] + (caixa[i:i + 4500] if i > 0 else "sem pilha"))
     with open(f"{FOTOS}/{nome}.png", "wb") as f: f.write(subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True).stdout)
 
 
