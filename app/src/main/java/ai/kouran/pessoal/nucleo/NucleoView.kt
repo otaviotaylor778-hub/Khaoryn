@@ -113,6 +113,7 @@ class NucleoView(contexto: Context, private val compacto: Boolean) : TextureView
             check(E.eglMakeCurrent(monitor, tela, tela, ambiente)) { "OpenGL não abriu" }
             semPlaca = GLES30.glGetString(GLES30.GL_RENDERER).orEmpty().contains(Regex("swiftshader|llvmpipe|softpipe", RegexOption.IGNORE_CASE))
             if (semPlaca) Sinais.lento = true
+            Sinais.medido = true
             pintor = Pintor(context, if (compacto) 0 else 2)
         }
 

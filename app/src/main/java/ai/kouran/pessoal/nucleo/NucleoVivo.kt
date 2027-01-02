@@ -31,6 +31,8 @@ object Sinais {
     @Volatile var agito = 1f
     /** Sem placa gráfica, que só acontece no Android emulado, nada passeia. */
     @Volatile var lento = false
+    /** O primeiro núcleo já abriu e disse se há placa gráfica. */
+    @Volatile var medido = false
     /** O último volume ouvido e a última abertura da boca, para quem desenha o som de outro jeito. */
     @Volatile var volume = 0f
         private set

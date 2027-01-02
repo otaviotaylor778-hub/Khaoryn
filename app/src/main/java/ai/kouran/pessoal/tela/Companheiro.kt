@@ -169,7 +169,12 @@ private class Mao {
 fun Turma(app: Kouran, tela: Tela, humor: Estado, naConversa: Boolean, lendoAntigas: Boolean, agito: Float, corpo: androidx.compose.ui.unit.Dp = 112.dp) {
     val todos by app.cerebro.ajudantes.collectAsState()
     // Ao abrir em uma conversa com agentes, o texto vem primeiro: cada corpo de agente custa à placa gráfica montar.
-    var pronto by remember { mutableStateOf(false) }; LaunchedEffect(Unit) { kotlinx.coroutines.delay(700); pronto = true }
+    var pronto by remember { mutableStateOf(false) }; LaunchedEffect(Unit) {
+        delay(700)
+        // Com o app recém-aberto, espera o primeiro núcleo dizer se há placa gráfica. Sem ela, que só acontece no Android emulado, os agentes vêm bem depois.
+        if (android.os.SystemClock.elapsedRealtime() - android.os.Process.getStartElapsedRealtime() < 30_000) { var vezes = 0; while (!ai.kouran.pessoal.nucleo.Sinais.medido && vezes++ < 60) delay(50); if (ai.kouran.pessoal.nucleo.Sinais.lento) delay(12_000) }
+        pronto = true
+    }
     val la = if (naConversa && pronto) tela.presentes.mapNotNull { id -> todos.firstOrNull { it.id == id } } else emptyList()
     val n = la.size + 1; val lado = (corpo / (1 + .20f * (n - 1))).coerceAtLeast(50.dp)
     fun estado(de: Long) = if (tela.vez == de || de == 0L && la.isEmpty()) humor else if (humor == Estado.OUVINDO || humor == Estado.DIGITANDO || humor == Estado.FELIZ) humor else Estado.REPOUSO
