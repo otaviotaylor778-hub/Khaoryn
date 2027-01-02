@@ -121,4 +121,10 @@ modo["ouvido"] = "Caorin, fique igual aquele tracinho do game turbo no canto da 
 modo["ouvido"] = "Caorin"; dizer("pedido"); a.achar("Mensagem na janela", espera=40, rolar=False, exato=True)
 modo["ouvido"] = "já chega"; time.sleep(6); dizer("chega"); time.sleep(14); a.foto("15-ja-chega"); assert not a.tem("Mensagem na janela"), "já chega deveria fechar a janela"
 assert "fora.Escuta" in a.adb("shell", "dumpsys", "activity", "services", a.APP), "a escuta continua depois do já chega"
+# Chegou mensagem com ele por perto: conta quem foi e o quê, e o dono resolve falando do jeito dele.
+a.adb("shell", "cmd", "notification", "allow_listener", f"{a.APP}/ai.kouran.pessoal.fora.Carteiro"); time.sleep(4); modo["ouvido"] = "deixa pra la essa dela"; modo["respostas"] = {"deixa pra la essa dela": "[[usar: tratar_notificacao | Ana Paula | ignorar]]", "Resultado de tratar_notificacao": "Deixei quieto."}
+a.adb("shell", "cmd notification post -S messaging --conversation 'Ana Paula' --message 'Ana Paula:vamos sair hoje' aviso texto"); a.achar("vamos sair hoje", espera=40, rolar=False); a.foto("16-contou"); dizer("outra")
+fim = time.time() + 60
+while time.time() < fim and not resultado("tratar_notificacao"): time.sleep(2)
+assert "Ignorei a mensagem de Ana Paula" in resultado("tratar_notificacao"), resultado("tratar_notificacao"); a.foto("17-ignorou")
 print("::notice title=Prova das mãos::Chave com aviso, agente pela conversa, habilidade pelo chat, WhatsApp enviado e lido, próximo vídeo, conversa cheia conversa nova na volta, cores, voz ensinada, chamado pelo nome e já chega.")
