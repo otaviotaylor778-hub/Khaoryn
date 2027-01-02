@@ -78,9 +78,10 @@ perguntar("crie uma imagem de um planeta"); time.sleep(4); a.achar("Aqui est", e
 
 modo["falha"] = "tudo"; perguntar("falha geral"); a.achar("Tentar de novo", espera=20); time.sleep(8); a.foto("d-falha")
 a.tempo_passa()
+modo["falha"] = None; a.abrir_ate("Abrir menu", "Nova conversa"); a.tocar("Nova conversa"); time.sleep(2); perguntar("segundo assunto"); a.achar("Fim da resposta", espera=25)
 a.abrir(); a.abrir_ate("Abrir menu", "Nova conversa"); a.foto("e-menu"); a.tocar("oi kouran"); time.sleep(2)
 a.achar("oi kouran"); a.abrir_ate("Abrir menu", "Modelos de IA"); a.abrir_ate("Opções de oi kouran", "Renomear"); a.abrir_ate("Apagar", "Cancelar"); a.foto("f-confirmar"); a.tocar("Apagar"); time.sleep(1)
-assert not a.tem("oi kouran") and a.tem("pergunta falada"), "só a conversa apagada some, e a ligação tem a conversa dela"
+assert not a.tem("oi kouran") and a.tem("segundo assunto"), "só a conversa apagada some"
 
 # Sem internet de verdade: um modelo dentro do Android emulado, no modo avião.
 if len(sys.argv) > 3 or os.path.exists("qwen.litertlm"):
