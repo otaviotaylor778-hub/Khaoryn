@@ -152,7 +152,7 @@ class Escuta : Service() {
                         while (partes.size > if (conferindo) 50 * 30 else 150) partes.removeFirst()
                         // Depois de uma resposta, dá para continuar sem repetir o nome, mas só com a janela ali, à vista.
                         if (conversarAte > 0 && !conferindo && !app.cerebro.tela.value.ocupado && app.voz.falante.falando.value == 0L) {
-                            if (SystemClock.elapsedRealtime() < conversarAte && (NucleoFlutuante.chamadaPelaVoz || NucleoFlutuante.janelaAberta || com != 0L && com in naTela)) { partes.clear(); pedir(12_000); voltas = 1; agora.value = Ouvindo.CONVERSANDO }
+                            if (SystemClock.elapsedRealtime() < conversarAte && (NucleoFlutuante.chamadaPelaVoz || NucleoFlutuante.janelaAberta || com != 0L && com in naTela)) { partes.clear(); emendas = 0; pedir(12_000); voltas = 1; agora.value = Ouvindo.CONVERSANDO }
                             conversarAte = 0
                         }
                     }
@@ -239,7 +239,7 @@ class Escuta : Service() {
             val inteiro = (antes ?: ShortArray(0)) + som; val acabou = som.isEmpty(); antes = null
             val (dito, outra) = textoBom(inteiro)
             // Só o chamado de novo, como "vênia": não é assunto. Continua esperando o pedido.
-            if (Atender.soChamou(dito)) { if (continua || ++emendas > 2) NucleoFlutuante.descansar() else abrirOuvido = 10_000; return }
+            if (Atender.soChamou(dito)) { if (continua && !Atender.citou(dito) || ++emendas > 2) NucleoFlutuante.descansar() else abrirOuvido = 10_000; return }
             if (!acabou && emendas < 3 && Atender.incompleto(dito)) { emendas++; antes = inteiro; abrirOuvido = 4_000; return }
             // Conversa solta perto do celular, logo depois de uma resposta, não é pedido.
             if (dito.isEmpty() || Atender.solto(dito) || continua && Atender.citou(dito) && Atender.julgar(dito) == Atender.Chama.NAO) { NucleoFlutuante.descansar(); return }
