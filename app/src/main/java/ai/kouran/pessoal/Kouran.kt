@@ -39,7 +39,11 @@ class Kouran : Application() {
     val gaveta by lazy { Gaveta(this) }
     val internet by lazy { if (BuildConfig.SERVIDOR_DE_PROVA.isEmpty()) Internet(modelos::pesquisar, chaveDeBusca = { modelos.busca.value }) else BuildConfig.SERVIDOR_DE_PROVA.let { Internet(modelos::pesquisar, it, it, it, it, it, it, { modelos.busca.value }) } }
     private val desenhista by lazy { if (BuildConfig.SERVIDOR_DE_PROVA.isEmpty()) Desenhista() else Desenhista(BuildConfig.SERVIDOR_DE_PROVA, passo = 1_000, classico = BuildConfig.SERVIDOR_DE_PROVA + "/prompt", comChave = BuildConfig.SERVIDOR_DE_PROVA + "/image") }
-    val cerebro: Cerebro by lazy { Cerebro(banco, modelos, gaveta, internet, desenhista, Celular(this) { agenda }.ferramentas + Olho.ferramentas(this) + ai.kouran.pessoal.fora.Carteiro.ferramentas(this), { formas.jeito(it) }) { Sobre(guardado.nome, listOf(guardado.personalidade.texto(), guardado.jeito).filter { it.isNotBlank() }.joinToString(" "), guardado.memoria, direto = guardado.direto, afundo = guardado.afundo) } }
+    /** O nome salvo de quem o dono chamou por apelido, pelo que ele já explicou. */
+    fun contato(quem: String) = ai.kouran.pessoal.acao.Apelidos.de(quem, guardado.apelidos, cerebro.lembrancas.value.map { it.texto })
+    /** O dono disse para quem é, pelo nome ou pelo apelido. */
+    fun mandouPara(pedido: String, quem: String): Boolean = ai.kouran.pessoal.fora.RegrasDoOlho.mandouPara(pedido, quem) || ai.kouran.pessoal.fora.RegrasDoOlho.mandou(pedido) && ai.kouran.pessoal.acao.Celular.simples(pedido).split(Regex("\\s+")).let { p -> (1..3).any { n -> p.windowed(n).any { j -> val d = j.joinToString(" "); d.length > 2 && contato(d).let { it != d && ai.kouran.pessoal.acao.Celular.simples(it) == ai.kouran.pessoal.acao.Celular.simples(contato(quem)) } } } }
+    val cerebro: Cerebro by lazy { Cerebro(banco, modelos, gaveta, internet, desenhista, Celular(this) { agenda }.ferramentas + Olho.ferramentas(this) + ai.kouran.pessoal.fora.Carteiro.ferramentas(this) + ai.kouran.pessoal.fora.Eu.ferramentas(this), { formas.jeito(it) }) { Sobre(guardado.nome, listOf(guardado.personalidade.texto(), guardado.jeito).filter { it.isNotBlank() }.joinToString(" "), guardado.memoria, direto = guardado.direto, afundo = guardado.afundo) } }
     val falante by lazy { Falante(this, { guardado.voz }, { guardado.velocidade }, vozes) }
     val voz by lazy { Voz(this, cerebro, modelos, falante) { guardado.leitura } }
     val chamada by lazy { Chamada(this, cerebro, modelos, falante) }

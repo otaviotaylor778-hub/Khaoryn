@@ -50,7 +50,7 @@ class Zap(private val olho: Olho) {
         val certo = when (achado) {
             is RegrasDoOlho.Achado.Um -> achado.nome
             is RegrasDoOlho.Achado.Varios -> return "Achei mais de uma conversa: ${achado.nomes.joinToString(", ")}. Pergunte ao dono qual é."
-            RegrasDoOlho.Achado.Nenhum -> return if (parecido != null) "Não achei “$quem”, mas há uma conversa com “$parecido”. Pergunte ao dono se é essa pessoa antes de mandar." else "Não achei “$quem” no WhatsApp. Peça ao dono o nome como está salvo."
+            RegrasDoOlho.Achado.Nenhum -> return if (parecido != null) "Não achei “$quem”, mas há uma conversa com “$parecido”. Pergunte ao dono se é essa pessoa antes de mandar." else "Não achei “$quem” no WhatsApp. Veja se pelas suas lembranças ou por esta conversa dá para saber quem é; senão, pergunte ao dono como a pessoa está salva. Quando souber, guarde com a ferramenta apelido e mande."
         }
         olho.tocarEm(pessoas().firstOrNull { escrito(it) == certo } ?: return "A lista mudou antes de eu tocar. Tente de novo.")
         olho.esperar(6_000) { caixa() } ?: return "A conversa com $certo não abriu, ou não aceita mensagens."

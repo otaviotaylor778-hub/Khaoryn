@@ -92,10 +92,28 @@ class Guardado(contexto: Context) {
     var ouvidoFino
         get() = dados.getFloat("ouvidoFino2", 0f)
         set(v) = dados.edit { putFloat("ouvidoFino2", v) }
-    /** Abrir a janela e contar quando uma pessoa manda mensagem. Nasce desligado. */
+    /** Contar quando uma pessoa manda mensagem. Só acontece com ele por perto e com as notificações liberadas no Android. */
     var contar
-        get() = dados.getBoolean("contar", false)
+        get() = dados.getBoolean("contar", true)
         set(sim) = dados.edit { putBoolean("contar", sim) }
+    /** Fora do app ele é a bolinha ou o tracinho da beirada, como o do Game Turbo. */
+    var tracinho
+        get() = dados.getBoolean("tracinho", false)
+        set(sim) = dados.edit { putBoolean("tracinho", sim) }
+    var tracoY
+        get() = dados.getInt("tracoY", -1)
+        set(v) = dados.edit { putInt("tracoY", v) }
+    var tracoNaEsquerda
+        get() = dados.getBoolean("tracoNaEsquerda", false)
+        set(sim) = dados.edit { putBoolean("tracoNaEsquerda", sim) }
+    /** Com a tela apagada o microfone fecha: é o que mais poupa bateria. */
+    var ouvirApagada
+        get() = dados.getBoolean("ouvirApagada", false)
+        set(sim) = dados.edit { putBoolean("ouvirApagada", sim) }
+    /** "hamster" é "Mestre Splinter": como o dono chama cada contato. */
+    var apelidos
+        get() = ai.kouran.pessoal.acao.Apelidos.ler(dados.getString("apelidos", "").orEmpty())
+        set(m) = dados.edit { putString("apelidos", ai.kouran.pessoal.acao.Apelidos.escrever(m)) }
     var flutuanteX
         get() = dados.getInt("flutuanteX", 0)
         set(v) = dados.edit { putInt("flutuanteX", v) }

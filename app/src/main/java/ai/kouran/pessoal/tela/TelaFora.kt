@@ -70,6 +70,11 @@ fun TelaFora(guardado: Guardado, ensinar: () -> Unit, voltar: () -> Unit) {
                     }, Modifier.semantics { contentDescription = "Núcleo flutuante" })
                 }
                 Text("Uma bolinha por cima dos outros apps. Toque para abrir a janela livre, que você move e estica. Segure para ver as opções: tamanho, esconder e aparecer só quando chamar.", color = Cores.suave, fontSize = 15.sp, lineHeight = 21.sp)
+                var traco by remember { mutableStateOf(guardado.tracinho) }
+                if (flutua) Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) { Text("Ser um tracinho na beirada", color = Cores.branco, fontSize = 16.sp); Text("Como o do Game Turbo: puxe para dentro e a janela abre. Também dá para pedir em conversa: “vire um tracinho”, “volte a ser o núcleo”.", color = Cores.suave, fontSize = 14.sp, lineHeight = 19.sp) }
+                    Switch(traco, { traco = it; guardado.tracinho = it; NucleoFlutuante.ligar(contexto) }, Modifier.semantics { contentDescription = "Ser um tracinho na beirada" })
+                }
                 if (flutua && !podeFlutuar) Text("Falta permitir “Aparecer sobre outros apps” nos ajustes do Android.", color = Cores.perigo, fontSize = 14.sp)
             }
             Cartao {
@@ -81,20 +86,32 @@ fun TelaFora(guardado: Guardado, ensinar: () -> Unit, voltar: () -> Unit) {
                     Text("Atender quando eu disser “Khaoryn”", Modifier.weight(1f), Cores.branco, fontSize = 18.sp, lineHeight = 23.sp)
                     Switch(escuta && sabe, { sim -> if (sim && !sabe) { guardado.escuta = true; aprender() } else { escuta = sim; guardado.escuta = sim; if (sim) Escuta.ligar(contexto) else Escuta.desligar(contexto) } }, Modifier.semantics { contentDescription = "Ativação por voz" })
                 }
-                Text("Com qualquer app aberto, diga “Khaoryn, analise isso pra mim” ou “venha, Khaoryn”. Ele vibra quando ouve você. Diga “já chega” e ele some, mas continua esperando.", color = Cores.suave, fontSize = 15.sp, lineHeight = 21.sp)
+                Text("Com qualquer app aberto, diga “Khaoryn, analise isso pra mim” ou “venha, Khaoryn”. Antes de aparecer, ele confere se o nome foi dito mesmo e se era com ele: falar dele para um amigo não chama. Diga “já chega” e ele some, mas continua esperando.", color = Cores.suave, fontSize = 15.sp, lineHeight = 21.sp)
                 if (escuta && sabe) Text(if (ouvindo == Ouvindo.DESLIGADA) "Esperando o microfone ficar livre." else "Escutando agora.", color = Cores.lavanda, fontSize = 14.sp)
                 if (escuta && sabe && !podeFlutuar) Text("Para a janela aparecer, falta permitir “Aparecer sobre outros apps”: ligue o núcleo flutuante acima.", color = Cores.perigo, fontSize = 14.sp, lineHeight = 19.sp)
                 if (Escuta.ensinoAntigo(contexto)) Text("O nome mudou e o meu ouvido é novo: ensine a sua voz mais uma vez para eu voltar a atender.", color = Cores.violeta, fontSize = 15.sp, lineHeight = 21.sp)
                 val ultima by Escuta.ultima.collectAsState()
-                if (ultima > 0) Text("Ouvi você chamar às " + android.text.format.DateFormat.format("HH:mm:ss", ultima) + ".", color = Cores.lavanda, fontSize = 14.sp)
+                if (ultima > 0) Text("Atendi você às " + android.text.format.DateFormat.format("HH:mm:ss", ultima) + ".", color = Cores.lavanda, fontSize = 14.sp)
                 Button({ aprender() }, Modifier.fillMaxWidth().heightIn(min = 50.dp)) { Text(if (sabe) "Ensinar de novo" else "Ensinar a minha voz") }
                 if (sabe) {
                     Text("Sensibilidade", color = Cores.branco, fontSize = 15.sp)
                     Slider(fino, { fino = it }, Modifier.semantics { contentDescription = "Sensibilidade" }, valueRange = -.1f..0.12f, onValueChangeFinished = { guardado.ouvidoFino = fino; Escuta.desligar(contexto) })
                     Text("Para a direita ele atende mais fácil, mas pode aparecer sem ser chamado.", color = Cores.suave, fontSize = 13.sp, lineHeight = 18.sp)
                 }
-                Text("Até ouvir o nome, o som é comparado dentro do celular e jogado fora: nada é gravado nem enviado. O Android mostra o sinal verde do microfone o tempo todo, e isso gasta um pouco mais de bateria. Depois de reiniciar o celular, abra o Khaoryn uma vez para voltar a escutar.", color = Cores.suave, fontSize = 14.sp, lineHeight = 20.sp)
-                Text("Se ele parar de atender depois de um tempo, o Xiaomi fechou a escuta: nos ajustes do app, ponha a Economia de bateria em “Sem restrições” e ligue o Início automático.", color = Cores.suave, fontSize = 14.sp, lineHeight = 20.sp)
+                val ignorados by Escuta.ignorados.collectAsState()
+                if (ignorados > 0) Text("Ignorei $ignorados ${if (ignorados == 1) "som parecido ou conversa" else "sons parecidos ou conversas"} que não eram comigo.", color = Cores.suave, fontSize = 14.sp)
+                var apagada by remember { mutableStateOf(guardado.ouvirApagada) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) { Text("Ouvir com a tela apagada", color = Cores.branco, fontSize = 16.sp); Text("Desligado, o microfone fecha junto com a tela. É o que mais poupa bateria.", color = Cores.suave, fontSize = 14.sp, lineHeight = 19.sp) }
+                    Switch(apagada, { apagada = it; guardado.ouvirApagada = it }, Modifier.semantics { contentDescription = "Ouvir com a tela apagada" })
+                }
+                Text("Em silêncio, ele só olha o volume. Com voz, compara o som dentro do celular e joga fora. Só quando algo soa como o nome é que aquela frase vai para o serviço que transforma fala em texto, para conferir. Com a escuta sem internet, em Vozes naturais, nem isso sai do celular.", color = Cores.suave, fontSize = 14.sp, lineHeight = 20.sp)
+                Text("Em uma ligação, ele só consegue ouvir com “Ler a tela e tocar nela” ligado, e o celular ainda pode negar o microfone. Depois de reiniciar, abra o Khaoryn uma vez.", color = Cores.suave, fontSize = 14.sp, lineHeight = 20.sp)
+                val energia = remember { contexto.getSystemService(android.os.PowerManager::class.java) }; var livre by remember { mutableStateOf(energia.isIgnoringBatteryOptimizations(contexto.packageName)) }; var poupando by remember { mutableStateOf(energia.isPowerSaveMode) }
+                LaunchedEffect(Unit) { while (true) { delay(1_500); livre = energia.isIgnoringBatteryOptimizations(contexto.packageName); poupando = energia.isPowerSaveMode } }
+                Text(if (livre) "Liberado da economia de bateria do Android" + (if (poupando) ", que está ligada agora." else ".") else "A economia de bateria do Android pode me fechar. Me libere para eu continuar atendendo com ela ligada.", color = if (livre) Cores.lavanda else Cores.branco, fontSize = 15.sp, lineHeight = 21.sp)
+                if (!livre) Button({ try { contexto.startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.fromParts("package", contexto.packageName, null))) } catch (_: android.content.ActivityNotFoundException) { contexto.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) } }, Modifier.fillMaxWidth().heightIn(min = 50.dp)) { Text("Liberar da economia de bateria") }
+                Text("O Xiaomi tem mais duas travas: nos ajustes do app, Economia de bateria em “Sem restrições” e Início automático ligado.", color = Cores.suave, fontSize = 14.sp, lineHeight = 20.sp)
                 TextButton({ contexto.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", contexto.packageName, null))) }) { Text("Abrir ajustes do app", color = Cores.lavanda) }
             }
             Cartao("Ler a tela e tocar nela") {
@@ -117,7 +134,7 @@ fun TelaFora(guardado: Guardado, ensinar: () -> Unit, voltar: () -> Unit) {
                 Text("Só quando você pede. O texto vai para o modelo que responde e não fica guardado à parte. Avisos de banco e códigos de confirmação nunca são lidos.", color = Cores.suave, fontSize = 14.sp, lineHeight = 20.sp)
                 Button({ contexto.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }, Modifier.fillMaxWidth().heightIn(min = 50.dp)) { Text(if (le) "Desligar notificações no Android" else "Ligar notificações no Android") }
                 if (le) Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) { Text("Me contar quando chegar mensagem", color = Cores.branco, fontSize = 16.sp); Text("Com o celular destrancado, a janela abre com quem mandou e o texto. Aí é só dizer o que responder.", color = Cores.suave, fontSize = 14.sp, lineHeight = 19.sp) }
+                    Column(Modifier.weight(1f)) { Text("Me contar quando chegar mensagem", color = Cores.branco, fontSize = 16.sp); Text("Quando ele está por perto e o celular destrancado, conta quem mandou e o quê. Aí é só dizer, do seu jeito: responder, ignorar ou marcar como lida.", color = Cores.suave, fontSize = 14.sp, lineHeight = 19.sp) }
                     Switch(conta, { conta = it; guardado.contar = it }, Modifier.semantics { contentDescription = "Me contar quando chegar mensagem" })
                 }
             }

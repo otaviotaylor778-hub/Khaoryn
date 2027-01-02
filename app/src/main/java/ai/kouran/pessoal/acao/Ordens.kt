@@ -24,6 +24,8 @@ object Ordens {
     private fun vezes(t: String) = t.ifEmpty { "1" }.let { it.toIntOrNull() ?: NUMEROS[it] ?: 1 }.coerceIn(1, 15)
 
     fun ler(texto: String): Ordem? {
+        Desejos.virar(texto)?.let { return Ordem("minha_forma", Desejos.escrever(it)) }
+        Apelidos.explicou(texto)?.let { (como, quem) -> return Ordem("apelido", "$como | $quem") }
         if (texto.length > 120 || '\n' in texto || '?' in texto) return null
         var t = ai.kouran.pessoal.conversa.Entender.consertar(texto)
         t = GENTILEZA.replace(t, "").trim()

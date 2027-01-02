@@ -1,6 +1,8 @@
 package ai.kouran.pessoal.fora
 
 import ai.kouran.pessoal.Kouran
+import ai.kouran.pessoal.acao.Corpinho
+import ai.kouran.pessoal.acao.Virar
 import ai.kouran.pessoal.Painel
 import ai.kouran.pessoal.R
 import ai.kouran.pessoal.TelaPrincipal
@@ -48,6 +50,7 @@ class NucleoFlutuante : Service() {
 
     private var bolha: NucleoView? = null
     private lateinit var ondeBolha: WindowManager.LayoutParams
+    private var traco: Tracinho? = null
     private var janela: ComposeView? = null
     private var dono: Dono? = null
     private lateinit var ondeJanela: WindowManager.LayoutParams
@@ -77,6 +80,8 @@ class NucleoFlutuante : Service() {
     private fun arrumar() {
         val quer = app.guardado.flutuante && !app.guardado.soQuandoChamar && !escondida && janela == null && !appAberto && !recolhida
         val lado = dp(app.guardado.bolha)
+        if (quer && app.guardado.tracinho) { bolha?.visibility = View.GONE; (traco ?: Tracinho(this, janelas, app.guardado, { doTraco(it) }) { abrir(voz = false, opcoes = true) }.also { if (it.entrar()) traco = it })?.mostrar(true); return }
+        traco?.mostrar(false)
         if (!quer) { bolha?.visibility = View.GONE; return }
         if (bolha == null) porBolha(lado)
         bolha?.visibility = View.VISIBLE
@@ -118,6 +123,34 @@ class NucleoFlutuante : Service() {
         try { janelas.addView(nova, ondeBolha) } catch (_: WindowManager.BadTokenException) { stopSelf(); return }
         bolha = nova
         linha.launch { app.cerebro.tela.collect { nova.mudar(it.estado) } }
+    }
+
+    /** Puxou o tracinho: a janela nasce do mesmo lado, na altura do dedo. */
+    private fun doTraco(y: Int) {
+        Olho.guardarTela(); app.cerebro.nova()
+        val t = janelas.currentWindowMetrics.bounds; val g = app.guardado; val (l, a) = tamanho(if (g.janelaL == 0) dp(330) else g.janelaL, if (g.janelaA == 0) dp(430) else g.janelaA)
+        g.janelaX = if (g.tracoNaEsquerda) dp(6) else t.width() - l - dp(6); g.janelaY = (y - a / 3).coerceIn(dp(30), maxOf(dp(30), t.height() - a - dp(30)))
+        abrir(voz = false, opcoes = false)
+    }
+
+    /** O dono mandou ele mudar de forma. Devolve o que ficou, em palavras. */
+    private fun virar(v: Virar): String {
+        val g = app.guardado; val t = janelas.currentWindowMetrics.bounds
+        val y = when { "alt" in v.altura || "cima" in v.altura || "topo" in v.altura -> t.height() / 8; "mei" in v.altura -> t.height() / 2; "baix" in v.altura -> t.height() * 3 / 4; else -> -1 }
+        if (v.forma == Corpinho.SUMIDO) { escondida = true; fechar(); return "Sumi da tela. É só me chamar pelo nome, ou pelo app, que eu volto." }
+        if (v.forma == Corpinho.JANELA || v.forma == null && v.janela.isNotEmpty()) {
+            val (l, a) = if (v.janela.startsWith("gran")) tamanho(t.width() - dp(16), t.height() * 7 / 10) else if (v.janela.startsWith("peq")) tamanho(dp(250), dp(300)) else tamanho(if (g.janelaL == 0) dp(330) else g.janelaL, if (g.janelaA == 0) dp(430) else g.janelaA)
+            g.janelaL = l; g.janelaA = a; if (v.lado.startsWith("esq")) g.janelaX = dp(6) else if (v.lado.startsWith("dir")) g.janelaX = t.width() - l - dp(6) else if (g.janelaX + l > t.width()) g.janelaX = maxOf(0, t.width() - l - dp(8)); if (y >= 0) g.janelaY = y
+            if (janela == null) abrir(porVoz, false) else mexer { it.width = l; it.height = a; it.x = maxOf(0, g.janelaX); if (y >= 0 || it.y + a > t.height()) it.y = (if (y >= 0) y else t.height() - a - dp(30)).coerceAtLeast(dp(24)) }
+            return "Pronto, estou na janela" + (if (v.janela.startsWith("gran")) " grande." else if (v.janela.startsWith("peq")) " pequena." else ".")
+        }
+        g.flutuante = true; g.soQuandoChamar = false; escondida = false
+        if (v.forma != null) g.tracinho = v.forma == Corpinho.TRACINHO
+        if (g.tracinho) { if (v.lado.isNotEmpty()) g.tracoNaEsquerda = v.lado.startsWith("esq"); if (y >= 0) g.tracoY = y; traco?.let { it.sair() }; traco = null }
+        else { if (v.tamanho > 0) g.bolha = v.tamanho; val l = dp(g.bolha); if (v.lado.isNotEmpty()) g.flutuanteX = if (v.lado.startsWith("esq")) -l / 8 else t.width() - l * 7 / 8; if (y >= 0) g.flutuanteY = y
+            if (bolha != null) { ondeBolha.x = g.flutuanteX; ondeBolha.y = g.flutuanteY; runCatching { janelas.updateViewLayout(bolha, ondeBolha) } } }
+        fechar()
+        return if (g.tracinho) "Virei um tracinho na beirada ${if (g.tracoNaEsquerda) "esquerda" else "direita"}. Puxe para dentro que a janela abre, ou me chame." else "Agora sou só o núcleo. Toque em mim ou me chame quando precisar."
     }
 
     // ---- A janela livre
@@ -192,7 +225,7 @@ class NucleoFlutuante : Service() {
         if (app.guardado.flutuante) arrumar() else stopSelf()
     }
 
-    override fun onDestroy() { vivo = null; linha.cancel(); bolha?.let { runCatching { janelas.removeView(it) } }; janela?.let { runCatching { janelas.removeView(it) } }; dono?.acabar(); bolha = null; janela = null; janelaAberta = false; super.onDestroy() }
+    override fun onDestroy() { vivo = null; linha.cancel(); traco?.sair(); traco = null; bolha?.let { runCatching { janelas.removeView(it) } }; janela?.let { runCatching { janelas.removeView(it) } }; dono?.acabar(); bolha = null; janela = null; janelaAberta = false; super.onDestroy() }
 
     companion object {
         private const val SOLTA = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH or WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
@@ -215,6 +248,14 @@ class NucleoFlutuante : Service() {
             if (!Settings.canDrawOverlays(contexto)) return
             vivo?.let { it.abrir(porVoz, false); return }
             iniciar(contexto, Intent(contexto, NucleoFlutuante::class.java).setAction("janela").putExtra("voz", porVoz))
+        }
+        /** Quando ele mudou de forma pela última vez: fechar a janela a pedido não é uma resposta que o dono perdeu. */
+        @Volatile var mudouEm = 0L; private set
+        suspend fun virar(c: Context, v: Virar): String {
+            if (!Settings.canDrawOverlays(c)) return "Para eu aparecer por cima dos outros apps, ligue o Núcleo flutuante em Configurações, Fora do app, e permita “Aparecer sobre outros apps”."
+            mudouEm = android.os.SystemClock.elapsedRealtime(); val g = (c.applicationContext as Kouran).guardado
+            if (vivo == null) { if (v.forma == Corpinho.SUMIDO) { escondida = true; return "Já estou fora da tela." }; g.flutuante = true; iniciar(c, Intent(c, NucleoFlutuante::class.java)); kotlinx.coroutines.withTimeoutOrNull(3_000) { while (vivo == null) delay(50) } }
+            return vivo?.virar(v) ?: "O Android não deixou eu aparecer agora. Abra o app uma vez e peça de novo."
         }
         val chamadaPelaVoz get() = vivo?.run { porVoz && janela != null } == true
         fun fecharJanela() { vivo?.fechar() }

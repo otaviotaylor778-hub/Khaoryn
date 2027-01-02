@@ -73,6 +73,9 @@ modo["respostas"] = {"veja as pendentes": "[[usar: whatsapp_ler]]", "Resultado d
 a.adb("shell", "input", "keyevent", "3"); a.abrir(); maos(); perguntar("veja as pendentes"); esperar("whatsapp_ler"); a.achar("Li as pendentes", espera=10)
 r = resultado("whatsapp_ler"); assert "Ana Paula" in r and "Família" in r and "Trabalho" not in r, r
 perguntar("avise que vou atrasar"); a.achar("Ana Paula", espera=20); a.foto("7-pergunta"); a.tocar("Cancelar"); a.achar("Certo.", espera=20); assert "não autorizou" in resultado("whatsapp_enviar")
+# Explicado uma vez, o apelido vale: a mensagem sai para o nome salvo, sem perguntar.
+perguntar("quando eu falar hamster é o mestre splinter"); a.achar("quando ele disser", espera=20)
+modo["respostas"]["manda um e ai pro hamster"] = "[[usar: whatsapp_enviar | hamster | e ai]]"; perguntar("manda um e ai pro hamster"); time.sleep(25); a.achar("Certo.", espera=40); assert "para Mestre Splinter: “e ai”" in resultado("whatsapp_enviar"), resultado("whatsapp_enviar")
 
 # Próximo vídeo: o dedo vai para cima, e não para o lado.
 modo["respostas"] = {"deslize dois videos pra mim": "[[usar: rolar_tela | baixo | 2]]", "Resultado de rolar_tela": "Passei dois."}
@@ -106,10 +109,16 @@ for _ in range(6):
     a.adb("shell", "input", "swipe", "500", "900", "500", "1400", "300"); time.sleep(1)
 time.sleep(5); assert "fora.Escuta" in a.adb("shell", "dumpsys", "activity", "services", a.APP), "a escuta deveria estar ligada"
 a.adb("shell", "input", "keyevent", "3"); time.sleep(3); a.JANELAS = ["--windows"]; antes = len(pedidos)
-modo["ouvido"] = "analise isso pra mim"; modo["respostas"] = {"analise isso pra mim": "Analisei para voce."}
+# O som do nome não basta: falando dele para um amigo, nada aparece.
+modo["ouvido"] = "eu uso o Caorin todo dia no celular"; n = len(s.vozes); dizer("pedido"); time.sleep(14); assert len(s.vozes) > n, "a frase deveria ter sido conferida"; assert len(pedidos) == antes and not a.tem("Mensagem na janela"), "falar dele não é chamar"
+modo["ouvido"] = "Caorin, analise isso pra mim"; modo["respostas"] = {"analise isso pra mim": "Analisei para voce."}
 dizer("outra"); time.sleep(12); assert len(pedidos) == antes and not a.tem("Mensagem na janela"), "outra frase não pode chamar"
 dizer("pedido"); a.achar("Analisei para voce", espera=60, rolar=False); a.foto("14-chamado-pela-voz"); assert len(pedidos) > antes
 a.tocar("Opções do núcleo"); time.sleep(3); a.foto("14b-tudo-do-app"); a.achar("Analisar a tela", rolar=False); a.tocar("Voltar na janela"); time.sleep(2)
+# Mudar de forma por voz, sem frase decorada, e puxar o tracinho para abrir de novo.
+TRACO = "Tracinho do Khaoryn. Puxe para dentro para abrir a janela."
+modo["ouvido"] = "Caorin, fique igual aquele tracinho do game turbo no canto da tela"; time.sleep(4); dizer("pedido"); a.achar(TRACO, espera=40, rolar=False, exato=True); a.foto("14c-tracinho"); assert not a.tem("Mensagem na janela"); a.tocar(TRACO); a.achar("Mensagem na janela", espera=20, rolar=False, exato=True); a.foto("14d-do-tracinho"); a.tocar("Fechar janela"); time.sleep(2); a.achar(TRACO, rolar=False, exato=True)
+modo["ouvido"] = "Caorin"; dizer("pedido"); a.achar("Mensagem na janela", espera=40, rolar=False, exato=True)
 modo["ouvido"] = "já chega"; time.sleep(6); dizer("chega"); time.sleep(14); a.foto("15-ja-chega"); assert not a.tem("Mensagem na janela"), "já chega deveria fechar a janela"
 assert "fora.Escuta" in a.adb("shell", "dumpsys", "activity", "services", a.APP), "a escuta continua depois do já chega"
 print("::notice title=Prova das mãos::Chave com aviso, agente pela conversa, habilidade pelo chat, WhatsApp enviado e lido, próximo vídeo, conversa cheia conversa nova na volta, cores, voz ensinada, chamado pelo nome e já chega.")

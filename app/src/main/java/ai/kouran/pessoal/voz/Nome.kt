@@ -151,7 +151,7 @@ object Nome {
     fun abrir(bytes: ByteArray): Ensino? = try { val b = ByteBuffer.wrap(bytes); require(b.int == 2); val l = b.float; Ensino(List(b.int.also { require(it in 1..12) }) { Array(b.int.also { require(it in 1..200) }) { FloatArray(EIXOS) { b.float } } }, l) } catch (_: RuntimeException) { null }
 
     /** Escuta sem parar. {@code ajuste} positivo atende mais fácil. */
-    class Reconhecedor(o: Ouvido, private val ensino: Ensino, ajuste: Float = 0f) {
+    class Reconhecedor(o: Ouvido, private val ensino: Ensino, ajuste: Float = 0f, /** Sons que já enganaram. */ private val falsos: List<Array<FloatArray>> = emptyList()) {
         private val medidor = Medidor()
         private val m = Medido(o)
         private var novos = 0
@@ -169,8 +169,9 @@ object Nome {
             if (m.q.size > 320) m.cortar(m.q.size - 300)
             if (novos < 10 || m.q.size < 60) return null
             novos = 0
-            val voz = m.limiteDeVoz(); var nota = 99f; var fim = 0
-            if (voz < Float.MAX_VALUE) for (f in intArrayOf(m.q.size - FUTURO, m.q.size - FUTURO - 5)) for (r in TAMANHOS) { val n = (b * r).toInt(); if (f - n < 0) continue; val t = m.trecho(f - n, n, voz) ?: continue; val d = nota(ensino.moldes, t); if (d < nota) { nota = d; fim = f } }
+            val voz = m.limiteDeVoz(); var nota = 99f; var fim = 0; var qual: Array<FloatArray>? = null
+            if (voz < Float.MAX_VALUE) for (f in intArrayOf(m.q.size - FUTURO, m.q.size - FUTURO - 5)) for (r in TAMANHOS) { val n = (b * r).toInt(); if (f - n < 0) continue; val t = m.trecho(f - n, n, voz) ?: continue; val d = nota(ensino.moldes, t); if (d < nota) { nota = d; fim = f; qual = t } }
+            if (nota < limite * 1.08f && falsos.isNotEmpty() && qual != null && falsos.minOf { comparar(it, qual) } < nota * .92f) nota = 99f
             perto = if (nota >= 99f) 0f else limite / nota
             val fimAgora = total - (m.q.size - fim)
             // Chamou duas vezes seguidas e as duas ficaram por pouco: é ele insistindo.

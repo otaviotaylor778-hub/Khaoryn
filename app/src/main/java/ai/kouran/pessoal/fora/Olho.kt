@@ -121,6 +121,24 @@ class Olho : AccessibilityService() {
         return gesto(Path().apply { moveTo(de.first, de.second); lineTo(ate.first, ate.second) }, 220)
     }
 
+    private fun porValor(no: AccessibilityNodeInfo, quanto: Int): Boolean { val r = no.rangeInfo ?: return false; return no.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_PROGRESS.id, Bundle().apply { putFloat(AccessibilityNodeInfo.ACTION_ARGUMENT_PROGRESS_VALUE, r.min + (r.max - r.min) * quanto.coerceIn(0, 100) / 100f) }) }
+
+    private val CHAVES = mapOf("wi" to "wi-?fi|wlan|internet", "blue" to "bluetooth", "dados" to "dados|mobile data|celular", "avi" to "avi[aã]o|airplane", "rota" to "rota[cç][aã]o|girar|rotate|orienta", "pertu" to "perturbe|disturb|dnd", "local" to "localiza|location|gps", "econom" to "economia|bateria|battery saver", "ponto" to "ponto de acesso|hotspot|roteador", "escuro" to "escuro|dark", "silen" to "silencioso|mudo|mute|som", "nfc" to "nfc")
+    /** O painel de controles do Android é do próprio sistema: o botão é achado pelo nome, como um dedo faria. */
+    private suspend fun chaveRapida(qual: String, ligar: Boolean): Feito {
+        val procura = Regex(CHAVES.entries.firstOrNull { it.key in Celular.simples(qual) }?.value ?: Regex.escape(qual), RegexOption.IGNORE_CASE)
+        if (!performGlobalAction(GLOBAL_ACTION_QUICK_SETTINGS)) return Feito("O Android não abriu o painel de controles.")
+        fun painel() = windows.mapNotNull { it.root }.filter { it.packageName != packageName }.flatMap { r -> nos(r) { procura.containsMatchIn(escrito(it)) } }
+        val no = esperar(4_000) { painel().firstOrNull { it.isCheckable } ?: painel().firstOrNull() }
+        if (no == null) { performGlobalAction(GLOBAL_ACTION_BACK); return Feito("Não achei “$qual” no painel de controles deste celular. Use a ferramenta ajuste para abrir a tela dele e tocar na chave.") }
+        var chave: AccessibilityNodeInfo = no; while (!chave.isCheckable && !chave.isClickable) chave = chave.parent ?: break
+        val dito = (listOf(no, chave).map { escrito(it) + " " + (it.stateDescription ?: "") }.joinToString(" "))
+        @Suppress("DEPRECATION") val ligada = if (Regex("desativad|desligad|\\boff\\b", RegexOption.IGNORE_CASE).containsMatchIn(dito)) false else if (Regex("ativad|ligad|conectad|\\bon\\b", RegexOption.IGNORE_CASE).containsMatchIn(dito)) true else if (chave.isCheckable) chave.isChecked else null
+        val deu = ligada == ligar || tocarEm(chave); delay(900); repeat(2) { performGlobalAction(GLOBAL_ACTION_BACK); delay(300) }
+        val verbo = if (ligar) "ligado" else "desligado"
+        return Feito(if (ligada == ligar) "$qual já estava $verbo." else if (!deu) "Achei “$qual”, mas o toque não funcionou." else if (ligada == null) "Toquei em “$qual” para deixar $verbo, mas o painel não diz como ficou." else "$qual $verbo.")
+    }
+
     fun campo(): AccessibilityNodeInfo? = nos { it.isEditable && !it.isPassword }.let { c -> c.firstOrNull { it.isFocused } ?: c.lastOrNull() }
     fun escreverEm(campo: AccessibilityNodeInfo?, texto: String): Boolean {
         campo?.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
@@ -233,17 +251,23 @@ class Olho : AccessibilityService() {
                 val vezes = d.substringAfter('|', "1").trim().toIntOrNull()?.coerceIn(1, 15) ?: 1
                 agir(app, "Deslizei para ${d.substringBefore('|').trim()}" + if (vezes > 1) ", $vezes vezes." else ".", "rolar_tela | $d") { var deu = true; repeat(vezes) { if (it > 0) delay(900); deu = deslizar(d.substringBefore('|')) && deu }; deu }
             },
-            Ferramenta("botao_do_celular", "voltar, inicio, recentes ou notificacoes. Ex.: [[usar: botao_do_celular | voltar]]", "Tocando…") { b ->
+            Ferramenta("botao_do_celular", "voltar, inicio, recentes, notificacoes, controles, captura (foto da tela salva na galeria), bloquear, dividir ou desligar. Ex.: [[usar: botao_do_celular | voltar]]", "Tocando…") { b ->
                 usar(app) {
-                    val deu = performGlobalAction(when { b.contains("ini", true) || b.contains("home", true) -> GLOBAL_ACTION_HOME; b.contains("rec", true) -> GLOBAL_ACTION_RECENTS; b.contains("not", true) -> GLOBAL_ACTION_NOTIFICATIONS; else -> GLOBAL_ACTION_BACK })
+                    val deu = performGlobalAction(when { b.contains("ini", true) || b.contains("home", true) -> GLOBAL_ACTION_HOME; b.contains("rec", true) -> GLOBAL_ACTION_RECENTS; b.contains("not", true) -> GLOBAL_ACTION_NOTIFICATIONS; b.contains("contr", true) || b.contains("rapid", true) -> GLOBAL_ACTION_QUICK_SETTINGS; b.contains("capt", true) || b.contains("print", true) || b.contains("foto", true) -> GLOBAL_ACTION_TAKE_SCREENSHOT; b.contains("bloq", true) || b.contains("tranc", true) -> GLOBAL_ACTION_LOCK_SCREEN; b.contains("divid", true) -> GLOBAL_ACTION_TOGGLE_SPLIT_SCREEN; b.contains("desl", true) || b.contains("reini", true) -> GLOBAL_ACTION_POWER_DIALOG; else -> GLOBAL_ACTION_BACK })
                     delay(900); Feito((if (deu) "Feito." else "O Android não aceitou.") + "\nTela agora:\n" + ler()?.let { it.proibida.ifEmpty { it.texto } }.orEmpty())
                 }
             },
+            Ferramenta("chave_do_celular", "liga ou desliga wifi, bluetooth, dados móveis, modo avião, rotação, não perturbe, localização, economia de bateria, ponto de acesso ou modo escuro pelo painel de controles. Ex.: [[usar: chave_do_celular | bluetooth | desligar]]", "Mexendo nos controles…") { d ->
+                val (qual, quer) = Zap.partes(d); usar(app) { chaveRapida(qual, !Regex("desl|apag|off|tir", RegexOption.IGNORE_CASE).containsMatchIn(quer)) }
+            },
+            Ferramenta("ajustar_na_tela", "leva uma barra deslizante da tela (brilho, volume, duração) até uma porcentagem, pelo número dela em ver_tela ou 1 para a primeira. Ex.: [[usar: ajustar_na_tela | 1 | 40]]", "Ajustando…") { d ->
+                val (qual, quanto) = Zap.partes(d); agir(app, "Ajustei para $quanto%.") { val b = nos { it.rangeInfo != null }; val no = numero(qual)?.takeIf { it.rangeInfo != null } ?: b.getOrNull((qual.toIntOrNull() ?: 1) - 1) ?: b.firstOrNull(); no != null && porValor(no, quanto.filter(Char::isDigit).toIntOrNull() ?: 50) }
+            },
             Ferramenta("whatsapp_enviar", "manda de verdade uma mensagem no WhatsApp: acha a pessoa ou o grupo, escreve e envia. Use “mim” para a conversa do dono com ele mesmo. Ex.: [[usar: whatsapp_enviar | Mestre Splinter | oi]]", "Enviando no WhatsApp…", { d, pedido ->
                 val (quem, texto) = Zap.partes(d)
-                if (quem.isEmpty() || texto.isEmpty() || RegrasDoOlho.jaMandou(pedido, quem, texto) || app.guardado.direto && RegrasDoOlho.mandouPara(pedido, quem)) null else "Enviar no WhatsApp para ${if (RegrasDoOlho.simesmo(quem)) "você mesmo" else quem}:\n\n“$texto”"
-            }) { d -> val (quem, texto) = Zap.partes(d); if (quem.isEmpty() || texto.isEmpty()) Feito("Preciso do nome da pessoa e do texto.") else usar(app) { Zap(this).enviar(quem, texto) } },
-            Ferramenta("whatsapp_ler", "vê as conversas com mensagens pendentes no WhatsApp, sem abrir nenhuma; com um nome, abre a conversa e lê as últimas. Ex.: [[usar: whatsapp_ler]] ou [[usar: whatsapp_ler | Mestre Splinter]]", "Lendo o WhatsApp…") { quem -> usar(app) { Zap(this).ler(quem.trim()) } },
+                if (quem.isEmpty() || texto.isEmpty() || RegrasDoOlho.jaMandou(pedido, quem, texto) || app.guardado.direto && app.mandouPara(pedido, quem)) null else "Enviar no WhatsApp para ${if (RegrasDoOlho.simesmo(quem)) "você mesmo" else quem}:\n\n“$texto”"
+            }) { d -> val (quem, texto) = Zap.partes(d); if (quem.isEmpty() || texto.isEmpty()) Feito("Preciso do nome da pessoa e do texto.") else usar(app) { Zap(this).enviar(app.contato(quem), texto) } },
+            Ferramenta("whatsapp_ler", "vê as conversas com mensagens pendentes no WhatsApp, sem abrir nenhuma; com um nome, abre a conversa e lê as últimas. Ex.: [[usar: whatsapp_ler]] ou [[usar: whatsapp_ler | Mestre Splinter]]", "Lendo o WhatsApp…") { quem -> usar(app) { Zap(this).ler(if (quem.isBlank()) "" else app.contato(quem.trim())) } },
         )
 
         fun escrito(no: AccessibilityNodeInfo) = (no.text ?: no.contentDescription)?.toString()?.trim().orEmpty()
