@@ -378,7 +378,7 @@ class Modelos(private val cofre: Guarda, private val cliente: Cliente, private v
             ofertas.map { o -> val ve = o.ve ?: Escolha.ve(o.id); val conversa = Escolha.conversa(o.id)
                 val novo = Modelo(o.id, if (!conversa) Situacao.OUTRO else if (s.gratis(o) || s.credito(o)) Situacao.NAO_TESTADO else Situacao.PAGO, contexto = o.contexto, ve = ve, credito = conversa && s.credito(o))
                 // Quem era grátis e passou a cobrar não pode continuar no automático.
-                tinha[o.id]?.takeIf { (it.situacao == Situacao.PAGO) == (novo.situacao == Situacao.PAGO) && it.credito == novo.credito } ?: novo }
+                tinha[o.id]?.takeIf { (it.situacao == Situacao.PAGO) == (novo.situacao == Situacao.PAGO) && it.credito == novo.credito || it.credito && it.situacao == Situacao.FUNCIONA && novo.situacao == Situacao.PAGO } ?: novo }
         }
         synchronized(this) { catalogos[c.servico] = relogio() }
     }
