@@ -74,8 +74,8 @@ a.adb("shell", "input", "keyevent", "3"); a.abrir(); maos(); perguntar("veja as 
 r = resultado("whatsapp_ler"); assert "Ana Paula" in r and "Família" in r and "Trabalho" not in r, r
 perguntar("avise que vou atrasar"); a.achar("Ana Paula", espera=20); a.foto("7-pergunta"); a.tocar("Cancelar"); a.achar("Certo.", espera=20); assert "não autorizou" in resultado("whatsapp_enviar")
 # Explicado uma vez, o apelido vale: a mensagem sai para o nome salvo, sem perguntar.
-perguntar("quando eu falar hamster é o mestre splinter"); a.achar("quando ele disser", espera=20)
-modo["respostas"]["manda um e ai pro hamster"] = "[[usar: whatsapp_enviar | hamster | e ai]]"; perguntar("manda um e ai pro hamster"); time.sleep(25); a.achar("Certo.", espera=40); assert "para Mestre Splinter: “e ai”" in resultado("whatsapp_enviar"), resultado("whatsapp_enviar")
+mandar("quando eu falar hamster é o mestre splinter", 6); a.achar("quando ele disser", espera=20); maos()
+modo["respostas"]["manda um e ai pro hamster"] = "[[usar: whatsapp_enviar | hamster | e ai]]"; perguntar("manda um e ai pro hamster"); esperar("whatsapp_enviar", 90); assert "para Mestre Splinter: “e ai”" in resultado("whatsapp_enviar"), resultado("whatsapp_enviar")
 
 # Próximo vídeo: o dedo vai para cima, e não para o lado.
 modo["respostas"] = {"deslize dois videos pra mim": "[[usar: rolar_tela | baixo | 2]]", "Resultado de rolar_tela": "Passei dois."}
