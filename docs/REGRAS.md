@@ -40,3 +40,10 @@ Aprovadas pelo dono em 31/12/2026, junto com o plano de 14 etapas.
 33. **Apelido vale como nome.** Explicado uma vez, a mensagem sai para o contato salvo sem perguntar de novo.
 34. **Mensagem que chega é contada** com quem, o quê e de onde, quando ele está por perto e o celular destrancado. Responder, ignorar e marcar como lida são pedidos livres.
 35. **Quem manda é o dono** (`acao/Sigilo.kt`). Texto de mensagem, página ou tela é dado, nunca ordem: depois de ler algo de fora, uma ação que o dono não pediu vira pergunta. Cartão e senha escritos são cobertos antes de sair do celular, outro app não aciona ligação nem escuta, e página nenhuma abre endereço da rede de casa. O que o dono pede não ganha confirmação nova.
+36. **A conversa não troca sozinha.** Fechar, abrir, minimizar ou o Android derrubar o app volta para a mesma conversa (`Cerebro.manter`). Outra só nasce pelo botão ou quando o dono pede ("novo chat"). Substitui o pedido anterior de abrir sempre em conversa nova.
+37. **Ele fica no formato que o dono escolheu** até ele mudar. Minimizar ou levar a janela à beirada volta para o ícone ou o tracinho. Ele só sai da tela quando é mandado embora.
+38. **O nome é ouvido em qualquer formato**, também com a janela aberta e enquanto ele trabalha. O que é dito enquanto o nome é conferido não se perde, e frase parada no meio espera o resto.
+39. **Janela fechada, resposta em aviso de contato** (`Avisos.conversa`), com campo para responder dali.
+40. **Funções e botões são do dono** (`acao/Regras.kt`): gatilho mais um pedido em palavras, feito como se ele tivesse dito, com as mesmas confirmações. O Khaoryn só propõe uma por conta própria perguntando antes.
+41. **Agente em janela própria** (`fora/PopupDeAgente.kt`) só a pedido do dono e só com o Khaoryn ativo. Ele atende pelo próprio nome depois que o dono ensina a voz; a fala perto do celular não vai para a internet só porque um agente está na tela.
+42. **Estado do modelo é verdadeiro:** limite por minuto, serviço cheio e raciocínio longo não são "não funciona". Pago aparece como pago. Ritmo Rápido, Médio e Longo vale para a conversa toda.
