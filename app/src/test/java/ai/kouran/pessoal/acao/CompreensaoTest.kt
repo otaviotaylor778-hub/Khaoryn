@@ -36,7 +36,7 @@ class CompreensaoTest {
 
     @Test fun sabeQuandoEhRelatorio() {
         assertTrue(Internet.querRelatorio("pesquise sobre como fazer um prompt pra vídeo")); assertTrue(Internet.querRelatorio("quero um relatório sobre energia solar"))
-        assertFalse(Internet.querRelatorio("pesquise a previsão do tempo")); assertFalse(Internet.querRelatorio("oi, tudo bem?"))
+        assertFalse(Internet.querRelatorio("pesquise a previsão do tempo")); assertFalse(Internet.querRelatorio("oi, tudo bem?")); assertFalse(Internet.querRelatorio("chame o pesquisador")); assertTrue(Internet.querRelatorio("chame o pesquisador e pesquise sobre energia solar"))
     }
 
     @Test fun leOQueInteressa() {

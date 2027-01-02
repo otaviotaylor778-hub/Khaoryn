@@ -148,7 +148,7 @@ class Internet(
         private val PEDIDO = Regex("\\b(?:pesquis[ea]r?|procur[ea]r?|busc(?:a|ar|que))\\b.{0,40}\\b(?:internet|web|google|online|not[ií]cias?)\\b|^\\s*pesquis[ea]\\b|\\bna internet\\b", RegexOption.IGNORE_CASE)
         private val ATUAL = Regex("\\b(?:not[ií]cias?|[uú]ltimas novidades|manchetes?|quem ganhou|quanto (?:foi|ficou) o jogo|resultado do jogo|placar|que aconteceu (?:hoje|ontem)|(?:atual|atualmente|neste momento|essa semana|esta semana)|lan[cç]amentos?|pre[cç]o d[aeo]s?|quem [eé] o (?:presidente|governador|prefeito|t[eé]cnico))\\b", RegexOption.IGNORE_CASE)
 
-        private val FUNDO = Regex("\\b(?:pesquis\\w*|investig\\w*|relat[oó]rio|levantamento|estud[ae] sobre|descubr\\w*|tudo sobre|a fundo)\\b", RegexOption.IGNORE_CASE)
+        private val FUNDO = Regex("\\b(?:pesquis(?!ador)\\w*|investig\\w*|relat[oó]rio|levantamento|estud[ae] sobre|descubr\\w*|tudo sobre|a fundo)\\b", RegexOption.IGNORE_CASE)
         /** Pede um estudo de verdade, e não um dado rápido como o tempo ou o dólar. */
         fun querRelatorio(pergunta: String) = links(pergunta).isEmpty() && FUNDO.containsMatchIn(ai.kouran.pessoal.conversa.Entender.consertar(pergunta)) && !CLIMA.containsMatchIn(pergunta) && !MOEDA.containsMatchIn(pergunta)
         fun links(texto: String) = LINK.findAll(texto).map { it.value.trimEnd('.', ',', ';', '!', '?') }.distinct().toList()
