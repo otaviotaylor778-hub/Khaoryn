@@ -167,7 +167,9 @@ private class Mao {
 @Composable
 fun Turma(app: Kouran, tela: Tela, humor: Estado, naConversa: Boolean, lendoAntigas: Boolean, agito: Float, corpo: androidx.compose.ui.unit.Dp = 112.dp) {
     val todos by app.cerebro.ajudantes.collectAsState()
-    val la = if (naConversa) tela.presentes.mapNotNull { id -> todos.firstOrNull { it.id == id } } else emptyList()
+    // Ao abrir em uma conversa com agentes, o texto vem primeiro: cada corpo de agente custa à placa gráfica montar.
+    var pronto by remember { mutableStateOf(false) }; LaunchedEffect(Unit) { kotlinx.coroutines.delay(700); pronto = true }
+    val la = if (naConversa && pronto) tela.presentes.mapNotNull { id -> todos.firstOrNull { it.id == id } } else emptyList()
     val n = la.size + 1; val lado = (corpo / (1 + .20f * (n - 1))).coerceAtLeast(50.dp)
     fun estado(de: Long) = if (tela.vez == de || de == 0L && la.isEmpty()) humor else if (humor == Estado.OUVINDO || humor == Estado.DIGITANDO || humor == Estado.FELIZ) humor else Estado.REPOUSO
     key(0L) { Companheiro(estado(0), naConversa, lendoAntigas, agito, lado, 0, app.formas.de(0), vaga = 0, vagas = n) }

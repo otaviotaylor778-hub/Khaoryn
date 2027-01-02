@@ -78,6 +78,8 @@ perguntar("avise que vou atrasar"); a.achar("Ana Paula", espera=20); a.foto("7-p
 mandar("quando eu falar hamster é o mestre splinter", 6); a.achar("quando ele disser", espera=20); maos()
 modo["respostas"]["manda um e ai pro hamster"] = "[[usar: whatsapp_enviar | hamster | e ai]]"; perguntar("manda um e ai pro hamster"); esperar("whatsapp_enviar", 90); assert "para Mestre Splinter: “e ai”" in resultado("whatsapp_enviar"), resultado("whatsapp_enviar")
 
+# Sem placa gráfica, abrir já desenhando o corpo de um agente trava o Android emulado: daqui em diante, outra conversa.
+a.abrir(); maos(); mandar("novo chat", 4)
 # Próximo vídeo: o dedo vai para cima, e não para o lado.
 modo["respostas"] = {"deslize dois videos pra mim": "[[usar: rolar_tela | baixo | 2]]", "Resultado de rolar_tela": "Passei dois."}
 a.adb("shell", "am", "start", "-W", "-n", "com.whatsapp/prova.falso.Videos"); time.sleep(3)
