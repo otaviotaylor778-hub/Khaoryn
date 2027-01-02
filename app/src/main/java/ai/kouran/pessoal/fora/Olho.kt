@@ -73,7 +73,7 @@ class Olho : AccessibilityService() {
         }
         if (senha) return TelaLida(app, "", "Esta tela tem um campo de senha, então não li.")
         numerados = botoes
-        return TelaLida(app, linhas.joinToString("\n").take(7_000))
+        return TelaLida(app, ai.kouran.pessoal.acao.Sigilo.cobrir(linhas.joinToString("\n")).take(7_000))
     }
 
     /** O nome do botão pedido, seja por número ou por texto. */

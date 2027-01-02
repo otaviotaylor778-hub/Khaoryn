@@ -96,6 +96,8 @@ class Guardado(contexto: Context) {
     var contar
         get() = dados.getBoolean("contar", true)
         set(sim) = dados.edit { putBoolean("contar", sim) }
+    /** Só o próprio app conhece: sem ele, outro app não consegue abrir o Khaoryn já ligando ou ouvindo. */
+    val passe: String get() = dados.getString("passe", null) ?: java.util.UUID.randomUUID().toString().also { p -> dados.edit(commit = true) { putString("passe", p) } }
     /** Fora do app ele é a bolinha ou o tracinho da beirada, como o do Game Turbo. */
     var tracinho
         get() = dados.getBoolean("tracinho", false)

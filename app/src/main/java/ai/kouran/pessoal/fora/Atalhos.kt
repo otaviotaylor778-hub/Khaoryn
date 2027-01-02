@@ -20,13 +20,13 @@ class Widget : AppWidgetProvider() {
         v.setOnClickPendingIntent(R.id.widget_falar, abrir(contexto, "falar", Painel::class.java)); v.setOnClickPendingIntent(R.id.widget_ligar, abrir(contexto, "ligar", TelaPrincipal::class.java))
         gerente.updateAppWidget(ids, v)
     }
-    private fun abrir(contexto: Context, acao: String, onde: Class<*>) = PendingIntent.getActivity(contexto, acao.hashCode(), Intent(contexto, onde).setAction("widget-$acao").putExtra("acao", acao).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+    private fun abrir(contexto: Context, acao: String, onde: Class<*>) = PendingIntent.getActivity(contexto, acao.hashCode(), Intent(contexto, onde).setAction("widget-$acao").putExtra("acao", acao).putExtra("passe", (contexto.applicationContext as ai.kouran.pessoal.Kouran).guardado.passe).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
 }
 
 /** O botão nas configurações rápidas do Android. */
 class BotaoRapido : TileService() {
     override fun onClick() {
-        val ir = Intent(this, Painel::class.java).putExtra("acao", "escrever").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val ir = Intent(this, Painel::class.java).putExtra("acao", "escrever").putExtra("passe", (application as ai.kouran.pessoal.Kouran).guardado.passe).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         if (Build.VERSION.SDK_INT >= 34) startActivityAndCollapse(PendingIntent.getActivity(this, 5, ir, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)) else @Suppress("DEPRECATION", "StartActivityAndCollapseDeprecated") startActivityAndCollapse(ir)
     }
 }

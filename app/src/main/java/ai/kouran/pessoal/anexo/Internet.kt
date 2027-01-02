@@ -22,7 +22,7 @@ data class Achados(val texto: String, val fontes: List<Anexo>)
 class Internet(
     private val pesquisador: suspend (String) -> Achados?,
     private val clima: String = "https://api.open-meteo.com", private val lugares: String = "https://geocoding-api.open-meteo.com", private val noticias: String = "https://news.google.com",
-    private val enciclopedia: String = "https://pt.wikipedia.org", private val moedas: String = "https://economia.awesomeapi.com.br", private val busca: String = "https://api.tavily.com", private val chaveDeBusca: () -> String = { "" }, base: OkHttpClient = Cliente.padrao,
+    private val enciclopedia: String = "https://pt.wikipedia.org", private val moedas: String = "https://economia.awesomeapi.com.br", private val busca: String = "https://api.tavily.com", private val chaveDeBusca: () -> String = { "" }, /** Recusa endereços da rede de casa e do próprio celular. */ private val soFora: Boolean = false, base: OkHttpClient = Cliente.padrao,
 ) {
     private val rede = base.newBuilder().callTimeout(15, TimeUnit.SECONDS).build()
 
@@ -76,6 +76,7 @@ class Internet(
     /** A imagem de um endereço. Se for uma página, a imagem principal dela. */
     suspend fun imagem(link: String): ByteArray = runInterruptible(Dispatchers.IO) {
         fun baixar(url: String, pagina: Boolean): ByteArray {
+            conferir(url)
             val p = try { Request.Builder().url(url).header("User-Agent", "Mozilla/5.0 (Android) Khaoryn").header("Accept", "image/*,text/html;q=0.8").build() } catch (_: IllegalArgumentException) { throw IOException("Este endereço não parece certo.") }
             return rede.newBuilder().callTimeout(30, TimeUnit.SECONDS).build().newCall(p).execute().use { r ->
                 if (!r.isSuccessful) throw IOException("O site não entregou a imagem (erro ${r.code}). Salve a imagem no celular e escolha pela galeria.")
@@ -95,7 +96,9 @@ class Internet(
 
     private fun juntar(partes: List<Achados?>) = partes.filterNotNull().takeIf { it.isNotEmpty() }?.let { p -> Achados(p.joinToString("\n\n") { it.texto }, p.flatMap { it.fontes }) }
 
+    private fun conferir(url: String) { if (soFora && ai.kouran.pessoal.acao.Sigilo.deCasa(try { url.toHttpUrl().host } catch (_: IllegalArgumentException) { throw IOException("Este endereço não parece certo.") })) throw IOException("Este endereço é da rede da casa ou do próprio celular, e não da internet.") }
     private suspend fun abrir(url: String): Achados {
+        conferir(url)
         val (corpo, tipo) = pegar(url)
         if (!tipo.startsWith("text/") && "json" !in tipo && "xml" !in tipo) throw IOException("não é página")
         val (titulo, texto) = if ("html" in tipo) Documento.pagina(corpo) else "" to corpo

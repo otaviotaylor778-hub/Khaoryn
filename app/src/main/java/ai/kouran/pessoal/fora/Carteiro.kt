@@ -57,7 +57,7 @@ class Carteiro : NotificationListenerService() {
         if (titulo.isBlank() && texto.isBlank()) return null
         if (RegrasDoCarteiro.ehCodigo(titulo, texto)) return null
         val acao = n.actions?.firstOrNull { a -> a.remoteInputs?.any { it.allowFreeFormInput } == true }
-        return Aviso(qualApp, titulo, texto.take(1_200), s.postTime, falas.isNotEmpty() || n.category == Notification.CATEGORY_MESSAGE, acao,
+        return Aviso(qualApp, titulo, ai.kouran.pessoal.acao.Sigilo.cobrir(texto).take(1_200), s.postTime, falas.isNotEmpty() || n.category == Notification.CATEGORY_MESSAGE, acao,
             n.actions?.firstOrNull { a -> a.semanticAction == Notification.Action.SEMANTIC_ACTION_MARK_AS_READ || Regex("lida|read", RegexOption.IGNORE_CASE).containsMatchIn(a.title ?: "") }, s.key)
     }
 

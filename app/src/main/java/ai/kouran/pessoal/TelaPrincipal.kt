@@ -126,12 +126,16 @@ open class TelaPrincipal : ComponentActivity() {
         // Volta de um trabalho na tela: segue na mesma conversa.
         if (i?.getBooleanExtra("seguir", false) == true) { i.removeExtra("seguir"); saiu = 0 }
         i?.getLongExtra("conversa", 0)?.takeIf { it > 0 }?.let { pedidoDeFora = it }; i?.removeExtra("conversa")
-        i?.getStringExtra("acao")?.takeIf { it.isNotEmpty() }?.let { acaoDeFora = it }; i?.removeExtra("acao")
-        i?.getStringExtra("destino")?.let { d -> destinoDeFora = Destino.entries.firstOrNull { it.name == d && it !in listOf(Destino.CHAMADA, Destino.MEDICAO) } }; i?.removeExtra("destino")
+        // Estas telas são públicas, como toda tela inicial. Uma ação pronta só vale se saiu do próprio app.
+        val meu = i?.getStringExtra("passe") == (application as Kouran).guardado.passe; i?.removeExtra("passe")
+        i?.getStringExtra("acao")?.takeIf { it.isNotEmpty() && meu }?.let { acaoDeFora = it }; i?.removeExtra("acao")
+        i?.getStringExtra("destino")?.takeIf { meu }?.let { d -> destinoDeFora = Destino.entries.firstOrNull { it.name == d && it !in listOf(Destino.CHAMADA, Destino.MEDICAO) } }; i?.removeExtra("destino")
         // Texto ou arquivo compartilhado por outro app.
         if (i?.action == Intent.ACTION_SEND || i?.action == Intent.ACTION_SEND_MULTIPLE || i?.action == Intent.ACTION_PROCESS_TEXT) {
             textoDeFora = (i.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT) ?: i.getCharSequenceExtra(Intent.EXTRA_TEXT))?.toString()?.take(20_000)
             arquivosDeFora = if (i.action == Intent.ACTION_SEND_MULTIPLE) IntentCompat.getParcelableArrayListExtra(i, Intent.EXTRA_STREAM, Uri::class.java).orEmpty().take(6) else listOfNotNull(IntentCompat.getParcelableExtra(i, Intent.EXTRA_STREAM, Uri::class.java))
+            // Nenhum app pode pedir que eu abra os meus próprios arquivos guardados.
+            arquivosDeFora = arquivosDeFora.filter { it.scheme == "content" && it.authority?.startsWith(packageName) != true }
             i.action = null
         }
     }

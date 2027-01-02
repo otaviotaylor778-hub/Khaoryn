@@ -37,7 +37,7 @@ class Kouran : Application() {
     private val banco by lazy { Banco(this) }
     val agenda by lazy { Agenda(this, banco) }
     val gaveta by lazy { Gaveta(this) }
-    val internet by lazy { if (BuildConfig.SERVIDOR_DE_PROVA.isEmpty()) Internet(modelos::pesquisar, chaveDeBusca = { modelos.busca.value }) else BuildConfig.SERVIDOR_DE_PROVA.let { Internet(modelos::pesquisar, it, it, it, it, it, it, { modelos.busca.value }) } }
+    val internet by lazy { if (BuildConfig.SERVIDOR_DE_PROVA.isEmpty()) Internet(modelos::pesquisar, chaveDeBusca = { modelos.busca.value }, soFora = true) else BuildConfig.SERVIDOR_DE_PROVA.let { Internet(modelos::pesquisar, it, it, it, it, it, it, { modelos.busca.value }) } }
     private val desenhista by lazy { if (BuildConfig.SERVIDOR_DE_PROVA.isEmpty()) Desenhista() else Desenhista(BuildConfig.SERVIDOR_DE_PROVA, passo = 1_000, classico = BuildConfig.SERVIDOR_DE_PROVA + "/prompt", comChave = BuildConfig.SERVIDOR_DE_PROVA + "/image") }
     /** O nome salvo de quem o dono chamou por apelido, pelo que ele já explicou. */
     fun contato(quem: String) = ai.kouran.pessoal.acao.Apelidos.de(quem, guardado.apelidos, cerebro.lembrancas.value.map { it.texto })

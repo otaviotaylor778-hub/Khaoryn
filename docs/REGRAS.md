@@ -34,3 +34,9 @@ Aprovadas pelo dono em 31/12/2026, junto com o plano de 14 etapas.
 27. **Imagem de qualquer ideia.** O pedido é entendido pelo contexto da conversa. Só ficam de fora nudez, sexo e pessoa real em situação falsa.
 28. **Núcleo de agente no nível do núcleo do Khaoryn** (`res/raw/agente.agsl`). Imagem do dono vira corpo fiel, com luz e movimento por cima.
 29. **Chave do Tavily** serve só para pesquisar e mora no mesmo cofre. Sem ela, vale o modo aberto do serviço.
+30. **Ele só aparece quando é com ele.** O som do nome é só uma suspeita: a frase é conferida em silêncio (`voz/Atender.kt`) antes de qualquer coisa surgir na tela. Falar dele para outra pessoa não chama. Na dúvida, não aparece.
+31. **Poupar bateria na escuta:** em silêncio só o volume é olhado, e com a tela apagada o microfone fecha, a menos que o dono queira.
+32. **Fora do app ele é o que o dono pedir**, dito de qualquer jeito: janela, só o núcleo ou tracinho na beirada, como o do Game Turbo. Os ajustes e o desenho do núcleo também mudam por conversa (`fora/Eu.kt`).
+33. **Apelido vale como nome.** Explicado uma vez, a mensagem sai para o contato salvo sem perguntar de novo.
+34. **Mensagem que chega é contada** com quem, o quê e de onde, quando ele está por perto e o celular destrancado. Responder, ignorar e marcar como lida são pedidos livres.
+35. **Quem manda é o dono** (`acao/Sigilo.kt`). Texto de mensagem, página ou tela é dado, nunca ordem: depois de ler algo de fora, uma ação que o dono não pediu vira pergunta. Cartão e senha escritos são cobertos antes de sair do celular, outro app não aciona ligação nem escuta, e página nenhuma abre endereço da rede de casa. O que o dono pede não ganha confirmação nova.

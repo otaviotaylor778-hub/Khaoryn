@@ -70,6 +70,8 @@ a.achar("compartilhado", rolar=False); a.foto("r-painel"); a.adb("shell", "input
 
 # O núcleo flutuante por cima dos ajustes do Android, e a leitura da tela de baixo.
 a.adb("shell", "appops", "set", a.APP, "SYSTEM_ALERT_WINDOW", "allow")
+# Outro app tenta abrir o Khaoryn já ligando: sem o passe, só a tela normal aparece.
+a.adb("shell", "am", "start", "-W", "-n", a.APP + "/ai.kouran.pessoal.TelaPrincipal", "--es", "acao", "ligar", "--es", "passe", "errado"); time.sleep(5); a.foto("r2-sem-passe"); assert not a.tem("Encerrar"), "outro app não pode iniciar uma ligação"
 a.abrir(); a.abrir_ate("Abrir menu", "Configurações"); a.abrir_ate("Configurações", "Guardar nome"); a.achar("Fora do app"); a.abrir_ate("Fora do app", "Núcleo flutuante"); a.tocar_chave("Núcleo flutuante"); time.sleep(4); a.foto("s-fora")
 # Forçar a parada do app desliga a leitura de tela, então ela é ligada só agora.
 a.adb("shell", "settings", "put", "secure", "enabled_accessibility_services", a.APP + "/ai.kouran.pessoal.fora.Olho"); a.adb("shell", "settings", "put", "secure", "accessibility_enabled", "1")

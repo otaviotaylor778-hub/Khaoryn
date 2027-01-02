@@ -194,8 +194,8 @@ class NucleoFlutuante : Service() {
         esticarEsquerda = { l, a -> val (nl, na) = tamanho(l, a); mexer { it.x += it.width - nl; it.width = nl; it.height = na } },
         lembrar = ::lembrar, focar = ::focar, minimizar = { fechar() }, fechar = { app.cerebro.parar(); app.voz.calar(); fechar() },
         esconder = { escondida = true; fechar() }, mudou = { arrumar() },
-        abrirTela = { qual -> fechar(); startActivity(Intent(this, Painel::class.java).putExtra("seguir", true).putExtra("destino", qual.name).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) },
-        abrirApp = { acao -> fechar(); startActivity(Intent(this, TelaPrincipal::class.java).putExtra("seguir", true).putExtra("acao", acao).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) },
+        abrirTela = { qual -> fechar(); startActivity(Intent(this, Painel::class.java).putExtra("seguir", true).putExtra("destino", qual.name).putExtra("passe", app.guardado.passe).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) },
+        abrirApp = { acao -> fechar(); startActivity(Intent(this, TelaPrincipal::class.java).putExtra("seguir", true).putExtra("acao", acao).putExtra("passe", app.guardado.passe).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) },
     )
 
     private fun mexer(muda: (WindowManager.LayoutParams) -> Unit) { val j = janela ?: return; muda(ondeJanela); runCatching { janelas.updateViewLayout(j, ondeJanela) } }
