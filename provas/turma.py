@@ -14,6 +14,7 @@ s = trazer("servico"); pedidos, modo = s.pedidos, s.modo
 def perguntar(texto):
     a.tocar("Mensagem"); time.sleep(1); a.escrever(texto, "Mensagem"); antes = len(pedidos)
     for _ in range(3):
+        if not a.tem("Enviar"): return antes  # saiu entre uma olhada e outra
         a.tocar("Enviar")
         for _ in range(15):
             if len(pedidos) > antes: return antes

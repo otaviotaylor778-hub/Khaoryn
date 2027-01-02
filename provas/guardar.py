@@ -14,6 +14,7 @@ s = trazer("servico"); pedidos, vozes, desenhos, modo = s.pedidos, s.vozes, s.de
 def perguntar(texto):
     a.tocar("Mensagem"); time.sleep(1); a.escrever(texto, "Mensagem"); antes = len(pedidos)
     for _ in range(3):  # o emulador sobrecarregado às vezes perde o toque; conferir pela tela desligaria o serviço que a lê
+        if not a.tem("Enviar"): return  # saiu entre uma olhada e outra
         a.tocar("Enviar")
         for _ in range(12):
             if len(pedidos) > antes or modo.get("sem_rede"): return
