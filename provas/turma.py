@@ -94,7 +94,7 @@ for _ in range(30):  # a tela é comprida; o dedo passa pela beirada para não m
     a.adb("shell", "input", "swipe", "20", "1900", "20", "1100", "400"); time.sleep(1)
 a.adb("shell", "input", "swipe", "20", "1900", "20", "1500", "400"); time.sleep(1); a.tocar(DICA); a.escrever("fala so em rima", "Personalidade de Pesquisador"); time.sleep(2); a.foto("11-personalidade")
 a.tocar("Voltar"); time.sleep(2); a.tocar("Voltar"); time.sleep(2)
-a.abrir(); modo["respostas"] = {"chame o pesquisador": "Cheguei."}; antes = perguntar("chame o pesquisador"); p = esperar(1, antes); assert "fala so em rima" in sistema(p[0]), "a personalidade do agente deve ir junto"; a.foto("12-imagem-no-chat")
+a.abrir_ate("Abrir menu", "Nova conversa"); a.tocar("Nova conversa"); time.sleep(2); a.abrir(); modo["respostas"] = {"chame o pesquisador": "Cheguei."}; antes = perguntar("chame o pesquisador"); p = esperar(1, antes); assert "fala so em rima" in sistema(p[0]), "a personalidade do agente deve ir junto"; a.foto("12-imagem-no-chat")
 
 # O aviso de atividade pode sumir, e o núcleo continua.
 a.adb("shell", "pm", "grant", a.APP, "android.permission.POST_NOTIFICATIONS", ok=False); a.adb("shell", "appops", "set", a.APP, "SYSTEM_ALERT_WINDOW", "allow")
