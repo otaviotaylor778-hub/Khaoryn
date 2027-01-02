@@ -96,6 +96,7 @@ def usar_teclado_de_prova():
 
 
 def sem_teclado_da_tela():
+    adb("shell", "settings", "put", "global", "hide_error_dialogs", "1")  # o aviso de outro app parado cobria a tela; as quedas do nosso são lidas no registro
     """Troca o teclado do Google pelo teclado de prova, que escreve no app pelo mesmo caminho e não engole letras."""
     global TECLADO
     # Logo depois de ligar, o Android emulado ainda trabalha sozinho e tudo trava. Espera a carga cair.
