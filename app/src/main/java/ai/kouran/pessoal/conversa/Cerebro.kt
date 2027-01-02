@@ -1,5 +1,7 @@
 package ai.kouran.pessoal.conversa
 
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import ai.kouran.pessoal.acao.Celular
 import ai.kouran.pessoal.acao.Conferencia
 import ai.kouran.pessoal.acao.Feito
@@ -58,7 +60,7 @@ class Consulta(val texto: String, val resposta: CompletableDeferred<Boolean>)
 
 /** O que vai junto da conversa para o modelo conhecer o dono. */
 data class Sobre(val nome: String = "", val jeito: String = "", val memoria: Boolean = false, val resumo: String = "", val lembrancas: List<Lembranca> = emptyList(), val trechos: List<Mensagem> = emptyList(), val porTelefone: Boolean = false, val internet: Pesquisa = Pesquisa.NAO_PRECISOU, val achados: String = "",
-    val licao: Licao? = null, val direto: Boolean = false, val afundo: Boolean = false, val agente: String = "", val habilidades: List<Ajudante> = emptyList(), val ferramentas: String = "", val relatorio: Boolean = false, val souAgente: String = "", val ritmo: Ritmo = Ritmo.MEDIO,
+    val licao: Licao? = null, val direto: Boolean = false, val afundo: Boolean = false, val agente: String = "", val habilidades: List<Ajudante> = emptyList(), val ferramentas: String = "", val relatorio: Boolean = false, val souAgente: String = "", val ritmo: Ritmo = Ritmo.MEDIO, val regras: String = "",
     /** Null quando foi escrito. Ditado, traz o que a segunda escuta entendeu, ou vazio. */ val ouvida: String? = null)
 enum class Pesquisa { NAO_PRECISOU, ACHOU, FALHOU }
 
@@ -80,9 +82,9 @@ class Cerebro(private val banco: Banco, private val modelos: Modelos, private va
 
     private val equipe = MutableStateFlow(Ajudantes.DE_FABRICA)
     val ajudantes: StateFlow<List<Ajudante>> = equipe.asStateFlow()
-    private fun mexerNaEquipe(acao: () -> Unit) { linha.launch { equipe.value = Ajudantes.DE_FABRICA + fora { acao(); banco.ajudantes() } } }
-    fun guardarAjudante(a: Ajudante) = mexerNaEquipe { banco.guardarAjudante(a) }
-    fun apagarAjudante(id: Long) = mexerNaEquipe { banco.apagarAjudante(id) }
+    private fun mexerNaEquipe(acao: () -> Unit) = linha.launch { equipe.value = Ajudantes.DE_FABRICA + fora { acao(); banco.ajudantes() } }
+    fun guardarAjudante(a: Ajudante) { mexerNaEquipe { banco.guardarAjudante(a) } }
+    fun apagarAjudante(id: Long) { mexerNaEquipe { banco.apagarAjudante(id) } }
     /** Começa uma conversa com este agente. */
     fun conversarCom(a: Ajudante) {
         nova()
@@ -152,7 +154,8 @@ class Cerebro(private val banco: Banco, private val modelos: Modelos, private va
         } catch (_: Falha) { null }
     }
 
-    init { atualizarLista(); mexerNaMemoria {}; mexerNaEquipe {}; linha.launch { licoes.value = fora { banco.licoes() } }; linha.launch { fora { gaveta.limpar(banco.arquivos()) } } }
+    private var pronto: Job? = null
+    init { atualizarLista(); mexerNaMemoria {}; pronto = mexerNaEquipe {}; linha.launch { licoes.value = fora { banco.licoes() } }; linha.launch { fora { gaveta.limpar(banco.arquivos()) } } }
 
     private fun mexerNaMemoria(acao: () -> Unit) { linha.launch { memoria.value = fora { acao(); banco.lembrancas() } } }
     fun lembrar(texto: String) { val limpo = texto.trim(); if (limpo.isNotEmpty()) mexerNaMemoria { banco.lembrar(limpo, System.currentTimeMillis()) } }
@@ -165,18 +168,38 @@ class Cerebro(private val banco: Banco, private val modelos: Modelos, private va
     private fun quandoAgora() = System.currentTimeMillis()
 
     /** Uma mensagem que chegou e ele contou, em uma conversa própria. Sem resposta do dono, ela não fica guardada. */
-    suspend fun contar(quem: String, fala: String) { nova(); abrirCom(RECADO + quem, fala) { banco.criar(RECADO + quem, quandoAgora(), 0) } }
+    suspend fun contar(quem: String, fala: String) { agora.value.let { if (!it.titulo.startsWith(RECADO) && it.conversa != 0L) deAntes = it.conversa }; nova(); abrirCom(RECADO + quem, fala) { banco.criar(RECADO + quem, quandoAgora(), 0) } }
+    /** A conversa que estava aberta antes de ele contar uma mensagem que chegou. */
+    private var deAntes = 0L
+
+    /** Recomeça de onde parou, mesmo que o Android tenha fechado o app no meio. {@code mudou} guarda a conversa da vez; {@code vazia} diz o que fazer quando não há nenhuma. */
+    fun manter(ultima: Long, mudou: (Long) -> Unit, vazia: () -> Unit = {}) {
+        val equipe = pronto
+        pronto = linha.launch {
+            equipe?.join()
+            val (c, m) = if (ultima == 0L) null to emptyList() else fora { banco.conversa(ultima) to banco.mensagens(ultima) }
+            if (c == null) vazia() else agora.update { if (it.conversa != 0L || it.mensagens.isNotEmpty()) it else it.copy(conversa = c.id, titulo = c.titulo, mensagens = m, agente = c.agente, presentes = c.presentes, vez = c.agente, resumo = c.resumo, resumida = c.resumida, origem = c.origem) }
+        }
+        linha.launch { pronto?.join(); agora.map { it.conversa to it.titulo }.distinctUntilChanged().collect { (id, titulo) -> if (!titulo.startsWith(RECADO)) mudou(id) } }
+    }
     fun nova() {
         parar(); val t = agora.value; agora.value = Tela()
         if (t.mensagens.size == 1 && t.titulo.startsWith(RECADO)) linha.launch { fora { banco.apagar(t.conversa) }; atualizarLista() }
     }
 
-    /** Chamado de novo logo depois, a conversa é a mesma. Passado um tempo, começa outra. */
-    fun retomar() { val t = agora.value; if (t.conversa != 0L && !t.ocupado && System.currentTimeMillis() - (t.mensagens.lastOrNull()?.quando ?: 0) > 10 * 60_000) nova() }
-    /** Ao voltar para o app, começa em uma conversa nova, a menos que haja algo acontecendo ou uma resposta que o dono ainda não viu. */
-    fun voltou(saiu: Long) { val t = agora.value; if (t.conversa != 0L && !t.ocupado && (t.mensagens.lastOrNull()?.quando ?: 0) < saiu) nova() }
-    /** A ligação tem a conversa dela. O agente que estava atendendo continua. */
-    fun novaLigacao() { val t = agora.value; nova(); agora.update { it.copy(agente = t.agente, presentes = t.presentes, vez = t.agente) } }
+    /** Chamado de novo, a conversa é a mesma: outra só nasce quando o dono pede. Um recado já tratado dá lugar à conversa de antes. */
+    fun retomar() {
+        val t = agora.value; if (t.ocupado || !t.titulo.startsWith(RECADO) || deAntes == 0L) return
+        val volta = deAntes; deAntes = 0; if (t.mensagens.size == 1) linha.launch { fora { banco.apagar(t.conversa) }; atualizarLista() }
+        abrir(volta)
+    }
+
+    /** Fora da janela do app, um agente chamado ganha a janela dele em vez de entrar nesta conversa. Devolve falso quando não dá. */
+    var emJanela: (List<Ajudante>, String) -> Boolean = { _, _ -> false }
+    /** O dono pediu uma função ou um botão. Devolve o que dizer, ou null quando não era isso. */
+    var criarRegra: (String) -> String? = { null }
+    /** As funções que ele tem, e as frases combinadas que acabou de dizer. */
+    var regras: (String) -> String = { "" }
 
     fun abrir(id: Long) {
         if (id == agora.value.conversa) return
@@ -198,14 +221,20 @@ class Cerebro(private val banco: Banco, private val modelos: Modelos, private va
     fun enviar(texto: String, anexos: List<Anexo> = emptyList(), voz: String? = null) {
         val limpo = texto.trim().ifEmpty { if (anexos.isEmpty()) "" else if (anexos.any { it.tipo == Tipo.IMAGEM }) "O que há nesta imagem?" else "Resuma este arquivo." }
         if (limpo.isEmpty() || agora.value.ocupado) return
+        // "Novo chat", dito ou escrito: é o único jeito, além do botão, de a conversa trocar.
+        if (anexos.isEmpty() && NOVA.matches(Celular.simples(limpo).replace(Regex("[^a-z0-9 ]"), " ").replace(Regex("\\s+"), " ").trim())) { nova(); return }
         ouvida = voz
         val pedido = if (sobre().memoria) Memoria.pedido(limpo) else null
         agora.update { it.copy(ocupado = true, aviso = null, estado = Estado.ENVIANDO, escrevendo = "", etapa = "Pensando…", guardou = null, cheia = false) }
         trabalho = linha.launch {
-            if (pedido != null) guardarFato(pedido)
+            pronto?.join()
+            val regra = if (anexos.isEmpty()) criarRegra(limpo) else null
+            if (pedido != null && regra == null) guardarFato(pedido)
             Humor.de(limpo)?.let { Sinais.expressar(agora.value.vez, it, 2.5f) }
             val la = naSala()
-            val novos = Ajudantes.chamados(equipe.value, limpo); val saem = if (novos.isEmpty()) Ajudantes.saindo(la, limpo) else emptyList()
+            val chamados = if (regra != null) emptyList() else Ajudantes.chamados(equipe.value, limpo)
+            val foram = if (chamados.isNotEmpty() && emJanela(chamados, limpo)) chamados else emptyList(); val novos = if (foram.isEmpty()) chamados else emptyList()
+            val saem = if (novos.isEmpty() && foram.isEmpty() && regra == null) Ajudantes.saindo(la, limpo) else emptyList()
             val ficam = (la + novos).distinct() - saem.toSet()
             val vez = Ajudantes.vez(ficam, novos, agora.value.agente, limpo).let { if (porTelefone) it.take(1) else it }
             chegando = novos.map { it.id }.toSet(); saiu = saem.map { it.nome }
@@ -220,6 +249,7 @@ class Cerebro(private val banco: Banco, private val modelos: Modelos, private va
             }
             val minha = fora { banco.guardar(id, Mensagem(0, "user", limpo, quando, anexos = anexos)) }
             agora.update { it.copy(mensagens = it.mensagens + minha) }
+            if (regra != null || foram.isNotEmpty()) { continua = false; guardar(id, regra ?: (if (foram.size == 1) "Chamei ${foram[0].nome}. Está na janela dele." else "Chamei ${foram.joinToString(", ") { it.nome }}. Cada um está na sua janela."), "", true, Estado.FELIZ); return@launch }
             rodada(id, vez)
         }
     }
@@ -303,7 +333,7 @@ class Cerebro(private val banco: Banco, private val modelos: Modelos, private va
             val passado = if (dono.memoria && Memoria.falaDoPassado(pergunta.texto)) fora { banco.trechos(Memoria.palavras(pergunta.texto), conversa) } else emptyList()
             val licao = Memoria.licao(pergunta.texto, licoes.value)
             var falas = contexto(prontas, dono.copy(licao = licao, lembrancas = if (dono.memoria) Memoria.escolher(memoria.value, pergunta.texto) else emptyList(), trechos = passado, porTelefone = porTelefone,
-                internet = if (achados != null) Pesquisa.ACHOU else if (precisa) Pesquisa.FALHOU else Pesquisa.NAO_PRECISOU, achados = achados?.texto.orEmpty(), relatorio = relatorio && achados != null, souAgente = agente?.nome.orEmpty(), ouvida = ouvida,
+                internet = if (achados != null) Pesquisa.ACHOU else if (precisa) Pesquisa.FALHOU else Pesquisa.NAO_PRECISOU, achados = achados?.texto.orEmpty(), relatorio = relatorio && achados != null, souAgente = agente?.nome.orEmpty(), ouvida = ouvida, regras = regras(pergunta.texto),
                 resumo = agora.value.resumo, agente = (if (saiu.isEmpty()) "" else "${saiu.joinToString(" e ")} acabou de sair desta conversa, a pedido do dono. Quem responde agora é você. Confirme a saída em uma frase curta e natural, sem se despedir por ele, e siga disponível. ") + agente?.let { "você é o agente “${it.nome}”. ${it.instrucoes}" + if (it.id in chegando) "\nO dono acabou de chamar você para esta conversa. Se ele ainda não disse o que quer, apresente-se em uma frase, diga no que pode ajudar com base no que vocês já conversaram e faça uma pergunta para começar." else "" }.orEmpty() + (if (outros.isEmpty()) "" else "\nTambém estão nesta conversa: " + (outros.map { "${it.nome} (${it.descricao})" } + if (agente != null) listOf("Khaoryn, o assistente principal") else emptyList()).joinToString("; ") + ". Fale só por você, com a sua opinião, sem repetir o que eles já disseram. Pode concordar, discordar e chamar pelo nome."), habilidades = Ajudantes.combinam(equipe.value, pergunta.texto), ferramentas = if (Conferencia.conversaFiada(pergunta.texto)) "" else Ferramentas.explicar(ferramentas) + "\nAgentes que existem: " + equipe.value.filter { it.papel == Papel.AGENTE }.joinToString("; ") { "${it.nome} (${it.descricao})" }))
             if (fotos.isNotEmpty()) falas = fora { falas.dropLast(1) + Fala("user", "", JSONArray().put(JSONObject().put("type", "text").put("text", falas.last().texto)).also { p -> fotos.mapNotNull(gaveta::embutida).forEach { p.put(JSONObject().put("type", "image_url").put("image_url", JSONObject().put("url", it))) } }) }
             val fontes = achados?.fontes.orEmpty().toMutableList()
@@ -588,6 +618,7 @@ class Cerebro(private val banco: Banco, private val modelos: Modelos, private va
         private const val LETRAS = 48_000
         /** Quem pede a foto quer vê-la, e não só ouvir falar dela. */
         private val MOSTRA = Regex("foto|print|captura|mostr|cad[eê]|imagem|ver a tela", RegexOption.IGNORE_CASE)
+        private val NOVA = Regex("^(?:(?:khaoryn|agora|por favor|quero|eu|pode|vamos) )*(?:(?:cri[ae]r?|abr[aei]r?|comec[ae]r?|inici[ae]r?|faca|faz|em|um|uma|outro|outra) )*(?:novo chat|nova conversa|chat novo|conversa nova|outro chat|outra conversa)(?: (?:pra mim|por favor|agora|ai|do zero))*$")
         private const val RECADO = "Mensagem de "
         private val SOZINHO = setOf("pesquisar", "calcular", "procurar_na_memoria", "bateria")
         private const val CHEIA = 36_000
@@ -616,6 +647,7 @@ class Cerebro(private val banco: Banco, private val modelos: Modelos, private va
             when (sobre.ritmo) { Ritmo.MEDIO -> ""; Ritmo.RAPIDO -> "\n\nRitmo rápido, escolhido pelo dono: vá direto à resposta, em poucas frases, sem introdução nem explicação que ele não pediu."
                 Ritmo.LONGO -> "\n\nRitmo longo, escolhido pelo dono: pense com calma antes de escrever, considere mais de um caminho, confira contas, fatos e código, e entregue a resposta completa e bem organizada, com o que ele precisa para usar na hora. Conversa simples continua curta." } +
             (if (sobre.ouvida == null) "" else "\n\nEsta mensagem foi ditada, e quem transcreveu pode ter trocado palavras por outras de som parecido (“oi” por “dói”, “hamster” por “ramisté”)." + (if (sobre.ouvida.isEmpty()) "" else " Uma segunda escuta entendeu: “${sobre.ouvida.take(600)}”.") + " Descubra o que ele quis dizer juntando o som, os nomes que você conhece e o assunto, e faça isso. Se for mandar mensagem a alguém e o texto não fizer sentido, pergunte antes.") +
+            (if (sobre.regras.isEmpty()) "" else "\n\n${sobre.regras}") +
             (if (sobre.ferramentas.isEmpty()) "" else "\n\n${sobre.ferramentas}") +
             (sobre.licao?.let { "\n\nVocê já fez um pedido parecido (“${it.pedido.take(160)}”) e este caminho funcionou: ${it.passos.take(900)}. Use como guia, conferindo a tela." } ?: "") +
             (if (sobre.lembrancas.isEmpty()) "" else "\n\nO que você lembra do dono (use só quando ajudar, sem ficar repetindo; para o resto, use procurar_na_memoria):\n" + sobre.lembrancas.joinToString("\n") { "- ${it.texto}" }) +

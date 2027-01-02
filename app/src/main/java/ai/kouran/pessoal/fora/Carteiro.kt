@@ -39,7 +39,7 @@ object RegrasDoCarteiro {
 class Carteiro : NotificationListenerService() {
     private val linha = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val app get() = application as Kouran
-    private val contados = HashMap<String, Long>()
+    private val contados = HashMap<String, Long>(); private val funcoes = HashMap<String, Long>()
 
     override fun onListenerConnected() { vivo = this }
     override fun onListenerDisconnected() { vivo = null }
@@ -65,6 +65,8 @@ class Carteiro : NotificationListenerService() {
 
     /** Chegou mensagem de alguém e o dono pediu para ser avisado: a janela abre contando. */
     override fun onNotificationPosted(s: StatusBarNotification) {
+        if (app.guardado.regras.any { it.ligada && it.gatilho == ai.kouran.pessoal.acao.Gatilho.MENSAGEM } && !getSystemService(KeyguardManager::class.java).isDeviceLocked)
+            traduzir(s)?.takeIf { it.mensagem && System.currentTimeMillis() - it.quando < 30_000 && System.currentTimeMillis() - (funcoes[it.quem] ?: 0) > 45_000 }?.let { if (app.aconteceu(ai.kouran.pessoal.acao.Gatilho.MENSAGEM, it.quem)) { funcoes[it.quem] = System.currentTimeMillis(); return } }
         // "Com ele ativo": flutuando, esperando o nome ou com a janela aberta. Fora disso, quem avisa é o próprio Android.
         if (!app.guardado.contar || NucleoFlutuante.appAberto || !Settings.canDrawOverlays(this) || !(app.guardado.flutuante || app.guardado.escuta || NucleoFlutuante.janelaAberta)) return
         val a = traduzir(s)?.takeIf { it.mensagem && it.quem.isNotBlank() && it.texto.isNotBlank() } ?: return

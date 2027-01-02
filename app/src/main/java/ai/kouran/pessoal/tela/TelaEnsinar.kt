@@ -52,7 +52,9 @@ import kotlinx.coroutines.withContext
 private class Passo(val diga: String, val dica: String, val qual: Int)
 private const val SOZINHO = 0; private const val FRASE = 1; private const val LEITURA = 2; private const val CHEGA = 3
 
-private val PASSOS = listOf(
+private fun passosDe(nome: String) = listOf(Passo(nome, "No seu tom normal.", SOZINHO), Passo(nome, "De novo, igual.", SOZINHO), Passo(nome, "Agora mais longe do celular.", SOZINHO), Passo(nome, "Como se estivesse com pressa.", SOZINHO),
+    Passo("Hoje de manhã eu fui à padaria comprar pão e café. Depois caminhei até a praça, conversei com um amigo e voltei para casa antes do almoço.", "Leia em voz alta. É assim que eu aprendo o que não é o nome.", LEITURA))
+private val DO_KHAORYN = listOf(
     Passo("Khaoryn", "No seu tom normal.", SOZINHO), Passo("Khaoryn", "De novo, igual.", SOZINHO), Passo("Khaoryn", "Agora mais longe do celular.", SOZINHO), Passo("Khaoryn", "Como se estivesse com pressa.", SOZINHO),
     Passo("Venha, Khaoryn", "A frase inteira, sem parar no meio.", FRASE), Passo("Khaoryn, analise isso pra mim", "A frase inteira, sem parar no meio.", FRASE),
     Passo("Hoje de manhã eu fui à padaria comprar pão e café. Depois caminhei até a praça, conversei com um amigo e voltei para casa antes do almoço.", "Leia em voz alta. É assim que eu aprendo o que não é o meu nome.", LEITURA),
@@ -63,7 +65,8 @@ private fun juntar(p: List<ShortArray>) = ShortArray(p.size * Microfone.PEDACO).
 
 /** O dono diz o nome, duas frases e uma leitura, e o celular aprende o jeito da voz dele. As gravações viram números e são jogadas fora. No fim, um teste de verdade. */
 @Composable
-fun TelaEnsinar(voltar: () -> Unit) {
+fun TelaEnsinar(agente: ai.kouran.pessoal.conversa.Ajudante? = null, voltar: () -> Unit) {
+    val PASSOS = remember(agente) { if (agente == null) DO_KHAORYN else passosDe(agente.nome) }; val deQuem = if (agente == null) Escuta.NOME else "agente-${agente.id}"
     val contexto = LocalContext.current; val linha = rememberCoroutineScope()
     val guardado = (contexto.applicationContext as Kouran).guardado
     var passo by remember { mutableIntStateOf(0) }
@@ -104,9 +107,10 @@ fun TelaEnsinar(voltar: () -> Unit) {
                     Sinais.gesto(Gesto.ENFATIZAR); dizer(listOf("Isso!", "Boa!", "Peguei.", "Perfeito.")[passo % 4]); passo++
                 }
                 dizer("Aprendendo…")
-                val (e, c) = withContext(Dispatchers.Default) { Nome.aprender(o, moldes, sons.take(2), sons.last()) to Nome.aprender(o, moldesChega, emptyList(), sons.last()) }
-                withContext(Dispatchers.IO) { Escuta.guardar(contexto, Escuta.NOME, e); Escuta.guardar(contexto, Escuta.CHEGA, c) }
-                guardado.escuta = true; ensino = e; sons.clear(); dizer("Aprendi sua voz."); Sinais.gesto(Gesto.CELEBRAR)
+                val e = withContext(Dispatchers.Default) { Nome.aprender(o, moldes, if (agente == null) sons.take(2) else emptyList(), sons.last()) }
+                val c = if (agente != null) null else withContext(Dispatchers.Default) { Nome.aprender(o, moldesChega, emptyList(), sons.last()) }
+                withContext(Dispatchers.IO) { Escuta.guardar(contexto, deQuem, e); c?.let { Escuta.guardar(contexto, Escuta.CHEGA, it) } }
+                if (agente == null) guardado.escuta = true; ensino = e; sons.clear(); dizer("Aprendi sua voz."); Sinais.gesto(Gesto.CELEBRAR)
             } catch (falha: SemSom) { dizer(falha.message.orEmpty(), true) } finally { gravando = false; Sinais.nivel(0f) }
         }
     }
@@ -123,8 +127,8 @@ fun TelaEnsinar(voltar: () -> Unit) {
                 else if (detector.vez != Detector.Vez.ACABOU) dizer("Não ouvi nada. Tente de novo.", true)
                 else {
                     val (nota, trecho) = withContext(Dispatchers.Default) { Nome.melhor(o, juntar(partes), e.moldes) }
-                    if (trecho != null && nota < e.leitura * 1.15f) { val novo = e.com(trecho); withContext(Dispatchers.IO) { Escuta.guardar(contexto, Escuta.NOME, novo) }; ensino = novo; dizer("Essa passou, mas aprendi com ela. Chame de novo.", true) }
-                    else dizer("Não pareceu o meu nome. Diga “Khaoryn” do jeito que ensinou.", true)
+                    if (trecho != null && nota < e.leitura * 1.15f) { val novo = e.com(trecho); withContext(Dispatchers.IO) { Escuta.guardar(contexto, deQuem, novo) }; ensino = novo; dizer("Essa passou, mas aprendi com ela. Chame de novo.", true) }
+                    else dizer("Não pareceu o meu nome. Diga “${agente?.nome ?: "Khaoryn"}” do jeito que ensinou.", true)
                 }
             } catch (falha: SemSom) { dizer(falha.message.orEmpty(), true) } finally { gravando = false; Sinais.nivel(0f) }
         }

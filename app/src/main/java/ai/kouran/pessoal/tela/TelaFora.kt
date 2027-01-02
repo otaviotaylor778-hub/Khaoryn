@@ -121,6 +121,15 @@ fun TelaFora(guardado: Guardado, ensinar: () -> Unit, voltar: () -> Unit) {
                 if (!olha) Text("Se o Android disser que a opção é restrita, abra os ajustes do app, toque nos três pontos e escolha “Permitir configurações restritas”.", color = Cores.suave, fontSize = 13.sp, lineHeight = 18.sp)
                 if (!olha) TextButton({ contexto.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", contexto.packageName, null))) }) { Text("Abrir ajustes do app", color = Cores.lavanda) }
             }
+            Cartao("Funções e botões que você criou") {
+                val regras by guardado.regrasAgora.collectAsState()
+                Text("Peça em conversa: “crie um botão pra você voltar ao formato do Game Turbo”, “sempre que eu te der dois toques, leia minhas notificações”, “apague o botão tal”.", color = Cores.suave, fontSize = 15.sp, lineHeight = 21.sp)
+                for (r in regras.orEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) { Text(r.nome, color = Cores.branco, fontSize = 16.sp); Text("${r.quando.replaceFirstChar { it.uppercase() }}: ${r.fazer}", color = Cores.suave, fontSize = 13.sp, lineHeight = 18.sp) }
+                    TextButton({ guardado.regras = guardado.regras - r }) { Text("Apagar", color = Cores.perigo) }
+                    Switch(r.ligada, { sim -> guardado.regras = guardado.regras.map { if (it == r) it.copy(ligada = sim) else it } }, Modifier.semantics { contentDescription = "Função ${r.nome}" })
+                }
+            }
             Cartao("Aviso de que estou ativo") {
                 var some by remember { mutableStateOf(Presenca.escondida(contexto)) }; var existe by remember { mutableStateOf(Presenca.existe(contexto)) }
                 LaunchedEffect(Unit) { while (true) { delay(1_500); some = Presenca.escondida(contexto); existe = Presenca.existe(contexto) } }

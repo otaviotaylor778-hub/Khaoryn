@@ -79,6 +79,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.selected
@@ -106,7 +107,7 @@ class AcoesDaJanela(
 /** Arrasta pela posição na tela, e não na janela: como a janela anda junto com o dedo, a conta pela janela tremeria. */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-private fun Modifier.arrastar(comecar: () -> Pair<Int, Int>, levar: (Int, Int) -> Unit, soltar: () -> Unit, lado: Int = 1): Modifier {
+internal fun Modifier.arrastar(comecar: () -> Pair<Int, Int>, levar: (Int, Int) -> Unit, soltar: () -> Unit, lado: Int = 1): Modifier {
     // Guardado entre desenhos da tela: sem isto, uma resposta chegando no meio do arrasto fazia a janela pular.
     val dedo = remember { floatArrayOf(0f, 0f, 0f, 0f) }
     return pointerInteropFilter { e ->
@@ -176,17 +177,14 @@ fun JanelaLivre(app: Kouran, acoes: AcoesDaJanela) = TemaKouran { CompositionLoc
                 Aba.VISUAL -> Visual(app, acoes)
             } }
             tela.pergunta?.let { p ->
-                Column(Modifier.fillMaxWidth().background(Cores.cartaoAlto).padding(12.dp), Arrangement.spacedBy(8.dp)) {
-                    Text(p.texto, Modifier.heightIn(max = 130.dp).verticalScroll(rememberScrollState()), Cores.branco, fontSize = 15.sp, lineHeight = 20.sp)
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        OutlinedButton({ p.resposta.complete(false) }, Modifier.weight(1f)) { Text("Cancelar", color = Cores.branco, maxLines = 1) }
-                        Button({ p.resposta.complete(true) }, Modifier.weight(1f)) { Text("Pode", maxLines = 1) }
-                    }
-                }
+                Pergunta(p)
             }
             // O núcleo passeia só acima daqui.
             if (aba == Aba.CONVERSA) Column(Modifier.alvo(ALVO_ESCRITA)) {
             if (tela.pergunta == null && !pequena) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 10.dp, vertical = 4.dp), Arrangement.spacedBy(8.dp)) {
+                val minhas by app.guardado.regrasAgora.collectAsState()
+                // Os botões que o dono mandou criar vêm primeiro. Segurar não apaga: quem apaga é ele, pedindo.
+                minhas.orEmpty().filter { it.ligada && it.gatilho == ai.kouran.pessoal.acao.Gatilho.BOTAO }.forEach { r -> Ficha(Icones.brilho, r.nome, !tela.ocupado) { app.executar(r) } }
                 Ficha(Icones.busca, "Analisar a tela", !tela.ocupado) { mandar(ANALISAR) }
                 Ficha(Icones.conversa, "Mensagens", !tela.ocupado) { mandar(MENSAGENS) }
                 Ficha(Icones.telefone, "Ligar", true) { acoes.abrirApp("ligar") }
@@ -205,20 +203,36 @@ fun JanelaLivre(app: Kouran, acoes: AcoesDaJanela) = TemaKouran { CompositionLoc
     }
 } }
 
+@Composable
+internal fun Pergunta(p: ai.kouran.pessoal.conversa.Consulta) = Column(Modifier.fillMaxWidth().background(Cores.cartaoAlto).padding(12.dp), Arrangement.spacedBy(8.dp)) {
+    Text(p.texto, Modifier.heightIn(max = 130.dp).verticalScroll(rememberScrollState()), Cores.branco, fontSize = 15.sp, lineHeight = 20.sp)
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        OutlinedButton({ p.resposta.complete(false) }, Modifier.weight(1f)) { Text("Cancelar", color = Cores.branco, maxLines = 1) }
+        Button({ p.resposta.complete(true) }, Modifier.weight(1f)) { Text("Pode", maxLines = 1) }
+    }
+}
+
+/** A imagem que ele mandou, dentro da janela. Tocar abre no app. */
+@Composable
+private fun Retrato(app: Kouran, a: ai.kouran.pessoal.anexo.Anexo) {
+    val foto by androidx.compose.runtime.produceState<android.graphics.Bitmap?>(null, a) { value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { app.gaveta.miniatura(a, 900) }.getOrNull() } }
+    foto?.let { androidx.compose.foundation.Image(it.asImageBitmap(), "Imagem enviada pelo Khaoryn", Modifier.fillMaxWidth().heightIn(max = 260.dp).clip(RoundedCornerShape(12.dp))) }
+}
+
 private const val ANALISAR = "Analise o que está na tela aberta agora e me diga o mais importante."
 private const val MENSAGENS = "Entre no WhatsApp e veja quais são as mensagens pendentes."
 
 @Composable
-private fun Canto(onde: Modifier, esquerda: Boolean) = Canvas(onde.size(40.dp)) {
+internal fun Canto(onde: Modifier, esquerda: Boolean) = Canvas(onde.size(40.dp)) {
     val g = 3.dp.toPx(); val m = 7.dp.toPx(); val raio = 20.dp.toPx()
     drawArc(Cores.lavanda.copy(alpha = .9f), if (esquerda) 90f else 0f, 90f, false, Offset(if (esquerda) m else size.width - m - raio * 2, size.height - m - raio * 2), androidx.compose.ui.geometry.Size(raio * 2, raio * 2), style = Stroke(g, cap = StrokeCap.Round))
 }
 
 @Composable
-private fun Lista(dentro: @Composable () -> Unit) = Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 12.dp, end = 12.dp, bottom = 34.dp), Arrangement.spacedBy(6.dp)) { dentro() }
+internal fun Lista(dentro: @Composable () -> Unit) = Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 12.dp, end = 12.dp, bottom = 34.dp), Arrangement.spacedBy(6.dp)) { dentro() }
 
 @Composable
-private fun Item(icone: ImageVector, nome: String, detalhe: String, escolhido: Boolean, aoTocar: () -> Unit) {
+internal fun Item(icone: ImageVector, nome: String, detalhe: String, escolhido: Boolean, aoTocar: () -> Unit) {
     val forma = RoundedCornerShape(16.dp)
     Row(Modifier.fillMaxWidth().clip(forma).background(if (escolhido) Cores.aceso else SolidColor(Cores.cartao)).border(1.dp, if (escolhido) Cores.violeta else Cores.borda, forma).clickable(role = Role.Button, onClick = aoTocar).heightIn(min = 48.dp).padding(12.dp, 8.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
         Icon(if (escolhido) Icones.certo else icone, null, Modifier.size(18.dp), Cores.lavanda)
@@ -312,8 +326,8 @@ private fun Ficha(icone: ImageVector, nome: String, ligada: Boolean, aoTocar: ()
 }
 
 @Composable
-private fun Falas(app: Kouran, recado: String) {
-    val tela by app.cerebro.tela.collectAsState()
+internal fun Falas(app: Kouran, recado: String, cerebro: ai.kouran.pessoal.conversa.Cerebro = app.cerebro) {
+    val tela by cerebro.tela.collectAsState()
     val lista = rememberLazyListState()
     val total = tela.mensagens.size + 1
     LaunchedEffect(total, tela.escrevendo, tela.aviso, recado) { lista.scrollToItem(total, 100_000) }
@@ -323,7 +337,7 @@ private fun Falas(app: Kouran, recado: String) {
         if (tela.mensagens.isEmpty() && !tela.ocupado && recado.isEmpty()) item { Text("Estou aqui. Peça por voz ou escreva. Minimize que eu continuo na tela. Para me dispensar, diga “já chega” ou toque no X.", Modifier.padding(8.dp), Cores.suave, fontSize = 15.sp, lineHeight = 21.sp) }
         items(tela.mensagens, key = { it.id }) { m ->
             if (m.papel == "user") Box(Modifier.fillMaxWidth(), Alignment.CenterEnd) { Text(m.texto, Modifier.widthIn(max = 260.dp).clip(RoundedCornerShape(16.dp, 4.dp, 16.dp, 16.dp)).background(Cores.aceso).padding(12.dp, 8.dp), Cores.branco, fontSize = 15.sp, lineHeight = 20.sp) }
-            else Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp, 16.dp, 16.dp, 16.dp)).background(Cores.vidro).padding(12.dp, 8.dp), Arrangement.spacedBy(6.dp)) { TextoRico(m.texto, ::copiar) }
+            else Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp, 16.dp, 16.dp, 16.dp)).background(Cores.vidro).padding(12.dp, 8.dp), Arrangement.spacedBy(6.dp)) { TextoRico(m.texto, ::copiar); m.anexos.filter { it.tipo == ai.kouran.pessoal.anexo.Tipo.IMAGEM }.forEach { Retrato(app, it) } }
         }
         item { Column {
             val aviso = recado.ifEmpty { tela.aviso?.texto.orEmpty() }
@@ -335,17 +349,17 @@ private fun Falas(app: Kouran, recado: String) {
 }
 
 @Composable
-private fun Escrita(app: Kouran, ocupado: Boolean, ouvindo: Boolean, acoes: AcoesDaJanela, mandar: (String) -> Unit) {
+internal fun Escrita(app: Kouran, ocupado: Boolean, ouvindo: Boolean, acoes: AcoesDaJanela, mandar: (String) -> Unit, cerebro: ai.kouran.pessoal.conversa.Cerebro = app.cerebro) {
     val rascunho = rememberTextFieldState(); val forma = RoundedCornerShape(24.dp)
     Row(Modifier.fillMaxWidth().padding(start = 30.dp, end = 30.dp, top = 4.dp, bottom = 10.dp).clip(forma).background(Cores.cartao).border(1.dp, Cores.borda, forma).padding(4.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
         BasicTextField(rascunho, Modifier.weight(1f).padding(start = 12.dp).pointerAntes { NucleoFlutuante.mexeu(); acoes.focar(true) }.onFocusChanged { if (it.isFocused) acoes.focar(true) }.semantics { contentDescription = "Mensagem na janela" }, textStyle = TextStyle(Cores.branco, 15.sp),
             lineLimits = TextFieldLineLimits.MultiLine(1, 3), cursorBrush = SolidColor(Cores.violeta), keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             decorator = { campo -> Box { if (rascunho.text.isEmpty()) Text("Peça algo…", color = Cores.suave, fontSize = 15.sp); campo() } })
-        if (ocupado) BotaoRedondo(Icones.parar, "Parar", aceso = true) { app.voz.calar(); app.cerebro.parar() }
+        if (ocupado) BotaoRedondo(Icones.parar, "Parar", aceso = true) { app.voz.calar(); cerebro.parar() }
         else if (ouvindo) BotaoRedondo(Icones.certo, "Terminei de falar", aceso = true) { app.voz.pronto() }
         else if (rascunho.text.isBlank()) BotaoRedondo(Icones.microfone, "Falar", aceso = true) {
             NucleoFlutuante.mexeu()
-            if (app.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) NucleoFlutuante.recado.value = "Abra o app e toque no microfone uma vez para autorizar." else app.voz.ouvir()
+            if (app.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) NucleoFlutuante.recado.value = "Abra o app e toque no microfone uma vez para autorizar." else app.voz.ouvir(cerebro)
         } else BotaoRedondo(Icones.enviar, "Enviar da janela", aceso = true) { val t = rascunho.text.toString(); rascunho.clearText(); acoes.focar(false); mandar(t) }
     }
 }

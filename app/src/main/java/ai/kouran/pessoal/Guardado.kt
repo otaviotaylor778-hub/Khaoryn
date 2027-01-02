@@ -62,6 +62,15 @@ class Guardado(contexto: Context) {
     var ritmo
         get() = dados.getString("ritmo", null)?.let { n -> ai.kouran.pessoal.conversa.Ritmo.entries.firstOrNull { it.name == n } } ?: ai.kouran.pessoal.conversa.Ritmo.MEDIO
         set(r) = dados.edit { putString("ritmo", r.name) }
+    /** As funções e os botões que o dono criou conversando. */
+    private val regrasVivas = kotlinx.coroutines.flow.MutableStateFlow<List<ai.kouran.pessoal.acao.Regra>?>(null)
+    val regrasAgora: kotlinx.coroutines.flow.StateFlow<List<ai.kouran.pessoal.acao.Regra>?> get() { regras; return regrasVivas }
+    var regras: List<ai.kouran.pessoal.acao.Regra>
+        get() = regrasVivas.value ?: ai.kouran.pessoal.acao.Regras.ler(dados.getString("regras", "").orEmpty()).also { regrasVivas.value = it }
+        set(l) { regrasVivas.value = l; dados.edit { putString("regras", ai.kouran.pessoal.acao.Regras.escrever(l)) } }
+    /** A conversa em que cada um parou: fechar e abrir volta para ela. 0 é o Khaoryn. */
+    fun ultima(quem: Long) = dados.getLong("ultima_$quem", 0)
+    fun ultima(quem: Long, conversa: Long) = dados.edit { putLong("ultima_$quem", conversa) }
     /** O dono pediu para ele ficar parado e calado. Continua obedecendo. */
     var quieto
         get() = dados.getBoolean("quieto", false)

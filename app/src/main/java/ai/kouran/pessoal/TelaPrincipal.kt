@@ -125,12 +125,12 @@ open class TelaPrincipal : ComponentActivity() {
     private var pedidoDeFora by mutableStateOf<Long?>(null)
     private fun receber(i: Intent?) {
         // Volta de um trabalho na tela: segue na mesma conversa.
-        if (i?.getBooleanExtra("seguir", false) == true) { i.removeExtra("seguir"); saiu = 0 }
+        if (i?.getBooleanExtra("seguir", false) == true) i.removeExtra("seguir")
         i?.getLongExtra("conversa", 0)?.takeIf { it > 0 }?.let { pedidoDeFora = it }; i?.removeExtra("conversa")
         // Estas telas são públicas, como toda tela inicial. Uma ação pronta só vale se saiu do próprio app.
         val meu = i?.getStringExtra("passe") == (application as Kouran).guardado.passe; i?.removeExtra("passe")
         i?.getStringExtra("acao")?.takeIf { it.isNotEmpty() && meu }?.let { acaoDeFora = it }; i?.removeExtra("acao")
-        i?.getStringExtra("destino")?.takeIf { meu }?.let { d -> destinoDeFora = Destino.entries.firstOrNull { it.name == d && it !in listOf(Destino.CHAMADA, Destino.MEDICAO) } }; i?.removeExtra("destino")
+        i?.getStringExtra("destino")?.takeIf { meu }?.let { d -> destinoDeFora = Destino.entries.firstOrNull { it.name == d && it !in listOf(Destino.CHAMADA, Destino.MEDICAO) } ; agenteDeFora = i.getLongExtra("agente", 0) }; i?.removeExtra("destino")
         // Texto ou arquivo compartilhado por outro app.
         if (i?.action == Intent.ACTION_SEND || i?.action == Intent.ACTION_SEND_MULTIPLE || i?.action == Intent.ACTION_PROCESS_TEXT) {
             textoDeFora = (i.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT) ?: i.getCharSequenceExtra(Intent.EXTRA_TEXT))?.toString()?.take(20_000)
@@ -142,6 +142,7 @@ open class TelaPrincipal : ComponentActivity() {
     }
     private var acaoDeFora by mutableStateOf("")
     /** Uma tela pedida pela janela flutuante ou por um aviso. */
+    private var agenteDeFora by mutableStateOf(0L)
     private var destinoDeFora by mutableStateOf<Destino?>(null)
     private var textoDeFora by mutableStateOf<String?>(null)
     private var arquivosDeFora by mutableStateOf<List<Uri>>(emptyList())
@@ -172,7 +173,7 @@ open class TelaPrincipal : ComponentActivity() {
         val chamada by app.chamada.estado.collectAsState()
         val frase by app.falante.frase.collectAsState()
         var querLigar by rememberSaveable { mutableStateOf(false) }
-        fun falar(ligar: Boolean) { if (ligar) { app.voz.cancelar(); app.voz.calar(); app.cerebro.novaLigacao(); app.chamada.ligar(); destino = Destino.CHAMADA } else app.voz.ouvir() }
+        fun falar(ligar: Boolean) { if (ligar) { app.voz.cancelar(); app.voz.calar(); app.chamada.ligar(); destino = Destino.CHAMADA } else app.voz.ouvir() }
         val pedirMicrofone = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { deu ->
             if (deu) falar(querLigar) else startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
         }
@@ -232,8 +233,8 @@ open class TelaPrincipal : ComponentActivity() {
                 Destino.PERSONALIZAR -> TelaPersonalizar(app) { destino = Destino.AJUSTES }
                 Destino.VOZES -> TelaVozes(app.vozes, app.guardado, app.falante) { destino = Destino.AJUSTES }
                 Destino.GUARDA -> TelaGuarda(app, { protegerPrevia(it) }) { destino = Destino.AJUSTES }
-                Destino.ENSINAR -> TelaEnsinar { if (app.guardado.escuta) Escuta.ligar(this@TelaPrincipal); destino = Destino.FORA }
-                Destino.FORA -> TelaFora(app.guardado, { destino = Destino.ENSINAR }) { destino = Destino.AJUSTES }
+                Destino.ENSINAR -> TelaEnsinar(app.cerebro.ajudantes.value.firstOrNull { it.id == agenteDeFora }) { agenteDeFora = 0; if (app.guardado.escuta) Escuta.ligar(this@TelaPrincipal); destino = Destino.FORA }
+                Destino.FORA -> TelaFora(app.guardado, { agenteDeFora = 0; destino = Destino.ENSINAR }) { destino = Destino.AJUSTES }
                 Destino.AJUSTES -> TelaAjustes(nome, { app.guardado.nome = it; nome = it }, modelo, app.guardado, app.voz.falante, { destino = Destino.INICIO }) { deAjustes = true; destino = it }
                 Destino.CHAMADA -> TelaChamada(chamada, frase, tela.mensagens.lastOrNull { it.papel == "assistant" }?.modelo.orEmpty(), app.chamada, { falar(true) }) { destino = Destino.INICIO }
                 Destino.AGENTES -> TelaAgentes(ajudantes, app.cerebro, ::enviar, { sair() }) { app.cerebro.conversarCom(it); destino = Destino.INICIO }
@@ -253,11 +254,10 @@ open class TelaPrincipal : ComponentActivity() {
     override fun onStop() {
         super.onStop()
         abertas--; NucleoFlutuante.appAberto = abertas > 0
-        saiu = if (esperando || Olho.trabalhando) 0 else System.currentTimeMillis(); esperando = false
         if (!isChangingConfigurations) (application as Kouran).run { porta.saiu(); voz.cancelar(); if (Olho.trabalhando) return; if (chamada.estado.value.fase == Fase.FIM) voz.calar() else chamada.pausar() }
     }
 
-    override fun onStart() { super.onStart(); abertas++; NucleoFlutuante.appAberto = true; naFrente = WeakReference(this); (application as Kouran).run { if (saiu > 0 && System.currentTimeMillis() - saiu > (if (folha) 10_000 else 30_000) && chamada.estado.value.fase == Fase.FIM) cerebro.voltou(saiu); saiu = 0; porta.voltou(); protegerPrevia(guardado.trancado); chamada.voltar() } }
+    override fun onStart() { super.onStart(); abertas++; NucleoFlutuante.appAberto = true; naFrente = WeakReference(this); (application as Kouran).run { cerebro.retomar(); porta.voltou(); protegerPrevia(guardado.trancado); chamada.voltar() } }
 
     /** Com o app trancado, a lista de apps recentes não mostra a conversa. */
     private fun protegerPrevia(sim: Boolean) { setRecentsScreenshotEnabled(!sim) }
@@ -300,15 +300,9 @@ open class TelaPrincipal : ComponentActivity() {
 
     private fun enviar(texto: String) = startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, texto), null))
 
-    /** Escolher uma foto, compartilhar ou abrir um link não é ir embora: na volta, a conversa é a mesma. */
-    @Deprecated("O Android chama aqui para toda tela que o app abre")
-    override fun startActivityForResult(intent: Intent, requestCode: Int, options: Bundle?) { esperando = true; @Suppress("DEPRECATION") super.startActivityForResult(intent, requestCode, options) }
-
     companion object {
         /** Quantas telas do app estão visíveis. */
         private var abertas = 0
-        private var saiu = 0L
-        private var esperando = false
         private var naFrente = WeakReference<TelaPrincipal>(null)
         /** Deixa aparecer o app que estava atrás, sem fechar a conversa. */
         fun sairDaFrente() { naFrente.get()?.takeIf { !it.isFinishing && it !is Painel }?.moveTaskToBack(true) }

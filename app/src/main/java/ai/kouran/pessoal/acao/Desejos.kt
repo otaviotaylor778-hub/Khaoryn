@@ -19,6 +19,7 @@ object Desejos {
     private const val FIM = "(?: (?:ai|aqui|agora|por favor|um pouco|por enquanto|no canto|no seu canto|na tela|sem se mexer|sem se mover|e quieto|e parado|e calado|so me obedecendo|de boa|imovel|ta))*$"
     private val QUIETO = Regex(INICIO + "(?:(?:fi[cq]\\w*|fique|deixa ele|seja) (?:bem |so |mais )?(?:quiet\\w*|parad\\w*|imovel|estatic\\w*|sem se mexer|sem se mover|de boa)|par[ae] (?:de )?(?:se )?(?:mexer|mover|pular|andar|mexendo)|nao se (?:mexa|mexe|mova)|sossega|aquieta|se aquieta|para quieto|pare quieto|para ai)" + FIM)
     private val SOLTA = Regex(INICIO + "(?:(?:se mex[ae]|se mov[ae])|(?:volta|volte|pode voltar) a (?:se )?(?:mexer|mover|andar|brincar)|pode (?:se )?(?:mexer|mover|andar|se soltar|brincar)|se solta|fi[cq]\\w* animad\\w*)" + FIM)
+    private val CRIA = Regex("\\b(?:cri[ae]\\w*|adicion\\w*|faca|faz|bot[ae]|coloc\\w*|quero|apag\\w*|tir[ae]|mud[ae]) (?:\\w+ ){0,2}?(?:botao|funcao|regra)\\b(?! flutuante)|\\b(?:sempre que|toda vez|todas as vezes)\\b")
     private val FALA_DE_OUTRA_COISA = Regex("\\b(?:o que e|por que|como (?:faco|funciona)|imagem|desenh\\w+|codigo|site|excel|planilha|whatsapp|notificac\\w+|volume|do app|aplicativo)\\b")
 
     fun virar(texto: String): Virar? {
@@ -27,6 +28,8 @@ object Desejos {
         if (SOME.matches(t)) return Virar(Corpinho.SUMIDO)
         if (SOLTA.matches(t)) return Virar(quieto = false)
         if (QUIETO.matches(t)) return Virar(quieto = true)
+        // Criar um botão ou uma função que muda a forma não é mudar a forma agora.
+        if (CRIA.containsMatchIn(t)) return null
         if (FALA_DE_OUTRA_COISA.containsMatchIn(t) || !MUDA.containsMatchIn(t)) return null
         // "no lugar da janela" e "feche a janela" dizem o que ele NÃO quer.
         val limpo = t.replace(Regex("(?:no lugar|em vez|ao inves|sem|fech[ae]\\w*|tir[ae]\\w*|nao)(?: de| do| da| dessa| essa| esta| a| ser| uma| um)* (?:janela|pop ?up|popup|telinha)(?: livre)?"), " ")

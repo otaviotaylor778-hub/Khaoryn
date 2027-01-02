@@ -1,5 +1,6 @@
 package ai.kouran.pessoal.acao
 
+import kotlinx.coroutines.flow.first
 import ai.kouran.pessoal.Kouran
 import ai.kouran.pessoal.R
 import ai.kouran.pessoal.TelaPrincipal
@@ -93,6 +94,7 @@ class Despertar : BroadcastReceiver() {
             try {
                 when {
                     acao.startsWith("adiar") -> { Avisos.tirar(contexto, id); app.agenda.adiar(id, 10) }
+                    acao.startsWith("responder") -> responder(app, contexto, intencao, id)
                     acao.startsWith("feito") -> Avisos.tirar(contexto, id)
                     acao.startsWith("marcado-adiado") -> app.agenda.adiado(id)
                     acao.startsWith("marcado") -> app.agenda.chegou(id)
@@ -100,6 +102,21 @@ class Despertar : BroadcastReceiver() {
                 }
             } finally { espera.finish() }
         }
+    }
+}
+
+/** O dono respondeu pela própria notificação. */
+private suspend fun responder(app: Kouran, contexto: Context, intencao: Intent, quem: Long) {
+    val texto = android.app.RemoteInput.getResultsFromIntent(intencao)?.getCharSequence(Avisos.RESPOSTA)?.toString()?.trim().orEmpty(); if (texto.isEmpty()) return
+    withContext(Dispatchers.Main) {
+        val cerebro = if (quem == 0L) app.cerebro else app.cerebro.ajudantes.value.firstOrNull { it.id == quem }?.let(app::cerebroDe) ?: return@withContext
+        app.modelos.abrir()
+        kotlinx.coroutines.withTimeoutOrNull(5_000) { cerebro.tela.first { !it.ocupado } }
+        cerebro.enviar(texto)
+        // A janela de um agente pode estar fechada: aqui o aviso dele é atualizado de qualquer jeito.
+        kotlinx.coroutines.withTimeoutOrNull(45_000) { cerebro.tela.first { it.ocupado }; cerebro.tela.first { !it.ocupado } }
+        val t = cerebro.tela.value; if (t.ocupado) return@withContext
+        Avisos.conversa(contexto, quem, if (quem == 0L) "Khaoryn" else app.cerebro.ajudantes.value.firstOrNull { it.id == quem }?.nome.orEmpty(), t.mensagens.takeLast(4), t.conversa, calado = true)
     }
 }
 
@@ -138,6 +155,21 @@ object Avisos {
     fun lembrete(contexto: Context, m: Marcado) {
         fun botao(nome: String, acao: String) = Notification.Action.Builder(null as Icon?, nome, PendingIntent.getBroadcast(contexto, m.id.toInt(), Intent(contexto, Despertar::class.java).setAction("$acao-${m.id}").putExtra("id", m.id), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)).build()
         if (pode(contexto)) gerente(contexto).notify(m.id.toInt(), base(contexto, "lembretes", m.id, "Lembrete", m.texto, 0).setCategory(Notification.CATEGORY_REMINDER).addAction(botao("Feito", "feito")).addAction(botao("Daqui a 10 min", "adiar")).build())
+    }
+    const val RESPOSTA = "resposta"
+    /** Igual à mensagem de um contato: nome, foto, as últimas falas e o campo para responder sem abrir nada. */
+    fun conversa(contexto: Context, quem: Long, nome: String, falas: List<ai.kouran.pessoal.conversa.Mensagem>, conversa: Long, calado: Boolean = false) {
+        if (!pode(contexto) || falas.isEmpty()) return
+        val g = gerente(contexto); g.createNotificationChannel(NotificationChannel("conversas", "Mensagens do Khaoryn e dos agentes", NotificationManager.IMPORTANCE_HIGH))
+        val rosto = Icon.createWithResource(contexto, R.mipmap.ic_launcher); val ele = android.app.Person.Builder().setName(nome).setIcon(rosto).setKey("ele-$quem").setImportant(true).build(); val dono = android.app.Person.Builder().setName("Você").build(); val atalho = "conversa-$quem"
+        val abrir = Intent(contexto, TelaPrincipal::class.java).setAction(Intent.ACTION_VIEW).putExtra("conversa", conversa).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        runCatching { contexto.getSystemService(android.content.pm.ShortcutManager::class.java).pushDynamicShortcut(android.content.pm.ShortcutInfo.Builder(contexto, atalho).setShortLabel(nome).setLongLived(true).setIcon(rosto).setPerson(ele).setIntent(Intent(contexto, TelaPrincipal::class.java).setAction(Intent.ACTION_VIEW)).build()) }
+        val estilo = Notification.MessagingStyle(dono).also { e -> falas.forEach { m -> e.addMessage(Notification.MessagingStyle.Message(m.texto.replace(Regex("[*#`]+"), "").take(1_500), m.quando, if (m.papel == "user") null else ele)) } }
+        val numero = 910_000 + (quem % 50_000).toInt()
+        val resposta = PendingIntent.getBroadcast(contexto, numero, Intent(contexto, Despertar::class.java).setAction("responder-$quem").putExtra("id", quem), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE)
+        g.notify(numero, Notification.Builder(contexto, "conversas").setSmallIcon(R.drawable.ic_aviso).setColor(0xFF7C3AFF.toInt()).setStyle(estilo).setShortcutId(atalho).setCategory(Notification.CATEGORY_MESSAGE).setAutoCancel(true).setOnlyAlertOnce(calado).setShowWhen(true)
+            .setVisibility(Notification.VISIBILITY_PRIVATE).setContentIntent(PendingIntent.getActivity(contexto, numero, abrir, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
+            .addAction(Notification.Action.Builder(null as Icon?, "Responder", resposta).addRemoteInput(android.app.RemoteInput.Builder(RESPOSTA).setLabel("Mensagem").build()).setAllowGeneratedReplies(true).setSemanticAction(Notification.Action.SEMANTIC_ACTION_REPLY).build()).build())
     }
     fun rotina(contexto: Context, id: Long, titulo: String, resposta: String, conversa: Long) { if (pode(contexto)) gerente(contexto).notify(id.toInt(), base(contexto, "rotinas", id, titulo, resposta, conversa).build()) }
     /** Sem a permissão de aparecer por cima, o sinal de que ele ouviu é um aviso. */

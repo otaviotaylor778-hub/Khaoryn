@@ -188,6 +188,6 @@ object Nome {
 
 /** O que vale como "pode ir embora", já em texto. */
 object Despedida {
-    private val SIM = Regex("^(?:(?:ok|ta bom|ta|certo|beleza|valeu|obrigad[oa]|entao|${ai.kouran.pessoal.Chamado.NOME}|ai) )*(?:ja chega|chega|pode ir|pode sumir|pode fechar|some|suma|tchau|ate mais|ate logo|era so isso|e so isso|so isso|fecha(?: a janela)?|para de ouvir)(?: (?:por hoje|por agora|ja|obrigad[oa]|${ai.kouran.pessoal.Chamado.NOME}|ai|ia|valeu))*$")
+    private val SIM = Regex("^(?:(?:ok|ta bom|ta|certo|beleza|valeu|obrigad[oa]|entao|${ai.kouran.pessoal.Chamado.NOME}|ai) )*(?:ja chega|chega|pode ir(?: embora)?|vai embora|vai la|sai da tela|some da tela|pode sair|pode sumir|pode fechar|some|suma|tchau|ate mais|ate logo|era so isso|e so isso|so isso|fecha(?: a janela)?|para de ouvir)(?: (?:por hoje|por agora|ja|obrigad[oa]|${ai.kouran.pessoal.Chamado.NOME}|ai|ia|valeu))*$")
     fun eh(texto: String) = SIM.matches(ai.kouran.pessoal.acao.Celular.simples(texto).replace(Regex("\\s+"), " "))
 }

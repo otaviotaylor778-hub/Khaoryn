@@ -57,6 +57,20 @@ object Ajudantes {
         val resto = t.substring(CHAMAR.find(t)!!.range.first)
         return (listOf(um) + citados(agentes, resto)).distinct()
     }
+    /** O que pedir ao agente que acabou de ser chamado: "chama o pesquisador pra ver o preço do arroz" vira "ver o preço do arroz". Vazio quando só chamaram. */
+    fun resto(quais: List<Ajudante>, texto: String): String {
+        val p = texto.trim().split(Regex("\\s+")); fun eh(t: String) = Celular.simples(t).trim(',', '.', '!', '?', ':').let { s -> s.length > 3 && quais.any { a -> Celular.simples(a.nome).split(' ').any { it == s || Entender.perto(s, it) != null } } }
+        val i = p.indexOfLast(::eh); if (i < 0) return ""
+        val r = p.drop(i + 1).dropWhile { Celular.simples(it).trim(',', '.', ':') in setOf("e", "ai", "a", "por", "favor", "agora", "aqui", "pra", "para", "pro", "que", "ca", "mim", "em", "na", "no", "janela", "popup", "pop-up", "pede", "peca", "fala", "manda", "diz", "ele", "ela", "conversa", "tela", "") }
+        return if (r.size >= 2) r.joinToString(" ").replaceFirstChar { it.uppercase() } else ""
+    }
+    /** A fala começa pelo nome de um agente que está na tela: é com ele. Devolve o agente e o pedido sem o nome. */
+    fun falouCom(quais: List<Ajudante>, texto: String): Pair<Ajudante, String>? {
+        val p = texto.trim().split(Regex("\\s+")); val i = p.take(3).indexOfFirst { Celular.simples(it).trim(',', '.', '!', '?') !in setOf("o", "a", "ei", "oi", "ola", "e", "ou", "hey", "") }; if (i < 0) return null
+        val s = Celular.simples(p[i]).trim(',', '.', '!', '?', ':')
+        val a = quais.firstOrNull { q -> Celular.simples(q.nome).split(' ').first().let { it == s || s.length > 4 && Entender.perto(s, it) != null } } ?: return null
+        return a to p.drop(i + Celular.simples(a.nome).split(' ').size.coerceAtMost(p.size - i)).joinToString(" ").replaceFirstChar { it.uppercase() }
+    }
     /** Os que têm o nome no texto, na ordem em que aparecem. */
     fun citados(quais: List<Ajudante>, texto: String): List<Ajudante> { val t = Celular.simples(texto).replace(Regex("\\s+"), " "); return quais.mapNotNull { a -> Entender.achar(a.nome, t)?.let { a to it.first } }.sortedBy { it.second }.map { it.first } }
     private val SAI_DIRETO = Regex("^(?:(?:ja|agora|ok|pronto|voce|vc|obrigad[oa]) )*(?:pode (?:sair|ir)|sai[ar]?|sair|vaza|tchau|dispensad[oa])(?: (?:daqui|fora|embora|agora|ja|por favor|obrigad[oa]))*$")

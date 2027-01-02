@@ -60,4 +60,9 @@ class AtenderTest {
         for (s in listOf("o carro ficou parado na rua", "fica quieto sobre o segredo da Ana")) assertNull(s, Desejos.virar(s)?.quieto)
         val v = Desejos.virar("fica quieto")!!; assertEquals(v, Desejos.ler(Desejos.escrever(v)))
     }
+
+    @Test fun nomeMalTranscritoAindaChama() {
+        for (s in listOf("Caio Rin, abre o YouTube", "Cau Rin, manda oi pra Ana", "Corin, que horas são")) assertTrue(s, Atender.citou(s) || Atender.citou(Atender.comNome(s)))
+        for (n in listOf("o carro quebrou ontem de novo", "quarta eu vou sair cedo", "a Carolina chegou atrasada")) assertFalse(n, Atender.citou(Atender.comNome(n)))
+    }
 }

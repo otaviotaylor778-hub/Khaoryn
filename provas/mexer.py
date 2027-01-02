@@ -1,5 +1,5 @@
 """Mexer em outros apps, chamar agente, criar habilidade e continuar conversa cheia, com apps e serviço de mentira."""
-import importlib.util, os, sys, time
+import re, importlib.util, os, sys, time
 
 
 def trazer(nome):
@@ -93,8 +93,10 @@ modo["respostas"] = {"escreva muito": "palavra repetida " * 2_300}
 a.adb("shell", "input", "keyevent", "3"); a.abrir(); maos(); perguntar("escreva muito"); a.achar("Esta conversa está cheia", espera=400); a.foto("8-cheia")
 modo["respostas"] = {}; a.tocar("Continuar em um novo chat"); a.achar("Continuando “", espera=60); a.foto("9-continuacao")
 antes = len(pedidos); perguntar("onde paramos"); time.sleep(8); assert len(pedidos) > antes and "já conversaram" in pedidos[-1]["messages"][0]["content"], "o resumo deve ir junto"
-# Depois de um tempo fora, o app volta em uma conversa nova.
-a.adb("shell", "input", "keyevent", "3"); time.sleep(35); a.adb("shell", "am", "start", "-W", "-n", a.APP + "/ai.kouran.pessoal.TelaPrincipal"); time.sleep(3); a.achar("Como posso te ajudar hoje"); a.foto("10-nova")
+# Sair e voltar não cria conversa: outra só nasce quando o dono pede.
+a.adb("shell", "input", "keyevent", "3"); time.sleep(35); a.adb("shell", "am", "start", "-W", "-n", a.APP + "/ai.kouran.pessoal.TelaPrincipal"); time.sleep(3); assert not a.tem("Seu assistente de IA avançado.\nComo posso te ajudar hoje?"), "a conversa deveria continuar"; a.foto("10-a-mesma")
+perguntar("crie um botao pra voce voltar pro formato do game turbo"); a.achar("criei o botão", espera=20); a.foto("10b-botao-criado")
+perguntar("sempre que eu te der dois toques, analise isso pra mim"); a.achar("Função criada", espera=20); perguntar("novo chat"); a.achar("Como posso te ajudar hoje", espera=10); a.foto("10c-nova-pedida")
 
 # Chamar pela voz, com falas de uma voz sintética postas no lugar do microfone.
 AQUI = os.path.join(os.path.dirname(os.path.abspath(__file__)), "falas"); LA = f"/sdcard/Android/data/{a.APP}/files/falas"
@@ -128,6 +130,16 @@ modo["ouvido"] = "Caorin, volte a ser só o núcleo"; dizer("pedido"); a.achar(N
 antes = len(pedidos); modo["ouvido"] = "Vênia, Caorin"; dizer("pedido"); a.achar("Pode falar, estou ouvindo", espera=30, rolar=False); a.foto("15c-balao"); modo["ouvido"] = "analise isso pra mim"; time.sleep(2); dizer("outra"); a.achar("Analisei para voce", espera=40, rolar=False); a.foto("15d-respondeu-no-balao")
 assert not a.tem("Mensagem na janela") and not any(p["messages"][-1]["content"].lower().startswith("vênia") for p in pedidos[antes:]), "vênia é um chamado, não um assunto"
 time.sleep(25); a.tocar(NUCLEO); a.achar("Mensagem na janela", espera=20, rolar=False, exato=True); a.tocar("Minimizar"); time.sleep(3); a.achar(NUCLEO, rolar=False, exato=True); assert not a.tem("Mensagem na janela"); a.foto("15e-minimizado")
+avisos = a.adb("shell", "dumpsys", "notification", "--noredact"); assert "conversa-0" in avisos and "Analisei para voce" in avisos, "com a janela fechada, a resposta chega como mensagem de contato"
+# A mesma conversa ao abrir de novo, o botão que o dono criou, e a janela levada até a beirada.
+a.tocar(NUCLEO); a.achar("Analisei para voce", espera=20, rolar=False); a.tocar("Game Turbo"); a.achar(TRACO, espera=20, rolar=False, exato=True); a.foto("15e2-pelo-botao"); a.tocar(TRACO); a.achar("Mensagem na janela", espera=20, rolar=False, exato=True)
+x0, y0, x1, y1 = map(int, re.findall(r"\d+", next(n for n in a.tela() if n.get("content-desc") == "Arraste para mover a janela").get("bounds"))); mx, my = (x0 + x1) // 2, (y0 + y1) // 2
+a.adb("shell", "input", "swipe", str(mx), str(my), "1078" if mx > 400 else "1", str(my), "700"); time.sleep(3); a.achar(TRACO, espera=10, rolar=False, exato=True); assert not a.tem("Mensagem na janela"); a.foto("15e3-beirada")
+modo["ouvido"] = "Caorin, volte a ser só o núcleo"; dizer("pedido"); a.achar(NUCLEO, espera=40, rolar=False, exato=True); time.sleep(12)
+# Um agente na janela dele, chamado pelo Khaoryn, com conversa própria.
+modo["ouvido"] = "Caorin, chama o planejador"; dizer("pedido"); a.achar("Minimizar Planejador", espera=40, rolar=False, exato=True); time.sleep(4); a.foto("15e4-agente"); time.sleep(14)
+modo["respostas"]["montar minha semana"] = "Semana montada."; antes = len(pedidos); modo["ouvido"] = "Caorin, planejador montar minha semana"; dizer("pedido"); a.achar("Semana montada", espera=40, rolar=False); assert "Planejador" in pedidos[-1]["messages"][0]["content"]; a.foto("15e5-agente-respondeu")
+a.tocar("Minimizar Planejador"); time.sleep(2); a.foto("15e6-agente-icone"); time.sleep(12)
 modo["ouvido"] = "Caorin, fica quieto"; dizer("pedido"); a.achar("Fico parado e quieto", espera=40, rolar=False); time.sleep(15); a.achar(NUCLEO, rolar=False, exato=True); modo["ouvido"] = "Caorin, pode se mexer"; dizer("pedido"); a.achar("Voltei a me mexer", espera=40, rolar=False); time.sleep(15)
 modo["ouvido"] = "Caorin, pode ir embora"; dizer("pedido"); time.sleep(14); assert not a.tem(NUCLEO) and not a.tem("Mensagem na janela"), "mandado embora, ele sai da tela"; a.foto("15f-foi-embora")
 # Chegou mensagem com ele por perto: conta quem foi e o quê, e o dono resolve falando do jeito dele.

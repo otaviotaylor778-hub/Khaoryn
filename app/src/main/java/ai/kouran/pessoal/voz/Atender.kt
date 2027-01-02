@@ -18,12 +18,21 @@ object Atender {
 
     /** As palavras da frase com o nome trocado por "@". Quem transcreve às vezes parte o nome em dois: "cao rin". */
     private fun marcar(t: String): List<String> {
-        val p = palavras(t); val r = ArrayList<String>(); var i = 0
+        val p = palavras(ERRADOS.replace(t, "Khaoryn")); val r = ArrayList<String>(); var i = 0
         while (i < p.size) {
             val junto = (3 downTo 2).firstOrNull { n -> i + n <= p.size && p.subList(i, i + n).let { s -> s.all { it.length <= 4 } && s.none(::soa) && NOME.matches(s.joinToString("")) } }
             if (junto != null) { r += "@"; i += junto } else { r += if (soa(p[i])) "@" else p[i]; i++ }
         }
         return r
+    }
+    /** Como quem transcreve costuma errar o nome dele, em duas palavras ou em outra língua. */
+    private val ERRADOS = Regex("(?<![\\p{L}])(?:ca[ií]o rin|cai[oó] ?rin|cau[eê] ?rin|cal rin|ca o rin|cao ren|kao ren|c[aá]lorin|caul?ryn|c[aá]orim|caurim|calrin|corin|corrin|kourin|cowrin|cowren|calren)(?![\\p{L}])", RegexOption.IGNORE_CASE)
+    /** O som era mesmo o nome, mas a transcrição escreveu outra coisa: a primeira ou a última palavra, se for parecida, vira o nome. */
+    fun comNome(t: String): String {
+        if (citou(t)) return t
+        val p = t.trim().split(Regex("\\s+")); fun perto(x: String) = Celular.simples(x).trim(',', '.', '!', '?').let { s -> s.length in 4..8 && s !in OUTRAS && s[0] in "ckqg" && Entender.distancia(Entender.som(s), "kaorin") <= 2 }
+        val i = (p.indices.take(3) + p.indices.toList().takeLast(1)).firstOrNull { perto(p[it]) } ?: return t
+        return p.mapIndexed { k, x -> if (k == i) "Khaoryn," else x }.joinToString(" ")
     }
     fun citou(t: String) = "@" in marcar(t)
 

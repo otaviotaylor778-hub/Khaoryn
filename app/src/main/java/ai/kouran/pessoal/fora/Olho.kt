@@ -50,7 +50,13 @@ class Olho : AccessibilityService() {
         if (vigia?.isActive == true) mostrarPainel(application as Kouran)
         vivo = null; tirarFaixa(); linha.cancel(); return super.onUnbind(intent)
     }
-    override fun onAccessibilityEvent(event: AccessibilityEvent?) = Unit
+    private var appDeAntes = ""
+    /** Só o nome do app que veio para a frente, e só se o dono criou uma função para isso. Nada da tela é lido aqui. */
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        val qual = event?.packageName?.toString() ?: return; val app = application as Kouran
+        if (event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED || qual == appDeAntes || qual == packageName || qual.startsWith("com.android.systemui") || qual.contains("inputmethod")) return
+        appDeAntes = qual; if (!trabalhando && app.guardado.regras.any { it.ligada && it.gatilho == ai.kouran.pessoal.acao.Gatilho.APP }) app.aconteceu(ai.kouran.pessoal.acao.Gatilho.APP, nome(qual))
+    }
     override fun onInterrupt() = Unit
 
     /** O app de baixo, mesmo quando a janela do Khaoryn está por cima recebendo o teclado. */

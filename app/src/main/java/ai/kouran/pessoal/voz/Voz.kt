@@ -39,9 +39,13 @@ class Voz(private val contexto: Context, private val cerebro: Cerebro, private v
     private var terminou = false
     private var doAndroid: SpeechRecognizer? = null
 
-    fun ouvir() {
+    /** Com quem o dono está falando agora: o Khaoryn ou um agente na janela dele. */
+    private var para: Cerebro = cerebro
+    fun daqui(c: Cerebro) = para === c
+
+    fun ouvir(com: Cerebro = cerebro) {
         if (agora.value.etapa != Etapa.PARADA) return
-        falante.parar(); gravado = null; terminou = false
+        para = com; falante.parar(); gravado = null; terminou = false
         val servico = modelos.quemOuve()
         if (servico == null && !OuvidoDoAndroid.existe(contexto)) { agora.value = EstadoDaVoz(aviso = "Este celular não tem reconhecimento de fala. Adicione uma chave do Groq ou do Gemini em Modelos de IA."); return }
         agora.value = EstadoDaVoz(Etapa.OUVINDO, quem = servico ?: "Android")
@@ -65,8 +69,8 @@ class Voz(private val contexto: Context, private val cerebro: Cerebro, private v
             if (texto.isEmpty()) throw SemSom("Não entendi nenhuma palavra. Tente falar de novo.")
             gravado = null
             agora.value = EstadoDaVoz()
-            cerebro.enviar(texto, voz = outraEscuta); outraEscuta = ""
-            if (quandoLer() != Leitura.NUNCA) acompanhar()
+            para.enviar(texto, voz = outraEscuta); outraEscuta = ""
+            if (quandoLer() != Leitura.NUNCA) acompanhar(para)
         } catch (parou: CancellationException) { agora.value = EstadoDaVoz(); throw parou
         } catch (falha: SemSom) { agora.value = EstadoDaVoz(aviso = falha.message.orEmpty())
         } catch (falha: Falha) { agora.value = EstadoDaVoz(aviso = "Não consegui transformar sua voz em texto. " + falha.motivo.explicacao, temGravacao = gravado != null)
@@ -108,7 +112,7 @@ class Voz(private val contexto: Context, private val cerebro: Cerebro, private v
     private var acompanhando: Job? = null
 
     /** Lê a resposta enquanto ela é escrita. */
-    fun acompanhar() {
+    fun acompanhar(cerebro: Cerebro = this.cerebro) {
         acompanhando?.cancel()
         acompanhando = linha.launch {
             val conversa = cerebro.tela.value.conversa
