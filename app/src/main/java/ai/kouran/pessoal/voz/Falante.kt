@@ -16,10 +16,8 @@ import android.speech.tts.UtteranceProgressListener
 import android.speech.tts.Voice
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -41,7 +39,7 @@ data class VozPossivel(val id: String, val nome: String)
  * e para parar na mesma hora. Enquanto uma frase toca, a próxima já está sendo gerada.
  */
 class Falante(private val contexto: Context, private val vozEscolhida: () -> String, private val velocidade: () -> Float, private val neurais: VozesDoCelular? = null) {
-    private val linha = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val linha = ai.kouran.pessoal.Falhas.linha(Dispatchers.Default)
     private val quem = MutableStateFlow(0L)
     /** Qual mensagem está sendo lida; 0 quando está calado. */
     val falando: StateFlow<Long> = quem.asStateFlow()

@@ -4,9 +4,9 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /** O que faz uma função do dono acontecer. */
-enum class Gatilho(val nome: String) {
-    BOTAO("botão na janela"), BEIRADA("arrastar a janela até a beirada"), TOQUE_DUPLO("dois toques no núcleo"), ABRIR("abrir a janela"), FECHAR("fechar a janela"), FRASE("dizer a frase"),
-    MENSAGEM("chegar mensagem de"), APP("abrir o app"), CARREGADOR("pôr na tomada"), SEM_CARREGADOR("tirar da tomada"), BATERIA("bateria fraca"), FONE("ligar o fone")
+enum class Gatilho(val nome: String, /** O que o dono precisa completar. */ val pede: String = "") {
+    BOTAO("botão na janela"), BEIRADA("arrastar a janela até a beirada"), TOQUE_DUPLO("dois toques no núcleo"), ABRIR("abrir a janela"), FECHAR("fechar a janela"), FRASE("dizer a frase", "Qual frase"),
+    MENSAGEM("chegar mensagem de", "De quem"), APP("abrir o app", "Qual app"), CARREGADOR("pôr na tomada"), SEM_CARREGADOR("tirar da tomada"), BATERIA("bateria fraca"), FONE("ligar o fone")
 }
 
 /** Uma função que o dono pediu: quando o gatilho acontece, {@code fazer} é obedecido como se ele tivesse dito. */
@@ -70,6 +70,9 @@ object Regras {
         }
         return null
     }
+
+    /** O alvo escrito à mão na tela, do mesmo jeito que o falado é guardado. */
+    fun alvo(t: String) = liso(t)
 
     fun nomear(fazer: String): String {
         Desejos.virar(fazer)?.forma?.let { return when (it) { Corpinho.TRACINHO -> "Game Turbo"; Corpinho.ICONE -> "Só o núcleo"; Corpinho.JANELA -> "Janela"; Corpinho.SUMIDO -> "Sumir" } }

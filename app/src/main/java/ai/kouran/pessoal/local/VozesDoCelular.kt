@@ -19,10 +19,8 @@ import com.k2fsa.sherpa.onnx.OfflineTtsModelConfig
 import com.k2fsa.sherpa.onnx.OfflineTtsVitsModelConfig
 import com.k2fsa.sherpa.onnx.OfflineWhisperModelConfig
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -47,7 +45,7 @@ data class Ouvido(val conjunto: String, val nome: String, val detalhe: String)
 /** Vozes naturais e reconhecimento de fala que rodam dentro do celular (sherpa-onnx). Nada disso precisa de internet depois de baixado. */
 class VozesDoCelular(private val contexto: Context, private val ligado: () -> Boolean) : OuvidoLocal {
     private val pasta = File(contexto.noBackupFilesDir, "voz")
-    private val linha = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val linha = ai.kouran.pessoal.Falhas.linha(Dispatchers.IO)
     private val rede = Cliente.padrao.newBuilder().callTimeout(0, TimeUnit.SECONDS).readTimeout(60, TimeUnit.SECONDS).build()
     private val estados = MutableStateFlow(CONJUNTOS.filter(::completo).associate { it.id to Baixando(pronto = true) })
     val andamento: StateFlow<Map<String, Baixando>> = estados.asStateFlow()

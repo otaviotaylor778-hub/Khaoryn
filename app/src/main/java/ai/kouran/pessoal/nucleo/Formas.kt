@@ -25,7 +25,7 @@ class Formas(private val contexto: Context) {
 
     /** A personalidade própria do agente. Vazia, ele fala como o Khaoryn. */
     fun jeito(id: Long) = if (id == 0L) "" else dados.getString("jeito_$id", "").orEmpty()
-    fun jeito(id: Long, texto: String) = dados.edit { putString("jeito_$id", texto.trim().take(4_000)) }
+    fun jeito(id: Long, texto: String) = dados.edit { putString("jeito_$id", texto.trim().take(20_000)) }
 
     fun esquecer(id: Long) { dados.edit { remove("forma_$id"); remove("jeito_$id") }; vistas.remove(id) }
 

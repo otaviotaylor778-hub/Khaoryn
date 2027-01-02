@@ -18,9 +18,7 @@ import android.os.Parcelable
 import android.provider.Settings
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
@@ -37,7 +35,7 @@ object RegrasDoCarteiro {
 
 /** Lê as notificações que estão na tela quando o dono pede, e responde mensagens por elas. Só existe depois que ele liga nos ajustes do Android. */
 class Carteiro : NotificationListenerService() {
-    private val linha = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val linha = ai.kouran.pessoal.Falhas.linha(Dispatchers.Main.immediate)
     private val app get() = application as Kouran
     private val contados = HashMap<String, Long>(); private val funcoes = HashMap<String, Long>()
 

@@ -10,10 +10,8 @@ import ai.kouran.pessoal.nucleo.Sinais
 import android.content.Context
 import android.speech.SpeechRecognizer
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -31,7 +29,7 @@ data class EstadoDaVoz(val etapa: Etapa = Etapa.PARADA, val nivel: Float = 0f, v
 
 /** Perguntar falando e ouvir a resposta. Toda falha aparece com o motivo, ao lado do botão. */
 class Voz(private val contexto: Context, private val cerebro: Cerebro, private val modelos: Modelos, val falante: Falante, private val nomes: () -> List<String>, private val quandoLer: () -> Leitura) {
-    private val linha = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val linha = ai.kouran.pessoal.Falhas.linha(Dispatchers.Main.immediate)
     private val agora = MutableStateFlow(EstadoDaVoz())
     val estado: StateFlow<EstadoDaVoz> = agora.asStateFlow()
     private var trabalho: Job? = null
@@ -113,6 +111,7 @@ class Voz(private val contexto: Context, private val cerebro: Cerebro, private v
 
     /** Lê a resposta enquanto ela é escrita. */
     fun acompanhar(cerebro: Cerebro = this.cerebro) {
+        if (cerebro.tela.value.vez in ai.kouran.pessoal.nucleo.Sinais.quietos) return
         acompanhando?.cancel()
         acompanhando = linha.launch {
             val conversa = cerebro.tela.value.conversa

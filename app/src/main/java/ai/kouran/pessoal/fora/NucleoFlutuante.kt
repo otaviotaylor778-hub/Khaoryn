@@ -1,5 +1,6 @@
 package ai.kouran.pessoal.fora
 
+import ai.kouran.pessoal.acao.NoAgente
 import kotlinx.coroutines.flow.first
 import ai.kouran.pessoal.conversa.Ajudante
 import ai.kouran.pessoal.acao.Gatilho
@@ -36,10 +37,8 @@ import androidx.savedstate.SavedStateRegistry
 import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -48,7 +47,7 @@ import kotlin.math.abs
 
 /** O Khaoryn por cima dos outros apps: uma bolinha viva que abre uma janela livre, de mover e esticar. Só existe depois que o dono liga e o Android autoriza. */
 class NucleoFlutuante : Service() {
-    private val linha = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val linha = ai.kouran.pessoal.Falhas.linha(Dispatchers.Main.immediate)
     private val app get() = application as Kouran
     private val janelas by lazy { getSystemService(WindowManager::class.java) }
     private val densidade get() = resources.displayMetrics.density
@@ -67,23 +66,48 @@ class NucleoFlutuante : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == "desligar") { app.guardado.flutuante = false; ficou = false; fechar() }
-        avisar()
-        if (!Settings.canDrawOverlays(this) || !app.guardado.flutuante && !ficou && intent?.action != "janela" && janela == null) { stopSelf(); return START_NOT_STICKY }
-        vivo = this
+        if (!Settings.canDrawOverlays(this) || !app.guardado.flutuante && !ficou && intent?.action != "janela" && janela == null) { avisar(); stopSelf(); return START_NOT_STICKY }
+        vivo = this; val avisou = avisar()
         if (intent?.action == "janela") abrir(intent.getBooleanExtra("voz", false), intent.getBooleanExtra("opcoes", false))
-        arrumar()
+        arrumar(); Volta.vigiar(this)
+        linha.launch {
+            // O Android novo só deixa um serviço trabalhar em segundo plano se ele já estiver à vista. Quando recusa, ele aparece primeiro e pede de novo.
+            var deu = avisou; for (espera in listOf(400L, 1_500L, 4_000L)) { if (deu) break; delay(espera); deu = avisar() }
+            // O microfone segue a mesma regra: só abre com ele na tela.
+            for (espera in listOf(500L, 3_000L, 9_000L)) { delay(espera); if (Escuta.parada && !appAberto) Escuta.ligar(this@NucleoFlutuante) }
+        }
         return START_STICKY
     }
 
-    private fun avisar() {
+    /** Devolve falso quando o Android não deixou. Nunca derruba o app. */
+    private fun avisar(): Boolean = try {
         val aviso = Presenca.aviso(this)
         if (Build.VERSION.SDK_INT >= 34) startForeground(Presenca.NUMERO, aviso, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE) else startForeground(Presenca.NUMERO, aviso)
+        true
+    } catch (_: IllegalStateException) { false } catch (_: SecurityException) { false }
+
+    /** O dono tirou o Khaoryn da lista de apps abertos. Isso não é mandar embora. */
+    override fun onTaskRemoved(rootIntent: Intent?) { super.onTaskRemoved(rootIntent); abertas(); Volta.marcar(this, 2_500) }
+    private fun abertas() { if (appAberto) appAberto = false }
+
+    /** Girou a tela, como em um jogo: tudo continua na mesma beirada e na mesma altura, na proporção. */
+    private var tamanhoAntes = 0 to 0
+    override fun onConfigurationChanged(nova: android.content.res.Configuration) {
+        super.onConfigurationChanged(nova)
+        val t = janelas.currentWindowMetrics.bounds; val (l0, a0) = tamanhoAntes; tamanhoAntes = t.width() to t.height()
+        if (l0 == 0 || l0 == t.width() && a0 == t.height()) return
+        fun y(v: Int, alto: Int) = (v.toLong() * t.height() / maxOf(1, a0)).toInt().coerceIn(0, maxOf(0, t.height() - alto))
+        if (bolha != null) { val l = ondeBolha.width; ondeBolha.x = if (ondeBolha.x + l / 2 < l0 / 2) -l / 8 else t.width() - l * 7 / 8; ondeBolha.y = y(ondeBolha.y, l); runCatching { janelas.updateViewLayout(bolha, ondeBolha) } }
+        if (traco != null) { traco?.sair(); traco = null }
+        mexer { it.width = minOf(it.width, t.width() - dp(12)); it.height = minOf(it.height, t.height() - dp(40)); it.x = (it.x.toLong() * t.width() / maxOf(1, l0)).toInt().coerceIn(0, maxOf(0, t.width() - it.width)); it.y = y(it.y, it.height) }
+        popups.values.forEach { it.girou() }; arrumar()
     }
 
     // ---- A bolinha
 
     /** Põe, tira e redimensiona a bolinha conforme os ajustes. */
     private fun arrumar() {
+        if (tamanhoAntes.first == 0) tamanhoAntes = janelas.currentWindowMetrics.bounds.let { it.width() to it.height() }
         val quer = (app.guardado.flutuante && !app.guardado.soQuandoChamar || ficou) && !escondida && janela == null && !appAberto && !recolhida
         val lado = dp(app.guardado.bolha)
         if (quer && app.guardado.tracinho) { bolha?.visibility = View.GONE; (traco ?: Tracinho(this, janelas, app.guardado, { doTraco(it) }) { abrir(voz = false, opcoes = true) }.also { if (it.entrar()) traco = it }).mostrar(true); return }
@@ -139,7 +163,7 @@ class NucleoFlutuante : Service() {
             if (!presente()) return@collect
             // Uma pergunta ao dono precisa dos botões, e eles ficam na janela.
             if (t.pergunta != null) { abrir(voz = true, opcoes = false); return@collect }
-            if (porVoz) balao.dizer(when { r.isNotEmpty() -> r; o == Ouvindo.PEDIDO -> "Pode falar, estou ouvindo."; o == Ouvindo.ENTENDENDO && !t.ocupado -> "Entendendo…"
+            if (!app.guardado.balao) balao.tirar() else if (porVoz) balao.dizer(when { r.isNotEmpty() -> r; o == Ouvindo.PEDIDO -> "Pode falar, estou ouvindo."; o == Ouvindo.ENTENDENDO && !t.ocupado -> "Entendendo…"
                 t.ocupado -> t.escrevendo?.takeIf { it.isNotBlank() } ?: t.etapa.ifEmpty { "Pensando…" }; o == Ouvindo.CONVERSANDO || app.voz.falante.falando.value != 0L -> t.aviso?.texto ?: t.mensagens.lastOrNull()?.takeIf { it.papel == "assistant" && System.currentTimeMillis() - it.quando < 40_000 }?.texto.orEmpty(); else -> t.aviso?.texto.orEmpty() }, ondeBolha)
         } }
     }
@@ -198,8 +222,11 @@ class NucleoFlutuante : Service() {
         v.setContent { JanelaLivre(app, acoes) }
         v.setOnTouchListener { _, e -> if (e.actionMasked == MotionEvent.ACTION_OUTSIDE) focar(false); false }
         try { janelas.addView(v, ondeJanela) } catch (_: WindowManager.BadTokenException) { return }
-        d.acordar(); janela = v; dono = d; janelaAberta = true; arrumar(); app.aconteceu(Gatilho.ABRIR)
+        d.acordar(); entrarSuave(v, ondeJanela.x + l / 2 < t.width() / 2); janela = v; dono = d; janelaAberta = true; arrumar(); app.aconteceu(Gatilho.ABRIR)
     }
+
+    /** A janela cresce a partir da beirada de onde veio, em vez de piscar na tela. */
+    private fun entrarSuave(v: View, daEsquerda: Boolean) { v.pivotX = if (daEsquerda) 0f else ondeJanela.width.toFloat(); v.pivotY = ondeJanela.height * .35f; v.alpha = 0f; v.scaleX = .55f; v.scaleY = .8f; v.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(210).setInterpolator(android.view.animation.DecelerateInterpolator(2f)).start() }
 
     private val acoes = AcoesDaJanela(
         mover = { x, y -> mexer { it.x = x; it.y = y.coerceAtLeast(0) } }, lugar = { ondeJanela.x to ondeJanela.y }, medida = { ondeJanela.width to ondeJanela.height },
@@ -233,7 +260,7 @@ class NucleoFlutuante : Service() {
     // ---- Os agentes, cada um na sua janela
     private val popups = LinkedHashMap<Long, PopupDeAgente>()
     private fun chamar(a: Ajudante, pedido: String) {
-        val p = popups.getOrPut(a.id) { PopupDeAgente(this, janelas, app, a, linha, popups.size) { popups.remove(a.id); agentes.value = popups.values.map { it.agente }; if (popups.isEmpty() && janela == null && !app.guardado.flutuante && !ficou) stopSelf() } }
+        val p = popups.getOrPut(a.id) { PopupDeAgente(this, janelas, app, a, linha, popups.size) { popups.remove(a.id); Sinais.quietos = Sinais.quietos - a.id; agentes.value = popups.values.map { it.agente }; if (popups.isEmpty() && janela == null && !app.guardado.flutuante && !ficou) stopSelf() } }
         agentes.value = popups.values.map { it.agente }
         p.abrir(); if (appAberto) p.guardar(true)
         if (pedido.isNotBlank()) linha.launch { p.cerebro.tela.first { it.conversa != 0L && !it.ocupado }; p.cerebro.enviar(pedido); if (app.guardado.leitura != ai.kouran.pessoal.voz.Leitura.NUNCA) app.voz.acompanhar(p.cerebro) }
@@ -273,14 +300,32 @@ class NucleoFlutuante : Service() {
         internal const val SOLTA = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH or WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
         @SuppressLint("StaticFieldLeak") private var vivo: NucleoFlutuante? = null
         /** Guardada até o próximo chamado, sem desligar nada. */
-        private var escondida = false
+        private var escondida get() = Kouran.este.guardado.escondido; set(sim) { Kouran.este.guardado.escondido = sim }
         private var recolhida = false
         /** A janela foi minimizada: o núcleo continua na tela até o dono mandar sair. */
-        private var ficou = false
+        private var ficou get() = Kouran.este.guardado.naTela; set(sim) { Kouran.este.guardado.naTela = sim }
         /** Ele está à vista fora do app, com a janela ou só com o núcleo. */
         val emCena get() = janelaAberta || ficou && !escondida || vivo?.run { porVoz && presente() } == true
         /** O dono ligou a bolinha ou o tracinho nos ajustes: nada de antes pode continuar escondendo. */
         fun aparecer(c: Context) { (c.applicationContext as Kouran).guardado.soQuandoChamar = false; escondida = false; ligar(c) }
+        /** O app foi encerrado pelo Android, ou o celular reiniciou: volta se o dono não tinha mandado embora. */
+        fun voltar(c: Context) { if (!Settings.canDrawOverlays(c) || !Volta.quer(c)) return; Volta.vigiar(c); if (vivo == null) iniciar(c, Intent(c, NucleoFlutuante::class.java)) else if (Escuta.parada && !appAberto) Escuta.ligar(c) }
+        /** Uma chave mudou: refaz o que está na tela. */
+        fun refazer(c: Context) { vivo?.run { traco?.sair(); traco = null; arrumar() } ?: ligar(c) }
+        fun semBalao() { vivo?.balao?.tirar() }
+        /** "Já chega": cala e recolhe a janela. Quem estava na tela continua. */
+        fun calar() { vivo?.run { porVoz = false; balao.tirar(); if (janela != null) fechar() else arrumar() } }
+        /** O dono mandou um agente da tela fazer algo com ele mesmo. */
+        fun mandarAgente(nome: String, o: NoAgente): String? {
+            val v = vivo ?: return null; val p = v.popups.values.firstOrNull { it.agente.nome == nome } ?: return null; val app = v.app
+            when (o) {
+                NoAgente.QUIETO -> { Sinais.quietos = Sinais.quietos + p.agente.id; app.voz.calar(); return "$nome vai ficar quieto. Para ele voltar a falar, é só pedir." }
+                NoAgente.SOLTO -> { Sinais.quietos = Sinais.quietos - p.agente.id; return "$nome está solto de novo." }
+                NoAgente.MINIMIZAR -> { p.minimizar(); return "$nome virou ícone." }
+                NoAgente.ABRIR -> { p.abrir(); return "$nome abriu a janela dele." }
+                NoAgente.SAIR -> { v.linha.launch { delay(600); p.fechar() }; return "$nome saiu." }
+            }
+        }
         /** Foi dispensado: sai da tela inteiro e volta quando for chamado. */
         fun irEmbora() { ficou = false; escondida = true; vivo?.run { porVoz = false; popups.values.toList().forEach { it.fechar() }; fechar() } }
         /** Os agentes que estão com janela ou ícone na tela. */
@@ -298,6 +343,7 @@ class NucleoFlutuante : Service() {
             val resto = ai.kouran.pessoal.conversa.Ajudantes.resto(quais, texto); quais.forEach { v.chamar(it, resto) }; return true
         }
         fun abrirTela(c: Context, qual: ai.kouran.pessoal.Destino, agente: Long) = c.startActivity(Intent(c, Painel::class.java).putExtra("seguir", true).putExtra("destino", qual.name).putExtra("agente", agente).putExtra("passe", (c.applicationContext as Kouran).guardado.passe).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        fun abrirAcao(c: Context, acao: String) = c.startActivity(Intent(c, ai.kouran.pessoal.TelaPrincipal::class.java).putExtra("seguir", true).putExtra("acao", acao).putExtra("passe", (c.applicationContext as Kouran).guardado.passe).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP))
         var janelaAberta = false
             private set
         val opcoesAbertas = MutableStateFlow(false)
@@ -306,14 +352,17 @@ class NucleoFlutuante : Service() {
         var appAberto = false
             set(sim) { field = sim; if (sim) escondida = false; vivo?.run { if (sim) balao.tirar(); popups.values.forEach { it.guardar(sim) }; if (sim && janela != null) fechar() else arrumar() } }
 
-        fun ligar(contexto: Context) { if ((contexto.applicationContext as Kouran).guardado.flutuante && Settings.canDrawOverlays(contexto)) iniciar(contexto, Intent(contexto, NucleoFlutuante::class.java)) }
-        private fun iniciar(contexto: Context, ir: Intent) { try { contexto.startForegroundService(ir) } catch (_: IllegalStateException) { } }
+        fun ligar(contexto: Context) { if ((contexto.applicationContext as Kouran).guardado.run { flutuante || naTela } && Settings.canDrawOverlays(contexto)) iniciar(contexto, Intent(contexto, NucleoFlutuante::class.java)) }
+        private fun iniciar(contexto: Context, ir: Intent) {
+            // Primeiro o pedido simples: se o app já está de pé, basta, e não há prazo que derrube o app. O outro é para quando ele estava parado.
+            try { contexto.startService(ir) } catch (_: IllegalStateException) { try { contexto.startForegroundService(ir) } catch (_: IllegalStateException) { } }
+        }
         fun desligar(contexto: Context) { contexto.stopService(Intent(contexto, NucleoFlutuante::class.java)) }
         fun abrirJanela(contexto: Context, porVoz: Boolean) {
             if (!Settings.canDrawOverlays(contexto)) return
             vivo?.let {
                 // Só com o núcleo na tela, ele atende dali mesmo, pela voz e com um balão.
-                if (porVoz && it.presente()) { it.some?.cancel(); it.porVoz = true; recado.value = ""; it.balao.dizer("Pode falar, estou ouvindo.", it.ondeBolha) } else it.abrir(porVoz, false)
+                if (porVoz && it.presente()) { it.some?.cancel(); it.porVoz = true; recado.value = ""; if (it.app.guardado.balao) it.balao.dizer("Pode falar, estou ouvindo.", it.ondeBolha) } else it.abrir(porVoz, false)
                 return
             }
             iniciar(contexto, Intent(contexto, NucleoFlutuante::class.java).setAction("janela").putExtra("voz", porVoz))

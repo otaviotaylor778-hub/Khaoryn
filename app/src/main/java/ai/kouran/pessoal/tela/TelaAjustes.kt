@@ -80,6 +80,7 @@ fun TelaAjustes(nome: String, guardarNome: (String) -> Unit, modelo: String, gua
             }
             Secao("No celular") {
                 LinhaDeMenu(Icones.celular, "Fora do app", "Núcleo flutuante, widget e leitura de tela") { ir(Destino.FORA) }
+                LinhaDeMenu(Icones.brilho, "Funções e botões", "Crie as suas, e tudo que se liga pela voz") { ir(Destino.FUNCOES) }
                 LinhaDeMenu(Icones.sino, "Lembretes e rotinas", "O que ele faz na hora marcada") { ir(Destino.AGENDA) }
             }
             Secao("Segurança e sistema") {

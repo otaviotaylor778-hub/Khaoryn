@@ -25,6 +25,8 @@ object Sinais {
     /** Só o ajuste do dono muda isto. */
     @Volatile var parado = false
         set(sim) { field = sim; vivos.forEach { it.acordar() } }
+    /** Agentes que o dono mandou ficar quietos: parados e sem voz, mas obedecendo. */
+    @Volatile var quietos: Set<Long> = emptySet()
     /** A cor escolhida pelo dono, em radianos a partir do roxo, e o quanto ela é viva. */
     @Volatile var tom = 0f
     @Volatile var vivo = 1f

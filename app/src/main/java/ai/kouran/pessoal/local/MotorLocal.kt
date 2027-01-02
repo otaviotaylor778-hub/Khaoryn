@@ -11,11 +11,9 @@ import com.google.ai.edge.litertlm.Engine
 import com.google.ai.edge.litertlm.EngineConfig
 import com.google.ai.edge.litertlm.Message
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -31,7 +29,7 @@ class MotorLocal(private val contexto: Context) {
     private var aberto: Engine? = null
     private var qual = ""
     private val anotado = contexto.getSharedPreferences("motor-local", Context.MODE_PRIVATE)
-    private val linha = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val linha = ai.kouran.pessoal.Falhas.linha(Dispatchers.IO)
     private var descanso: Job? = null
     @Volatile var medicao = ""
         private set

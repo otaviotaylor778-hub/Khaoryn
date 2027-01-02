@@ -9,10 +9,8 @@ import ai.kouran.pessoal.nucleo.Estado
 import ai.kouran.pessoal.nucleo.Sinais
 import android.content.Context
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -30,7 +28,7 @@ data class EstadoDaChamada(val fase: Fase = Fase.FIM, val mudo: Boolean = false,
 
 /** Uma ligação com o Khaoryn: ele ouve, responde falando e para quando a pessoa fala por cima. */
 class Chamada(private val contexto: Context, private val cerebro: Cerebro, private val modelos: Modelos, private val falante: Falante) {
-    private val linha = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val linha = ai.kouran.pessoal.Falhas.linha(Dispatchers.Main.immediate)
     private val agora = MutableStateFlow(EstadoDaChamada())
     val estado: StateFlow<EstadoDaChamada> = agora.asStateFlow()
     private var ouvindo: Job? = null

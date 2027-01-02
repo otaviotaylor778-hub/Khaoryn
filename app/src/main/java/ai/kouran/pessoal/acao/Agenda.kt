@@ -27,7 +27,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -41,7 +40,7 @@ data class Marcado(val id: Long, val rotina: Boolean, val texto: String, val qua
 
 /** Guarda e dispara lembretes e rotinas, mesmo com o app fechado e depois de reiniciar o celular. */
 class Agenda(private val contexto: Context, private val banco: Banco) {
-    private val linha = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val linha = ai.kouran.pessoal.Falhas.linha(Dispatchers.Main.immediate)
     private val lista = MutableStateFlow<List<Marcado>>(emptyList())
     val marcados: StateFlow<List<Marcado>> = lista.asStateFlow()
     private val relogio = contexto.getSystemService(AlarmManager::class.java)
@@ -98,7 +97,8 @@ class Despertar : BroadcastReceiver() {
                     acao.startsWith("feito") -> Avisos.tirar(contexto, id)
                     acao.startsWith("marcado-adiado") -> app.agenda.adiado(id)
                     acao.startsWith("marcado") -> app.agenda.chegou(id)
-                    else -> app.agenda.reagendar()
+                    acao == "voltar" -> withContext(Dispatchers.Main) { ai.kouran.pessoal.fora.NucleoFlutuante.voltar(contexto) }
+                    else -> { app.agenda.reagendar(); withContext(Dispatchers.Main) { ai.kouran.pessoal.fora.NucleoFlutuante.voltar(contexto) } }
                 }
             } finally { espera.finish() }
         }
@@ -122,7 +122,7 @@ private suspend fun responder(app: Kouran, contexto: Context, intencao: Intent, 
 
 /** Faz a pergunta da rotina com o app fechado. */
 class FazerRotina : JobService() {
-    private val linha = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val linha = ai.kouran.pessoal.Falhas.linha(Dispatchers.Default)
     private var trabalho: Job? = null
 
     override fun onStartJob(dados: JobParameters): Boolean {

@@ -123,6 +123,10 @@ class PopupDeAgente(private val c: Service, private val janelas: WindowManager, 
 
     /** Com o app aberto na tela inteira, nada flutua por cima. */
     fun guardar(sim: Boolean) { guardada = sim; val como = if (sim) View.GONE else View.VISIBLE; janela?.visibility = como; icone?.visibility = como }
+    fun girou() {
+        val t = tela; mexer { it.width = minOf(it.width, t.width() - dp(12)); it.height = minOf(it.height, t.height() - dp(40)); it.x = it.x.coerceIn(0, maxOf(0, t.width() - it.width)); it.y = it.y.coerceIn(0, maxOf(0, t.height() - it.height)) }
+        ondeIcone.x = if (ondeIcone.x <= 0) 0 else t.width() - ondeIcone.width; ondeIcone.y = ondeIcone.y.coerceIn(0, maxOf(0, t.height() - ondeIcone.height)); icone?.let { runCatching { janelas.updateViewLayout(it, ondeIcone) } }
+    }
     val aberta get() = janela != null && !guardada
 
     fun fechar() { vigia.cancel(); cerebro.parar(); tirar(janela); tirar(icone); janela = null; icone = null; fechou() }

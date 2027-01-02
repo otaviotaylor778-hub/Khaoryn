@@ -1,10 +1,12 @@
 package ai.kouran.pessoal
 
+import ai.kouran.pessoal.fora.Escuta
+import ai.kouran.pessoal.fora.Chaves
+import ai.kouran.pessoal.acao.Comandos
+import ai.kouran.pessoal.acao.Chave
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.CoroutineScope
 import ai.kouran.pessoal.fora.NucleoFlutuante
 import ai.kouran.pessoal.conversa.Ajudante
 import ai.kouran.pessoal.acao.Regras
@@ -34,6 +36,8 @@ import ai.kouran.pessoal.voz.Fase
 import ai.kouran.pessoal.voz.Voz
 
 class Kouran : Application() {
+    companion object { /** O app em si, que vive o mesmo tempo que o processo. */ lateinit var este: Kouran; private set }
+
     lateinit var guardado: Guardado
         private set
 
@@ -55,18 +59,37 @@ class Kouran : Application() {
     fun nomesDoDono() = (guardado.apelidos.flatMap { listOf(it.key, it.value) } + ai.kouran.pessoal.fora.Carteiro.recentes() + cerebro.ajudantes.value.filter { it.papel == ai.kouran.pessoal.conversa.Papel.AGENTE }.map { it.nome }).distinct()
     /** O dono disse para quem é, pelo nome ou pelo apelido. */
     fun mandouPara(pedido: String, quem: String): Boolean = ai.kouran.pessoal.fora.RegrasDoOlho.mandouPara(pedido, quem) || ai.kouran.pessoal.fora.RegrasDoOlho.mandou(pedido) && ai.kouran.pessoal.acao.Celular.simples(pedido).split(Regex("\\s+")).let { p -> (1..3).any { n -> p.windowed(n).any { j -> val d = j.joinToString(" "); d.length > 2 && contato(d).let { it != d && ai.kouran.pessoal.acao.Celular.simples(it) == ai.kouran.pessoal.acao.Celular.simples(contato(quem)) } } } }
-    private fun novoCerebro() = Cerebro(banco, modelos, gaveta, internet, desenhista, Celular(this) { agenda }.ferramentas + Olho.ferramentas(this) + ai.kouran.pessoal.fora.Carteiro.ferramentas(this) + ai.kouran.pessoal.fora.Eu.ferramentas(this), { formas.jeito(it) }) { Sobre(guardado.nome, listOf(guardado.personalidade.texto(), guardado.jeito).filter { it.isNotBlank() }.joinToString(" "), guardado.memoria, direto = guardado.direto, afundo = guardado.afundo, ritmo = guardado.ritmo) }.also { it.criarRegra = ::criarRegra; it.regras = { t -> comoContar(t) } }
+    private fun novoCerebro() = Cerebro(banco, modelos, gaveta, internet, desenhista, Celular(this) { agenda }.ferramentas + Olho.ferramentas(this) + ai.kouran.pessoal.fora.Carteiro.ferramentas(this) + ai.kouran.pessoal.fora.Eu.ferramentas(this), { formas.jeito(it) }) { Sobre(guardado.nome, listOf(guardado.personalidade.texto(), guardado.jeito).filter { it.isNotBlank() }.joinToString(" "), guardado.memoria, direto = guardado.direto, afundo = guardado.afundo, ritmo = guardado.ritmo) }.also { it.criarRegra = { t -> ordem(t, null) }; it.regras = { t -> sobreMim() + comoContar(t) } }
     val cerebro: Cerebro by lazy { novoCerebro().also { c -> c.manter(guardado.ultima(0), { guardado.ultima(0, it) }); c.emJanela = { quais, texto -> NucleoFlutuante.agentesEmJanela(this, quais, texto) } } }
     /** Cada agente com janela própria conversa por conta própria, e lembra onde parou. */
     private val dosAgentes = HashMap<Long, Cerebro>()
-    fun cerebroDe(a: Ajudante): Cerebro = dosAgentes.getOrPut(a.id) { novoCerebro().also { c -> c.manter(guardado.ultima(a.id), { guardado.ultima(a.id, it) }) { c.conversarCom(a) } } }
+    fun cerebroDe(a: Ajudante): Cerebro = dosAgentes.getOrPut(a.id) { novoCerebro().also { c -> c.criarRegra = { t -> ordem(t, a) }; c.manter(guardado.ultima(a.id), { guardado.ultima(a.id, it) }) { c.conversarCom(a) } } }
 
     // ---- As funções do dono
-    private val linha = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val linha = ai.kouran.pessoal.Falhas.linha(Dispatchers.Main.immediate)
+    /** O que dá para obedecer sem a inteligência, escrito ou falado. Devolve o que dizer. */
+    private fun ordem(texto: String, de: Ajudante?): String? {
+        Comandos.agente(texto, NucleoFlutuante.agentes.value.map { it.nome }, de?.nome)?.let { (n, o) -> NucleoFlutuante.mandarAgente(n, o)?.let { return it } }
+        if (de != null) return null
+        Comandos.virComigo(texto)?.let { f -> guardado.tracinho = f == ai.kouran.pessoal.acao.Corpinho.TRACINHO; val r = Chaves.por(this, Chave.COMIGO, true); return if ("falta" in r) r else "Combinado: quando você sair do app, eu continuo na tela ${if (guardado.tracinho) "como o tracinho da beirada" else "em formato de ícone"}, ouvindo e fazendo o que você pedir, até você me mandar embora." }
+        Comandos.chave(texto)?.let { (c, sim) -> return Chaves.por(this, c, sim) }
+        return criarRegra(texto)
+    }
+    /** O que ele é e como está agora. Sem isto, o modelo responde que "não capta áudio" a quem acabou de falar com ele. */
+    private fun sobreMim(): String {
+        val ouve = Escuta.estado.value != ai.kouran.pessoal.fora.Ouvindo.DESLIGADA
+        return "Sobre você mesmo, e é verdade: você é um app instalado no celular do dono, versão ${BuildConfig.VERSION_NAME}, com microfone, voz, memória e mãos (as ferramentas abaixo). Nunca diga que só recebe texto, que não ouve ou que não fica em segundo plano. Agora: " +
+            (if (ouve) "você está escutando e atende quando ele diz Khaoryn, em qualquer app e em qualquer formato" else if (guardado.escuta) "a escuta pelo nome está ligada, mas o microfone não abriu (outro app pode estar usando, ou a tela apagou)" else "a escuta pelo nome está desligada; ele liga dizendo “ligue a escuta do nome” ou em Configurações, Fora do app") +
+            "; seu formato fora do app é " + (if (!guardado.flutuante) "nenhum (o núcleo flutuante está desligado)" else if (guardado.tracinho) "o tracinho na beirada" else "o ícone do núcleo") + "; o controle da tela está " + (if (ai.kouran.pessoal.fora.Olho.ligado()) "ligado" else if (ai.kouran.pessoal.fora.Olho.travado(this)) "travado pelo Android (ele destrava em Configurações, Fora do app)" else "desligado") + "." +
+            NucleoFlutuante.agentes.value.let { l -> if (l.isEmpty()) "" else " Agentes na tela, cada um na sua janela: " + l.joinToString { it.nome } + "." } +
+            " Ligado agora: " + Chave.entries.filter { Chaves.ler(this, it) }.joinToString { it.nome } + ". Quando ele pedir algo que você faz, faça com a ferramenta em vez de explicar.\n\n"
+    }
     private fun criarRegra(texto: String): String? { val r = Regras.pedida(texto) ?: return null; guardado.regras = Regras.com(guardado.regras, r); return contar(r) }
     fun contar(r: Regra) = if (r.gatilho == Gatilho.BOTAO) "Pronto, criei o botão **${r.nome}** na minha janela. Ele faz isto: ${r.fazer}. Fica lá até você mandar mudar ou apagar." else "Função criada: quando acontecer “${r.quando}”, eu faço isto: ${r.fazer}. Vale até você mudar ou apagar."
     private fun comoContar(texto: String): String { val l = guardado.regras; if (l.isEmpty()) return ""
         return "Funções e botões que o dono criou em você:\n" + l.joinToString("\n") { "- ${it.nome}: ${it.quando} → ${it.fazer}" + if (it.ligada) "" else " (desligada)" } + Regras.ditas(l, texto).joinToString("") { "\nEle acabou de dizer a frase da função “${it.nome}”. Faça agora, com as ferramentas: ${it.fazer}" } }
+    /** Troca de conversa quando a resposta atual terminar, para ela não cair na conversa errada. */
+    fun abrirDepois(id: Long) { linha.launch { cerebro.tela.first { !it.ocupado }; cerebro.abrir(id) } }
     private val ultimas = HashMap<Gatilho, Long>()
     /** Aconteceu algo que pode ter uma função ligada. Devolve se alguma foi feita. */
     fun aconteceu(g: Gatilho, alvo: String = ""): Boolean {
@@ -86,7 +109,7 @@ class Kouran : Application() {
 
     /** Ele respondeu com a janela fechada: chega como mensagem de um contato, e dá para responder dali. */
     private fun vigiarRespostas() { linha.launch { kotlinx.coroutines.delay(1_500); var antes = false; /* Depois da primeira tela: abrir o app não espera por isto. */ cerebro.tela.collect { t ->
-        if (antes && !t.ocupado && !cerebro.porTelefone) t.mensagens.lastOrNull()?.takeIf { it.papel == "assistant" && !NucleoFlutuante.appAberto && !NucleoFlutuante.janelaAberta }?.let { ai.kouran.pessoal.acao.Avisos.conversa(this@Kouran, 0, "Khaoryn", t.mensagens.takeLast(4), t.conversa) }
+        if (antes && !t.ocupado && !cerebro.porTelefone) t.mensagens.lastOrNull()?.takeIf { it.papel == "assistant" && !NucleoFlutuante.appAberto && !NucleoFlutuante.janelaAberta && guardado.avisarResposta }?.let { ai.kouran.pessoal.acao.Avisos.conversa(this@Kouran, 0, "Khaoryn", t.mensagens.takeLast(4), t.conversa) }
         antes = t.ocupado } } }
     val falante by lazy { Falante(this, { guardado.voz }, { guardado.velocidade }, vozes) }
     val voz by lazy { Voz(this, cerebro, modelos, falante, ::nomesDoDono) { guardado.leitura } }
@@ -96,8 +119,8 @@ class Kouran : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        este = this; guardado = Guardado(this)
         Falhas.vigiar(this)
-        guardado = Guardado(this)
         Sinais.parado = guardado.nucleoParado || guardado.quieto
         modelos.dica = { nomesDoDono().take(40).joinToString(", ").let { "Khaoryn, WhatsApp, Hamster".takeIf { _ -> it.isEmpty() } ?: "Khaoryn, WhatsApp, $it" } + ". Manda oi pra ele no zap. Abre o YouTube. Aumenta o volume." }
         guardado.vestir()

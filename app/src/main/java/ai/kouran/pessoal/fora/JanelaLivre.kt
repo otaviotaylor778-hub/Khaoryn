@@ -288,6 +288,7 @@ private fun Tudo(app: Kouran, acoes: AcoesDaJanela, ir: (Aba) -> Unit, mandar: (
         Grade("Abrir") {
             Quadrado(Icones.ajustes, "Janela e núcleo") { ir(Aba.VISUAL) }
             Quadrado(Icones.brilho, "Aparência e personalidade") { acoes.abrirTela(Destino.PERSONALIZAR) }
+            Quadrado(Icones.brilho, "Funções e botões") { acoes.abrirTela(Destino.FUNCOES) }
             Quadrado(Icones.sino, "Lembretes") { acoes.abrirTela(Destino.AGENDA) }
             Quadrado(Icones.memoria, "Memória") { acoes.abrirTela(Destino.MEMORIA) }
             Quadrado(Icones.camadas, "Habilidades") { acoes.abrirTela(Destino.AGENTES) }
@@ -335,7 +336,7 @@ internal fun Falas(app: Kouran, recado: String, cerebro: ai.kouran.pessoal.conve
     fun copiar(t: String) { app.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Khaoryn", t)) }
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 10.dp), lista, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item { Box(Modifier.size(6.dp)) }
-        if (tela.mensagens.isEmpty() && !tela.ocupado && recado.isEmpty()) item { Text("Estou aqui. Peça por voz ou escreva. Minimize que eu continuo na tela. Para me dispensar, diga “já chega” ou toque no X.", Modifier.padding(8.dp), Cores.suave, fontSize = 15.sp, lineHeight = 21.sp) }
+        if (tela.mensagens.isEmpty() && !tela.ocupado && recado.isEmpty()) item { Text("Estou aqui. Peça por voz ou escreva. Minimize que eu continuo na tela. Diga “já chega” para eu me calar, e “vai embora” para eu sair da tela.", Modifier.padding(8.dp), Cores.suave, fontSize = 15.sp, lineHeight = 21.sp) }
         items(tela.mensagens, key = { it.id }) { m ->
             if (m.papel == "user") Box(Modifier.fillMaxWidth(), Alignment.CenterEnd) { Text(m.texto, Modifier.widthIn(max = 260.dp).clip(RoundedCornerShape(16.dp, 4.dp, 16.dp, 16.dp)).background(Cores.aceso).padding(12.dp, 8.dp), Cores.branco, fontSize = 15.sp, lineHeight = 20.sp) }
             else Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp, 16.dp, 16.dp, 16.dp)).background(Cores.vidro).padding(12.dp, 8.dp), Arrangement.spacedBy(6.dp)) { TextoRico(m.texto, ::copiar); m.anexos.filter { it.tipo == ai.kouran.pessoal.anexo.Tipo.IMAGEM }.forEach { Retrato(app, it) } }

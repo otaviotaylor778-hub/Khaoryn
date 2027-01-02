@@ -83,7 +83,7 @@ fun TelaPersonalizar(app: ai.kouran.pessoal.Kouran, voltar: () -> Unit) {
             }
             Cartao("Personalidade nas suas palavras") {
                 val livre = androidx.compose.foundation.text.input.rememberTextFieldState(guardado.jeito)
-                androidx.compose.runtime.LaunchedEffect(Unit) { androidx.compose.runtime.snapshotFlow { livre.text.toString() }.collect { guardado.jeito = it.trim().take(4_000) } }
+                androidx.compose.runtime.LaunchedEffect(Unit) { androidx.compose.runtime.snapshotFlow { livre.text.toString() }.collect { guardado.jeito = it.trim().take(20_000) } }
                 Text("Escreva como você quer que ele seja: o jeito, as gírias, como te chama, o que nunca deve dizer. Isso manda mais que as réguas abaixo e vale também na ligação e no pop-up.", color = Cores.suave, fontSize = 15.sp, lineHeight = 21.sp)
                 androidx.compose.material3.OutlinedTextField(livre, Modifier.fillMaxWidth().semantics { contentDescription = "Personalidade escrita" }, placeholder = { Text("Ex.: fale como meu parceiro de rua, com gíria da Bahia, me chame de mano, seja zoeiro e direto.", color = Cores.suave) }, lineLimits = androidx.compose.foundation.text.input.TextFieldLineLimits.MultiLine(4, 12))
                 Text("Salvo enquanto você escreve.", color = Cores.suave, fontSize = 13.sp)

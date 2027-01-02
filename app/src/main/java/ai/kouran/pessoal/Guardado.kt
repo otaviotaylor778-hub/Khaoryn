@@ -71,6 +71,24 @@ class Guardado(contexto: Context) {
     /** A conversa em que cada um parou: fechar e abrir volta para ela. 0 é o Khaoryn. */
     fun ultima(quem: Long) = dados.getLong("ultima_$quem", 0)
     fun ultima(quem: Long, conversa: Long) = dados.edit { putLong("ultima_$quem", conversa) }
+    /** A janela foi minimizada e o núcleo ficou, ou o dono mandou ele sair. Sobrevive a o Android encerrar o app. */
+    var naTela
+        get() = dados.getBoolean("naTela", false)
+        set(sim) = dados.edit { putBoolean("naTela", sim) }
+    var escondido
+        get() = dados.getBoolean("escondido", false)
+        set(sim) = dados.edit { putBoolean("escondido", sim) }
+    /** As últimas vezes em que precisou voltar sozinho. */
+    var voltas
+        get() = dados.getString("voltas", "").orEmpty().split(',').mapNotNull { it.toLongOrNull() }
+        set(l) = dados.edit(commit = true) { putString("voltas", l.joinToString(",")) }
+    /** O balão ao lado do núcleo e a notificação de contato, cada um com a sua chave. */
+    var balao
+        get() = dados.getBoolean("balao", true)
+        set(sim) = dados.edit { putBoolean("balao", sim) }
+    var avisarResposta
+        get() = dados.getBoolean("avisarResposta", true)
+        set(sim) = dados.edit { putBoolean("avisarResposta", sim) }
     /** O dono pediu para ele ficar parado e calado. Continua obedecendo. */
     var quieto
         get() = dados.getBoolean("quieto", false)

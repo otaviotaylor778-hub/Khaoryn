@@ -29,10 +29,8 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.compose.ui.graphics.toArgb
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -40,7 +38,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 /** Lê a tela e mexe nela, só quando o dono pede. Fica desligado até ele ligar nos ajustes do Android. Não guarda nem acompanha nada sozinho. */
 class Olho : AccessibilityService() {
-    private val linha = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val linha = ai.kouran.pessoal.Falhas.linha(Dispatchers.Main.immediate)
     /** Os botões da última leitura, pelo número que o modelo viu. */
     private var numerados = emptyList<AccessibilityNodeInfo>()
 
@@ -209,6 +207,12 @@ class Olho : AccessibilityService() {
         fun ligado() = vivo != null
         /** Ligado nos ajustes, mas o Android não pôs para funcionar: acontece depois de atualizar o app ou de ele ser fechado à força. */
         fun travado(c: Context) = vivo == null && Settings.Secure.getString(c.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES).orEmpty().contains(c.packageName + "/")
+        /** Vai direto à página do Khaoryn nos ajustes de acessibilidade quando o celular sabe abrir; se não, à lista. */
+        fun ajustes(c: Context) {
+            val eu = android.content.ComponentName(c, Olho::class.java).flattenToString()
+            val direto = Intent("android.settings.ACCESSIBILITY_DETAILS_SETTINGS").putExtra(Intent.EXTRA_COMPONENT_NAME, eu).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            try { c.startActivity(direto) } catch (_: RuntimeException) { c.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        }
         private const val TRAVADO = "O controle da tela está ligado, mas o Android travou ele (“Não está funcionando”). O dono precisa abrir Configurações do app, Fora do app, tocar em “Destravar nos ajustes do Android”, desligar a chave do Khaoryn e ligar de novo."
         /** Está mexendo em outro app a pedido do dono: sair da frente agora não é abandonar a tarefa. */
         val trabalhando get() = vivo?.vigia?.isActive == true

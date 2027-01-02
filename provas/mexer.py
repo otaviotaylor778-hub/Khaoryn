@@ -141,6 +141,7 @@ modo["ouvido"] = "Caorin, volte a ser só o núcleo"; dizer("pedido"); a.achar(N
 # Um agente na janela dele, chamado pelo Khaoryn, com conversa própria.
 modo["ouvido"] = "Caorin, chama o planejador"; dizer("pedido"); a.achar("Minimizar Planejador", espera=40, rolar=False, exato=True); time.sleep(4); a.foto("15e4-agente"); time.sleep(14)
 modo["respostas"]["montar minha semana"] = "Semana montada."; antes = len(pedidos); modo["ouvido"] = "Caorin, planejador montar minha semana"; dizer("pedido"); a.achar("Semana montada", espera=40, rolar=False); assert "Planejador" in pedidos[-1]["messages"][0]["content"]; a.foto("15e5-agente-respondeu")
+time.sleep(14); modo["ouvido"] = "Caorin, manda o planejador ficar quieto"; antes = len(pedidos); dizer("pedido"); a.achar("vai ficar quieto", espera=40, rolar=False); assert len(pedidos) == antes; time.sleep(12)
 a.tocar("Minimizar Planejador"); time.sleep(2); a.foto("15e6-agente-icone"); time.sleep(12)
 modo["ouvido"] = "Caorin, fica quieto"; dizer("pedido"); a.achar("Fico parado e quieto", espera=40, rolar=False); time.sleep(15); a.achar(NUCLEO, rolar=False, exato=True); modo["ouvido"] = "Caorin, pode se mexer"; dizer("pedido"); a.achar("Voltei a me mexer", espera=40, rolar=False); time.sleep(15)
 modo["ouvido"] = "Caorin, pode ir embora"; dizer("pedido"); time.sleep(14); assert not a.tem(NUCLEO) and not a.tem("Mensagem na janela"), "mandado embora, ele sai da tela"; a.foto("15f-foi-embora")

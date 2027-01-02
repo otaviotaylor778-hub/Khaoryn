@@ -1,5 +1,6 @@
 package ai.kouran.pessoal.conversa
 
+import ai.kouran.pessoal.Falhas
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import ai.kouran.pessoal.acao.Celular
@@ -24,11 +25,10 @@ import org.json.JSONObject
 import ai.kouran.pessoal.nucleo.Sinais
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -66,7 +66,10 @@ enum class Pesquisa { NAO_PRECISOU, ACHOU, FALHOU }
 
 /** Conduz a conversa: guarda, pede resposta, para, refaz e corrige. Vive enquanto o app vive, então girar a tela não interrompe nada. */
 class Cerebro(private val banco: Banco, private val modelos: Modelos, private val gaveta: Gaveta, private val internet: Internet, private val desenhista: Desenhista, private val extras: List<Ferramenta> = emptyList(), private val jeitoDe: (Long) -> String = { "" }, private val sobre: () -> Sobre) {
-    private val linha = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val linha = Falhas.linha(Dispatchers.Main.immediate, CoroutineExceptionHandler { _, e ->
+        // Um erro meu no meio da resposta vira um aviso com "tentar de novo", nunca um app fechado ou preso em "pensando".
+        Falhas.anotar(e); agora.update { t -> t.copy(ocupado = false, escrevendo = null, etapa = "", estado = Estado.ERRO, pergunta = null, aviso = Aviso("Tropecei em um erro meu e parei no meio. Toque em tentar de novo.", t.mensagens.lastOrNull { it.papel == "user" }?.id ?: 0)) }
+    })
     private val agora = MutableStateFlow(Tela())
     val tela: StateFlow<Tela> = agora.asStateFlow()
     private val lista = MutableStateFlow<List<Conversa>>(emptyList())

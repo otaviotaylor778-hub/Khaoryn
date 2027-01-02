@@ -86,6 +86,7 @@ fun Menu(nome: String, conversas: List<Conversa>, atual: Long, acoes: AcoesDoMen
         // Com a busca em uso, só o que foi encontrado interessa.
         if (busca.text.isBlank()) {
             item { LinhaDeMenu(Icones.brilho, "Agentes e habilidades") { acoes.ir(Destino.AGENTES) } }
+            item { LinhaDeMenu(Icones.brilho, "Funções e botões") { acoes.ir(Destino.FUNCOES) } }
             item { LinhaDeMenu(Icones.sino, "Lembretes e rotinas") { acoes.ir(Destino.AGENDA) } }
             item { LinhaDeMenu(Icones.modelo, "Modelos de IA") { acoes.ir(Destino.MODELOS) } }
         }

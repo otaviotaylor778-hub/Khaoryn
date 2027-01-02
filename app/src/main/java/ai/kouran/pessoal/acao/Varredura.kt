@@ -11,10 +11,8 @@ import android.app.job.JobService
 import android.content.ComponentName
 import android.content.Context
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -25,7 +23,7 @@ data class AndamentoDaVarredura(val rodando: Boolean = false, val feitos: Int = 
 
 /** Examina os modelos por conta própria: ao entrar uma chave, ao abrir o app e uma vez por dia com ele fechado. Nunca na frente do dono. */
 class Varredura(private val app: Kouran) {
-    private val linha = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val linha = ai.kouran.pessoal.Falhas.linha(Dispatchers.Default)
     private val agora = MutableStateFlow(AndamentoDaVarredura())
     val estado: StateFlow<AndamentoDaVarredura> = agora.asStateFlow()
     private var trabalho: Job? = null

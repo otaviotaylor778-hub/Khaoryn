@@ -3,7 +3,14 @@ package ai.kouran.pessoal
 import android.app.ActivityManager
 import android.app.ApplicationExitInfo
 import android.content.Context
+import ai.kouran.pessoal.fora.Volta
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineExceptionHandler
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
 import java.io.File
+import kotlin.coroutines.CoroutineContext
+import kotlin.coroutines.EmptyCoroutineContext
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -11,12 +18,21 @@ import java.util.Locale
 /** Guarda o motivo da última falha, para o diagnóstico contar o que houve mesmo depois de o app fechar. */
 object Falhas {
     private const val LIMITE = 6_000
+    private var lugar: File? = null
+
+    /** Anota um erro que foi contido: o serviço continua de pé e o diagnóstico mostra o que houve. */
+    fun anotar(erro: Throwable) { lugar?.let { l -> runCatching { l.writeText(momento(System.currentTimeMillis()) + " versão " + BuildConfig.VERSION_NAME + " (contido, o app não fechou)\n" + resumo(erro)) } } }
+    private val amparo = CoroutineExceptionHandler { _, e -> anotar(e) }
+    /** Toda linha de trabalho do app nasce aqui: um erro em uma tarefa não derruba o Khaoryn inteiro. */
+    fun linha(onde: CoroutineDispatcher, extra: CoroutineContext = EmptyCoroutineContext) = CoroutineScope(SupervisorJob() + onde + amparo + extra)
 
     fun vigiar(contexto: Context) {
-        val arquivo = arquivo(contexto)
+        val arquivo = arquivo(contexto); lugar = arquivo
         val anterior = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { linha, erro ->
             runCatching { arquivo.writeText(momento(System.currentTimeMillis()) + " versão " + BuildConfig.VERSION_NAME + "\n" + resumo(erro)) }
+            // Cair não é sumir: poucos segundos depois ele volta para onde estava.
+            runCatching { Volta.marcar(contexto, 4_000) }
             anterior?.uncaughtException(linha, erro)
         }
     }

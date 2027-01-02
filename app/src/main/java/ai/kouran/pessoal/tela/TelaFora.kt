@@ -51,7 +51,7 @@ import kotlinx.coroutines.delay
 
 /** Tudo aqui nasce desligado. Cada permissão é dada pelo dono nos ajustes do Android. */
 @Composable
-fun TelaFora(guardado: Guardado, ensinar: () -> Unit, voltar: () -> Unit) {
+fun TelaFora(guardado: Guardado, ensinar: () -> Unit, funcoes: () -> Unit, voltar: () -> Unit) {
     val contexto = LocalContext.current
     var flutua by remember { mutableStateOf(guardado.flutuante) }
     var podeFlutuar by remember { mutableStateOf(Settings.canDrawOverlays(contexto)) }
@@ -86,7 +86,7 @@ fun TelaFora(guardado: Guardado, ensinar: () -> Unit, voltar: () -> Unit) {
                     Text("Atender quando eu disser “Khaoryn”", Modifier.weight(1f), Cores.branco, fontSize = 18.sp, lineHeight = 23.sp)
                     Switch(escuta && sabe, { sim -> if (sim && !sabe) { guardado.escuta = true; aprender() } else { escuta = sim; guardado.escuta = sim; if (sim) Escuta.ligar(contexto) else Escuta.desligar(contexto) } }, Modifier.semantics { contentDescription = "Ativação por voz" })
                 }
-                Text("Com qualquer app aberto, diga “Khaoryn, analise isso pra mim” ou “venha, Khaoryn”. Antes de aparecer, ele confere se o nome foi dito mesmo e se era com ele: falar dele para um amigo não chama. Diga “já chega” e ele some, mas continua esperando.", color = Cores.suave, fontSize = 15.sp, lineHeight = 21.sp)
+                Text("Com qualquer app aberto, diga “Khaoryn, analise isso pra mim” ou “venha, Khaoryn”. Antes de aparecer, ele confere se o nome foi dito mesmo e se era com ele: falar dele para um amigo não chama. “Já chega” faz ele se calar e recolher a janela. “Vai embora” tira ele da tela até você chamar.", color = Cores.suave, fontSize = 15.sp, lineHeight = 21.sp)
                 if (escuta && sabe) Text(if (ouvindo == Ouvindo.DESLIGADA) "Esperando o microfone ficar livre." else "Escutando agora.", color = Cores.lavanda, fontSize = 14.sp)
                 if (escuta && sabe && !podeFlutuar) Text("Para a janela aparecer, falta permitir “Aparecer sobre outros apps”: ligue o núcleo flutuante acima.", color = Cores.perigo, fontSize = 14.sp, lineHeight = 19.sp)
                 if (Escuta.ensinoAntigo(contexto)) Text("O nome mudou e o meu ouvido é novo: ensine a sua voz mais uma vez para eu voltar a atender.", color = Cores.violeta, fontSize = 15.sp, lineHeight = 21.sp)
@@ -115,20 +115,15 @@ fun TelaFora(guardado: Guardado, ensinar: () -> Unit, voltar: () -> Unit) {
                 TextButton({ contexto.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", contexto.packageName, null))) }) { Text("Abrir ajustes do app", color = Cores.lavanda) }
             }
             Cartao("Ler a tela e tocar nela") {
-                Text(if (!olha && Olho.travado(contexto)) "Travou. O Android mostra ligado, mas não deixou ele funcionar (“Não está funcionando”). Toque abaixo, entre em Khaoryn, desligue a chave e ligue de novo." else if (olha) "Ligado. Peça, por exemplo, “resuma o que está na tela” ou “toque em Pesquisar”." else "Desligado. Com isto, você pede em conversa e o Khaoryn lê o app aberto ou toca nele.", color = Cores.branco, fontSize = 15.sp, lineHeight = 21.sp)
+                Text(if (!olha && Olho.travado(contexto)) "Travou. O Android mostra ligado, mas não deixou ele funcionar (“Não está funcionando”). Isso acontecia quando o app caía. Para destravar: 1) toque abaixo; 2) abra Khaoryn, em Apps baixados se for o caso; 3) desligue a chave, espere dois segundos e ligue. Se a chave não deixar, abra os ajustes do app, toque em Forçar parada, abra o Khaoryn e ligue a chave de novo." else if (olha) "Ligado. Peça, por exemplo, “resuma o que está na tela” ou “toque em Pesquisar”." else "Desligado. Com isto, você pede em conversa e o Khaoryn lê o app aberto ou toca nele.", color = Cores.branco, fontSize = 15.sp, lineHeight = 21.sp)
                 Text("O texto da tela vai para o modelo que responde. Apps de banco e telas com senha nunca são lidos. Antes de enviar, comprar, apagar ou autorizar algo, ele pergunta. Nada é acompanhado sozinho.", color = Cores.suave, fontSize = 14.sp, lineHeight = 20.sp)
-                Button({ contexto.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }, Modifier.fillMaxWidth().heightIn(min = 50.dp)) { Text(if (!olha && Olho.travado(contexto)) "Destravar nos ajustes do Android" else if (olha) "Desligar nos ajustes do Android" else "Ligar nos ajustes do Android") }
+                Button({ Olho.ajustes(contexto) }, Modifier.fillMaxWidth().heightIn(min = 50.dp)) { Text(if (!olha && Olho.travado(contexto)) "Destravar nos ajustes do Android" else if (olha) "Desligar nos ajustes do Android" else "Ligar nos ajustes do Android") }
                 if (!olha) Text("Se o Android disser que a opção é restrita, abra os ajustes do app, toque nos três pontos e escolha “Permitir configurações restritas”.", color = Cores.suave, fontSize = 13.sp, lineHeight = 18.sp)
                 if (!olha) TextButton({ contexto.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", contexto.packageName, null))) }) { Text("Abrir ajustes do app", color = Cores.lavanda) }
             }
-            Cartao("Funções e botões que você criou") {
-                val regras by guardado.regrasAgora.collectAsState()
-                Text("Peça em conversa: “crie um botão pra você voltar ao formato do Game Turbo”, “sempre que eu te der dois toques, leia minhas notificações”, “apague o botão tal”.", color = Cores.suave, fontSize = 15.sp, lineHeight = 21.sp)
-                for (r in regras.orEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) { Text(r.nome, color = Cores.branco, fontSize = 16.sp); Text("${r.quando.replaceFirstChar { it.uppercase() }}: ${r.fazer}", color = Cores.suave, fontSize = 13.sp, lineHeight = 18.sp) }
-                    TextButton({ guardado.regras = guardado.regras - r }) { Text("Apagar", color = Cores.perigo) }
-                    Switch(r.ligada, { sim -> guardado.regras = guardado.regras.map { if (it == r) it.copy(ligada = sim) else it } }, Modifier.semantics { contentDescription = "Função ${r.nome}" })
-                }
+            Cartao("Funções, botões e comandos") {
+                Text("Crie e edite as funções dele, desligue o balão de fala ou a notificação de resposta e veja tudo que dá para ligar pela voz.", color = Cores.suave, fontSize = 15.sp, lineHeight = 21.sp)
+                Button(funcoes, Modifier.fillMaxWidth().heightIn(min = 50.dp)) { Text("Abrir funções") }
             }
             Cartao("Aviso de que estou ativo") {
                 var some by remember { mutableStateOf(Presenca.escondida(contexto)) }; var existe by remember { mutableStateOf(Presenca.existe(contexto)) }

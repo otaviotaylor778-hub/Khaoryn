@@ -86,7 +86,7 @@ fun TelaMemoria(lembrancas: List<Lembranca>, guardado: Guardado, cerebro: Cerebr
             item {
                 Cartao("Jeito de falar") {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { jeitos.forEach { (nome, texto) -> SuggestionChip({ jeito.setTextAndPlaceCursorAtEnd(texto); salvo = false }, { Text(nome, color = Cores.branco) }) } }
-                    OutlinedTextField(jeito, Modifier.fillMaxWidth(), label = { Text("Como ele deve falar com você") }, lineLimits = TextFieldLineLimits.MultiLine(2, 6), inputTransformation = InputTransformation.maxLength(600))
+                    OutlinedTextField(jeito, Modifier.fillMaxWidth(), label = { Text("Como ele deve falar com você") }, lineLimits = TextFieldLineLimits.MultiLine(4, 16), inputTransformation = InputTransformation.maxLength(20_000))
                     Button({ guardado.jeito = jeito.text.toString().trim(); salvo = true }, Modifier.fillMaxWidth().heightIn(min = 50.dp)) { Text(if (salvo) "Jeito guardado" else "Guardar jeito") }
                 }
             }

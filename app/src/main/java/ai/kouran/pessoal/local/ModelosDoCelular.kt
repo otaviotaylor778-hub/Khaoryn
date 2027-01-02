@@ -6,10 +6,8 @@ import android.app.DownloadManager
 import android.content.Context
 import android.net.Uri
 import android.os.StatFs
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -25,7 +23,7 @@ data class Baixando(val parte: Float? = null, val texto: String = "", val pronto
 
 /** Baixa, confere, guarda e apaga os modelos do celular. O download é do próprio Android: continua com a tela apagada. */
 class ModelosDoCelular(private val contexto: Context, private val motor: MotorLocal = MotorLocal(contexto)) : Local {
-    private val linha = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val linha = ai.kouran.pessoal.Falhas.linha(Dispatchers.IO)
     private val pasta get() = File(contexto.getExternalFilesDir(null), "modelos").apply { mkdirs() }
     private val anotado = contexto.getSharedPreferences("modelos-do-celular", Context.MODE_PRIVATE)
     private val gerente = contexto.getSystemService(DownloadManager::class.java)

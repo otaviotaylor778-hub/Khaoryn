@@ -93,10 +93,11 @@ import ai.kouran.pessoal.fora.Ouvindo
 import ai.kouran.pessoal.nucleo.Estado
 import ai.kouran.pessoal.fora.Olho
 import ai.kouran.pessoal.tela.TelaEnsinar
+import ai.kouran.pessoal.tela.TelaFuncoes
 import java.io.IOException
 import java.lang.ref.WeakReference
 
-enum class Destino { INICIO, MODELOS, AJUSTES, APARELHO, MEDICAO, CHAMADA, MEMORIA, AGENTES, AGENDA, FORA, GUARDA, VOZES, PERSONALIZAR, ENSINAR }
+enum class Destino { INICIO, MODELOS, AJUSTES, APARELHO, MEDICAO, CHAMADA, MEMORIA, AGENTES, AGENDA, FORA, GUARDA, VOZES, PERSONALIZAR, ENSINAR, FUNCOES }
 
 open class TelaPrincipal : ComponentActivity() {
     /** Verdadeiro quando o app aparece como uma folha por cima de outro. */
@@ -234,10 +235,11 @@ open class TelaPrincipal : ComponentActivity() {
                 Destino.VOZES -> TelaVozes(app.vozes, app.guardado, app.falante) { destino = Destino.AJUSTES }
                 Destino.GUARDA -> TelaGuarda(app, { protegerPrevia(it) }) { destino = Destino.AJUSTES }
                 Destino.ENSINAR -> TelaEnsinar(ajudantes.firstOrNull { it.id == agenteDeFora }) { agenteDeFora = 0; if (app.guardado.escuta) Escuta.ligar(this@TelaPrincipal); destino = Destino.FORA }
-                Destino.FORA -> TelaFora(app.guardado, { agenteDeFora = 0; destino = Destino.ENSINAR }) { destino = Destino.AJUSTES }
+                Destino.FORA -> TelaFora(app.guardado, { agenteDeFora = 0; destino = Destino.ENSINAR }, { destino = Destino.FUNCOES }) { destino = Destino.AJUSTES }
                 Destino.AJUSTES -> TelaAjustes(nome, { app.guardado.nome = it; nome = it }, modelo, app.guardado, app.voz.falante, { destino = Destino.INICIO }) { deAjustes = true; destino = it }
                 Destino.CHAMADA -> TelaChamada(chamada, frase, tela.mensagens.lastOrNull { it.papel == "assistant" }?.modelo.orEmpty(), app.chamada, { falar(true) }) { destino = Destino.INICIO }
                 Destino.AGENTES -> TelaAgentes(ajudantes, app.cerebro, ::enviar, { sair() }) { app.cerebro.conversarCom(it); destino = Destino.INICIO }
+                Destino.FUNCOES -> TelaFuncoes(app) { sair() }
                 Destino.AGENDA -> TelaAgenda(marcados, app.agenda) { sair() }
                 Destino.MEMORIA -> TelaMemoria(lembrancas, app.guardado, app.cerebro, temQuem) { sair() }
                 Destino.APARELHO -> TelaAparelho(app.guardado, { destino = Destino.AJUSTES }, { Diagnostico.montar(this@TelaPrincipal, display) }, ::copiar, ::enviar, { Som.volumeDeMidia(this@TelaPrincipal) < .4f }) { destino = Destino.MEDICAO }
