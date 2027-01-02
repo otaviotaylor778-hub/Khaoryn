@@ -84,7 +84,7 @@ class Kouran : Application() {
         when (i.action) { android.content.Intent.ACTION_POWER_CONNECTED -> aconteceu(Gatilho.CARREGADOR); android.content.Intent.ACTION_POWER_DISCONNECTED -> aconteceu(Gatilho.SEM_CARREGADOR); android.content.Intent.ACTION_BATTERY_LOW -> aconteceu(Gatilho.BATERIA); android.content.Intent.ACTION_HEADSET_PLUG -> if (i.getIntExtra("state", 0) == 1) aconteceu(Gatilho.FONE) } } }
 
     /** Ele respondeu com a janela fechada: chega como mensagem de um contato, e dá para responder dali. */
-    private fun vigiarRespostas() { linha.launch { var antes = false; cerebro.tela.collect { t ->
+    private fun vigiarRespostas() { linha.launch { kotlinx.coroutines.delay(1_500); var antes = false; /* Depois da primeira tela: abrir o app não espera por isto. */ cerebro.tela.collect { t ->
         if (antes && !t.ocupado && !cerebro.porTelefone) t.mensagens.lastOrNull()?.takeIf { it.papel == "assistant" && !NucleoFlutuante.appAberto && !NucleoFlutuante.janelaAberta }?.let { ai.kouran.pessoal.acao.Avisos.conversa(this@Kouran, 0, "Khaoryn", t.mensagens.takeLast(4), t.conversa) }
         antes = t.ocupado } } }
     val falante by lazy { Falante(this, { guardado.voz }, { guardado.velocidade }, vozes) }
