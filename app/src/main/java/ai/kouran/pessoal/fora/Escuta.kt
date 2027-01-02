@@ -123,7 +123,7 @@ class Escuta : Service() {
                 if (foiNome != null && agora.value == Ouvindo.NOME && suspeita == null && !conferindo) {
                     // Os três segundos de antes ficam: o pedido pode ter vindo primeiro, como em "analisa isso, Khaoryn".
                     while (partes.size > 150) partes.removeFirst()
-                    suspeita = Detector(pausa = 650, espera = 700).also { d -> partes.takeLast((foiNome!! / Microfone.PEDACO + 4).coerceAtMost(partes.size)).forEach { d.ouvir(Sinal.db(Sinal.rms(it)), 20) } }
+                    suspeita = Detector(pausa = 650, espera = 700).also { d -> partes.takeLast((foiNome / Microfone.PEDACO + 4).coerceAtMost(partes.size)).forEach { d.ouvir(Sinal.db(Sinal.rms(it)), 20) } }
                 }
                 suspeita?.let { d ->
                     val vez = d.ouvir(db, 20)

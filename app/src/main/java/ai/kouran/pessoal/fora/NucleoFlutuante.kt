@@ -80,7 +80,7 @@ class NucleoFlutuante : Service() {
     private fun arrumar() {
         val quer = app.guardado.flutuante && !app.guardado.soQuandoChamar && !escondida && janela == null && !appAberto && !recolhida
         val lado = dp(app.guardado.bolha)
-        if (quer && app.guardado.tracinho) { bolha?.visibility = View.GONE; (traco ?: Tracinho(this, janelas, app.guardado, { doTraco(it) }) { abrir(voz = false, opcoes = true) }.also { if (it.entrar()) traco = it })?.mostrar(true); return }
+        if (quer && app.guardado.tracinho) { bolha?.visibility = View.GONE; (traco ?: Tracinho(this, janelas, app.guardado, { doTraco(it) }) { abrir(voz = false, opcoes = true) }.also { if (it.entrar()) traco = it }).mostrar(true); return }
         traco?.mostrar(false)
         if (!quer) { bolha?.visibility = View.GONE; return }
         if (bolha == null) porBolha(lado)
