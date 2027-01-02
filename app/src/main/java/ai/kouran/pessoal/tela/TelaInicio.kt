@@ -103,7 +103,7 @@ class AcoesDaImagem(val gaveta: Gaveta, val salvar: (Anexo) -> Unit, val compart
 
 class AcoesDaConversa(
     val imagem: AcoesDaImagem, val enviar: (String) -> Unit, val parar: () -> Unit, val refazer: () -> Unit, val corrigir: (Mensagem, String) -> Unit, val renomear: (String) -> Unit, val digitando: (Boolean) -> Unit,
-    val copiar: (String) -> Unit, val compartilhar: (String) -> Unit, val abrirMenu: () -> Unit, val abrirModelos: () -> Unit, val nova: () -> Unit, val ouvir: () -> Unit, val ligar: () -> Unit, val voz: Voz, val desfazerMemoria: () -> Unit, val abrirMemoria: () -> Unit, val seguirAqui: () -> Unit, val continuar: () -> Unit, val abrirOrigem: () -> Unit,
+    val copiar: (String) -> Unit, val compartilhar: (String) -> Unit, val abrirMenu: () -> Unit, val abrirModelos: () -> Unit, val nova: () -> Unit, val ouvir: () -> Unit, val ligar: () -> Unit, val voz: Voz, val desfazerMemoria: () -> Unit, val abrirMemoria: () -> Unit, val seguirAqui: () -> Unit, val continuar: () -> Unit, val abrirOrigem: () -> Unit, val trocarModelo: () -> Unit,
 )
 
 private class Atalho(val icone: ImageVector, val titulo: String, val texto: String, val comeco: String)
@@ -125,7 +125,7 @@ fun TelaInicio(tela: Tela, anexos: List<Anexo>, rascunho: TextFieldState, modelo
                 if (comecou) Text(tela.titulo.ifEmpty { "Nova conversa" }, Modifier.clickable(onClickLabel = "Renomear conversa") { if (tela.conversa != 0L) renomeando = true }.semantics { heading() }, Cores.branco, fontSize = 17.sp,
                     fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 else Text(marca(), Modifier.semantics { heading() }, Cores.branco, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
-                Row(Modifier.clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = "Escolher modelo", role = Role.Button, onClick = acoes.abrirModelos).heightIn(min = 30.dp).padding(horizontal = 8.dp), Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
+                Row(Modifier.clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = "Escolher modelo e ritmo", role = Role.Button, onClick = if (temChave) acoes.trocarModelo else acoes.abrirModelos).heightIn(min = 30.dp).padding(horizontal = 8.dp), Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
                     Text(modelo, color = Cores.suave, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Icon(Icones.abaixo, null, Modifier.size(13.dp), Cores.suave)
                 }

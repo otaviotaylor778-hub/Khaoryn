@@ -10,7 +10,9 @@ import ai.kouran.pessoal.tela.Cores
 import ai.kouran.pessoal.voz.Fase
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
+import android.content.Context
 import android.content.Intent
+import android.provider.Settings
 import android.graphics.Bitmap
 import android.graphics.Path
 import android.graphics.PixelFormat
@@ -199,6 +201,9 @@ class Olho : AccessibilityService() {
     companion object {
         @Volatile private var vivo: Olho? = null
         fun ligado() = vivo != null
+        /** Ligado nos ajustes, mas o Android não pôs para funcionar: acontece depois de atualizar o app ou de ele ser fechado à força. */
+        fun travado(c: Context) = vivo == null && Settings.Secure.getString(c.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES).orEmpty().contains(c.packageName + "/")
+        private const val TRAVADO = "O controle da tela está ligado, mas o Android travou ele (“Não está funcionando”). O dono precisa abrir Configurações do app, Fora do app, tocar em “Destravar nos ajustes do Android”, desligar a chave do Khaoryn e ligar de novo."
         /** Está mexendo em outro app a pedido do dono: sair da frente agora não é abandonar a tarefa. */
         val trabalhando get() = vivo?.vigia?.isActive == true
         const val DESLIGADO = "O controle da tela está desligado. O dono liga em Configurações, Fora do app."
@@ -210,7 +215,7 @@ class Olho : AccessibilityService() {
 
         /** Sai da frente, mostra a faixa e deixa as mãos trabalharem no app que aparece. O painel volta sozinho no fim. */
         suspend fun usar(app: Kouran, acao: suspend Olho.() -> Feito): Feito {
-            val olho = vivo ?: return Feito(DESLIGADO)
+            val olho = vivo ?: return Feito(if (travado(app)) TRAVADO else DESLIGADO)
             ultima = null
             olho.comecar(app)
             if (NucleoFlutuante.appAberto) { Painel.esconder(); TelaPrincipal.sairDaFrente(); withTimeoutOrNull(3_000) { while (NucleoFlutuante.appAberto) delay(100) }; delay(350) }

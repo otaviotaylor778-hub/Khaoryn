@@ -30,7 +30,7 @@ data class EstadoDaVoz(val etapa: Etapa = Etapa.PARADA, val nivel: Float = 0f, v
 }
 
 /** Perguntar falando e ouvir a resposta. Toda falha aparece com o motivo, ao lado do botão. */
-class Voz(private val contexto: Context, private val cerebro: Cerebro, private val modelos: Modelos, val falante: Falante, private val quandoLer: () -> Leitura) {
+class Voz(private val contexto: Context, private val cerebro: Cerebro, private val modelos: Modelos, val falante: Falante, private val nomes: () -> List<String>, private val quandoLer: () -> Leitura) {
     private val linha = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val agora = MutableStateFlow(EstadoDaVoz())
     val estado: StateFlow<EstadoDaVoz> = agora.asStateFlow()
@@ -65,7 +65,7 @@ class Voz(private val contexto: Context, private val cerebro: Cerebro, private v
             if (texto.isEmpty()) throw SemSom("Não entendi nenhuma palavra. Tente falar de novo.")
             gravado = null
             agora.value = EstadoDaVoz()
-            cerebro.enviar(texto)
+            cerebro.enviar(texto, voz = outraEscuta); outraEscuta = ""
             if (quandoLer() != Leitura.NUNCA) acompanhar()
         } catch (parou: CancellationException) { agora.value = EstadoDaVoz(); throw parou
         } catch (falha: SemSom) { agora.value = EstadoDaVoz(aviso = falha.message.orEmpty())
@@ -93,9 +93,11 @@ class Voz(private val contexto: Context, private val cerebro: Cerebro, private v
         return Onda.reforcar(tudo.copyOfRange(inicio.coerceAtMost(tudo.size), tudo.size))
     }
 
+    private var outraEscuta = ""
     private suspend fun entender(): String {
         agora.update { EstadoDaVoz(Etapa.ENTENDENDO, quem = it.quem) }
-        return modelos.transcrever(Onda.wav(gravado!!, Som.TAXA)) { outro -> agora.update { it.copy(quem = outro) } }
+        val (uma, outra) = modelos.ouvirDuas(Onda.wav(gravado!!, Som.TAXA)); val (fica, sobra) = Atender.melhorEscuta(uma, outra, nomes()); outraEscuta = sobra
+        return fica
     }
 
     /** A pessoa avisou que terminou de falar. */

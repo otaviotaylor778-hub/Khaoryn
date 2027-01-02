@@ -58,7 +58,7 @@ import ai.kouran.pessoal.conversa.Situacao
 data class Verificacao(val nome: String = "", val feitos: Int = 0, val total: Int = 0, val rodando: Boolean = false, val texto: String = "", val entrou: Boolean = true, val tecnico: String = "", val semServico: String = "", val avisar: Boolean = false)
 
 @Composable
-fun TelaModelos(contas: List<Conta>, fixado: String, verificacao: Verificacao, abriu: Boolean, noCelular: @Composable () -> Unit, voltar: () -> Unit, ligar: (String) -> Unit, verificar: (Conta) -> Unit, remover: (Conta) -> Unit, colar: () -> String, escolher: (Servico, String) -> Unit, esquecer: () -> Unit, credito: (Conta, Boolean) -> Unit, trabalhos: @Composable () -> Unit, fixar: (Conta?, Modelo?) -> Unit) {
+fun TelaModelos(contas: List<Conta>, fixado: String, verificacao: Verificacao, abriu: Boolean, noCelular: @Composable () -> Unit, voltar: () -> Unit, ligar: (String) -> Unit, verificar: (Conta) -> Unit, remover: (Conta) -> Unit, colar: () -> String, escolher: (Servico, String) -> Unit, esquecer: () -> Unit, credito: (Conta, Boolean) -> Unit, trabalhos: @Composable () -> Unit, descansa: (Conta, Modelo) -> Long, fixar: (Conta?, Modelo?) -> Unit) {
     val teclado = LocalSoftwareKeyboardController.current
     val chave = rememberTextFieldState()
     var removendo by remember { mutableStateOf<Conta?>(null) }
@@ -83,7 +83,7 @@ fun TelaModelos(contas: List<Conta>, fixado: String, verificacao: Verificacao, a
                 Text("Onde criar uma chave: " + Servico.TODOS.take(4).joinToString { "${it.nome} (${it.pegarEm})" } + ", Tavily para pesquisas (app.tavily.com). No Gemini, use um projeto sem cobrança ativada.", color = Cores.suave, fontSize = 13.sp, lineHeight = 18.sp)
             }
             noCelular()
-            for (conta in contas) key(conta, fixado, verificacao.rodando, verificar, { removendo = conta }, credito, fixar)
+            for (conta in contas) key(conta, fixado, verificacao.rodando, verificar, { removendo = conta }, credito, fixar, descansa)
         }
     }
     if (verificacao.semServico.isNotEmpty()) EscolherServico(verificacao.semServico, esquecer) { escolher(it, verificacao.semServico) }
@@ -92,14 +92,14 @@ fun TelaModelos(contas: List<Conta>, fixado: String, verificacao: Verificacao, a
 }
 
 @Composable
-private fun key(conta: Conta, fixado: String, rodando: Boolean, verificar: (Conta) -> Unit, remover: () -> Unit, credito: (Conta, Boolean) -> Unit, fixar: (Conta?, Modelo?) -> Unit) = Cartao(conta.nome) {
+private fun key(conta: Conta, fixado: String, rodando: Boolean, verificar: (Conta) -> Unit, remover: () -> Unit, credito: (Conta, Boolean) -> Unit, fixar: (Conta?, Modelo?) -> Unit, descansa: (Conta, Modelo) -> Long) = Cartao(conta.nome) {
     var tudo by rememberSaveable(conta.servico) { mutableStateOf(false) }
     var filtro by rememberSaveable(conta.servico) { mutableStateOf("Todos") }
     val busca = rememberTextFieldState()
-    val bons = conta.modelos.filter { it.situacao == Situacao.FUNCIONA }.sortedByDescending { Escolha.qualidade(it.id) }
-    val outros = conta.modelos.filter { it.situacao != Situacao.FUNCIONA }.sortedWith(compareBy<Modelo> { it.situacao.ordinal }.thenByDescending { Escolha.qualidade(it.id) })
+    val bons = conta.modelos.filter { it.situacao.serve }.sortedWith(compareBy<Modelo> { it.situacao.ordem }.thenByDescending { Escolha.qualidade(it.id) })
+    val outros = conta.modelos.filter { !it.situacao.serve }.sortedWith(compareBy<Modelo> { it.situacao.ordinal }.thenByDescending { Escolha.qualidade(it.id) })
     val livres = bons.count { !it.credito }
-    Text("$livres grátis funcionam" + (if (bons.size > livres) ", ${bons.size - livres} usam o crédito do serviço" else "") + ". ${conta.modelos.size} modelos no total.", color = Cores.suave, fontSize = 14.sp, lineHeight = 19.sp)
+    Text("$livres de graça, prontos para usar" + (if (bons.size > livres) " · ${bons.size - livres} com o crédito do serviço" else "") + (conta.modelos.count { it.situacao == Situacao.PAGO }.let { if (it > 0) " · $it pagos: o serviço só libera com crédito comprado" else "" }) + ". ${conta.modelos.size} no total.", color = Cores.suave, fontSize = 14.sp, lineHeight = 19.sp)
     if (conta.modelos.any { it.credito }) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Column(Modifier.weight(1f)) { Text("Usar meu crédito no automático", color = Cores.branco, fontSize = 15.sp); Text("O Pollinations dá crédito grátis (Pollen) no painel dele. Com isto ligado, os modelos que gastam esse crédito entram na troca automática. Só chamo os que aceitam o crédito grátis; se você tiver comprado crédito, ele também é gasto.", color = Cores.suave, fontSize = 13.sp, lineHeight = 18.sp) }
         Switch(conta.usaCredito, { credito(conta, it) }, Modifier.semantics { contentDescription = "Usar meu crédito no automático" })
@@ -114,7 +114,7 @@ private fun key(conta: Conta, fixado: String, rodando: Boolean, verificar: (Cont
         if (mostra.isEmpty()) Text("Nenhum modelo assim neste serviço.", color = Cores.suave, fontSize = 14.sp)
     }
     for (m in mostra.take(if (procurado.isEmpty()) 150 else 60)) {
-        val porque = (if (m.situacao == Situacao.FUNCIONA) "Respondeu em ${"%.1f".format(java.util.Locale.forLanguageTag("pt-BR"), m.ms / 1000f)} s" else m.situacao.nome) + (if (m.credito) ", usa crédito grátis" else "")
+        val porque = (if (m.situacao == Situacao.FUNCIONA) (if (descansa(conta, m) > 0) "No limite agora, volta em ${descansa(conta, m) / 60_000 + 1} min. " else "") + "Respondeu em ${"%.1f".format(java.util.Locale.forLanguageTag("pt-BR"), m.ms / 1000f)} s" else m.situacao.nome) + (if (m.credito) ", usa crédito grátis" else "")
         val sabe = Escolha.capacidades(m).filter { it != "Funciona" } + listOfNotNull(if (m.contexto > 0) "${m.contexto / 1_000} mil de contexto" else null)
         Opcao(m.nome, porque + if (sabe.isEmpty()) "" else "\n" + sabe.joinToString(" · "), fixado == conta.servico + "\n" + m.id, m.situacao != Situacao.DESLIGADO && m.situacao != Situacao.OUTRO) { fixar(conta, m) }
     }

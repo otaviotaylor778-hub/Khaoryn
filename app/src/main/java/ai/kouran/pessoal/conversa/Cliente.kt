@@ -33,8 +33,10 @@ data class Oferta(val id: String, val gratis: Boolean?, val contexto: Int = 0, v
  * Fala com qualquer serviço no formato mais comum (Chat Completions). Todas as formas conhecidas de um serviço dizer
  * "não" são reconhecidas aqui, inclusive as que chegam disfarçadas de resposta.
  */
-class Cliente(base: OkHttpClient = padrao, private val primeiraPalavra: Long = 25_000) {
+class Cliente(base: OkHttpClient = padrao, private val primeiraPalavra: Long = 35_000) {
     private val rede = base.newBuilder().readTimeout(primeiraPalavra, TimeUnit.MILLISECONDS).build()
+    private val calma by lazy { rede.newBuilder().readTimeout(primeiraPalavra * 5, TimeUnit.MILLISECONDS).build() }
+    private val semRitmo = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
 
     suspend fun catalogo(endereco: String, chave: String): List<Oferta> = if (Gemini.eh(endereco)) chamar(Request.Builder().url(Gemini.casa(endereco) + "/models?pageSize=1000").header("x-goog-api-key", chave).build()) { Gemini.ofertas(JSONObject(corpo(it, 8_000_000))) }
     else chamar(Request.Builder().url("$endereco/models").header("Authorization", "Bearer $chave").build()) { resposta ->
@@ -44,24 +46,28 @@ class Cliente(base: OkHttpClient = padrao, private val primeiraPalavra: Long = 2
     }
 
     /** {@code aoReceber} recebe o texto inteiro até agora. Devolve o texto final ou lança {@link Falha}. */
-    suspend fun conversar(endereco: String, chave: String, modelo: String, falas: List<Fala>, limite: Int = 0, aoReceber: suspend (String) -> Unit = {}): String {
-        if (limite <= 0 || Gemini.eh(endereco)) return umaVez(endereco, chave, modelo, falas, limite, "max_tokens", aoReceber)
+    suspend fun conversar(endereco: String, chave: String, modelo: String, falas: List<Fala>, limite: Int = 0, ritmo: Ritmo = Ritmo.MEDIO, aoReceber: suspend (String) -> Unit = {}): String {
+        // Pedir mais ou menos raciocínio só funciona em alguns modelos. Quem recusa uma vez não é mais incomodado com isso.
+        if (ritmo != Ritmo.MEDIO && "$endereco\n$modelo" !in semRitmo && Esforco.aceita(endereco, modelo)) try { return umaVez(endereco, chave, modelo, falas, limite, "max_tokens", ritmo, aoReceber) }
+            catch (falha: Falha) { if (falha.motivo != Motivo.RECUSOU || "HTTP 4" !in falha.tecnico) throw falha; semRitmo += "$endereco\n$modelo" }
+        if (limite <= 0 || Gemini.eh(endereco)) return umaVez(endereco, chave, modelo, falas, limite, "max_tokens", ritmo, aoReceber)
         // Cada família chama o limite de um jeito, e algumas não aceitam nenhum. Um "não" por causa disso não é um modelo quebrado.
-        for (campo in listOf("max_tokens", "max_completion_tokens")) try { return umaVez(endereco, chave, modelo, falas, limite, campo, aoReceber) }
+        for (campo in listOf("max_tokens", "max_completion_tokens")) try { return umaVez(endereco, chave, modelo, falas, limite, campo, ritmo, aoReceber) }
             catch (falha: Falha) { if (falha.motivo != Motivo.RECUSOU || "HTTP 400" !in falha.tecnico) throw falha }
-        return umaVez(endereco, chave, modelo, falas, 0, "", aoReceber)
+        return umaVez(endereco, chave, modelo, falas, 0, "", ritmo, aoReceber)
     }
 
-    private suspend fun umaVez(endereco: String, chave: String, modelo: String, falas: List<Fala>, limite: Int, campo: String, aoReceber: suspend (String) -> Unit): String {
-        val google = Gemini.eh(endereco)
+    private suspend fun umaVez(endereco: String, chave: String, modelo: String, falas: List<Fala>, limite: Int, campo: String, ritmo: Ritmo, aoReceber: suspend (String) -> Unit): String {
+        val google = Gemini.eh(endereco); val pede = ritmo != Ritmo.MEDIO && "$endereco\n$modelo" !in semRitmo && Esforco.aceita(endereco, modelo)
         val mensagens = JSONArray()
         falas.forEach { mensagens.put(JSONObject().put("role", it.papel).put("content", it.partes ?: it.texto)) }
         val pedido = JSONObject().put("model", modelo).put("messages", mensagens).put("stream", true)
         if (limite > 0) pedido.put(campo, limite)
-        val montado = if (google) Request.Builder().url("${Gemini.casa(endereco)}/${Gemini.caminho(modelo)}:streamGenerateContent?alt=sse").header("x-goog-api-key", chave).post(Gemini.pedido(modelo, falas, limite).toString().toRequestBody(JSON)).build()
+        if (pede && !google) pedido.put("reasoning_effort", if (ritmo == Ritmo.RAPIDO) "low" else "high")
+        val montado = if (google) Request.Builder().url("${Gemini.casa(endereco)}/${Gemini.caminho(modelo)}:streamGenerateContent?alt=sse").header("x-goog-api-key", chave).post(Gemini.pedido(modelo, falas, limite, if (pede) ritmo else Ritmo.MEDIO).toString().toRequestBody(JSON)).build()
         else Request.Builder().url("$endereco/chat/completions").header("Authorization", "Bearer $chave").header("Accept", "text/event-stream, application/json")
             .post(pedido.toString().toRequestBody(JSON)).build()
-        return chamar(montado) { resposta ->
+        return chamar(montado, ritmo) { resposta ->
             // O Pollinations responde "sem saldo" como se fosse uma fala do modelo e avisa só neste cabeçalho.
             resposta.header("X-Pollinations-Notice")?.let { throw Falha(if (it.contains("PERMISSION")) Motivo.DESLIGADO else Motivo.SEM_SALDO, it) }
             if (resposta.header("Content-Type").orEmpty().startsWith("text/html")) throw Falha(Motivo.RECUSOU, "página no lugar da resposta")
@@ -80,7 +86,7 @@ class Cliente(base: OkHttpClient = padrao, private val primeiraPalavra: Long = 2
                         if (dado == "[DONE]") { fim = true; continue }
                         val evento = try { JSONObject(dado) } catch (ruim: JSONException) { throw Falha(Motivo.CAIU, "trecho ilegível") }
                         val (novo, acabou) = if (google) { erroEm(evento); Gemini.trecho(evento) } else pedaco(evento, "delta") to false
-                        if (!google && !pensou) pensou = pensa(evento, "delta")
+                        if (!pensou) pensou = if (google) Gemini.pensou(evento) else pensa(evento, "delta")
                         if (novo.isNotEmpty()) { texto.append(novo); aoReceber(texto.toString()) }
                         if (!evento.optJSONArray("choices")?.optJSONObject(0)?.optString("finish_reason").let { it.isNullOrEmpty() || it == "null" } || acabou) fim = true
                     }
@@ -101,9 +107,9 @@ class Cliente(base: OkHttpClient = padrao, private val primeiraPalavra: Long = 2
         chamar(Request.Builder().url("$endereco/chat/completions").header("Authorization", "Bearer $chave").post(pedido.toString().toRequestBody(JSON)).build()) { JSONObject(corpo(it, 4_000_000)) }
 
     /** Transforma uma gravação em texto, no formato de transcrição que Groq e Mistral usam. */
-    suspend fun transcrever(endereco: String, chave: String, modelo: String, wav: ByteArray): String {
+    suspend fun transcrever(endereco: String, chave: String, modelo: String, wav: ByteArray, dica: String = ""): String {
         val corpo = MultipartBody.Builder().setType(MultipartBody.FORM).addFormDataPart("model", modelo).addFormDataPart("language", "pt").addFormDataPart("temperature", "0")
-            .addFormDataPart("response_format", "json").addFormDataPart("file", "voz.wav", wav.toRequestBody("audio/wav".toMediaType())).build()
+            .addFormDataPart("response_format", "json").also { if (dica.isNotBlank()) it.addFormDataPart("prompt", dica.take(700)) }.addFormDataPart("file", "voz.wav", wav.toRequestBody("audio/wav".toMediaType())).build()
         return chamar(Request.Builder().url("$endereco/audio/transcriptions").header("Authorization", "Bearer $chave").post(corpo).build()) { resposta ->
             val tudo = JSONObject(corpo(resposta, 1_000_000))
             if (!tudo.has("text")) throw Falha(Motivo.RECUSOU, "transcrição sem texto")
@@ -139,14 +145,16 @@ class Cliente(base: OkHttpClient = padrao, private val primeiraPalavra: Long = 2
         return Oferta(id, if (pago) false else cobra?.not(), maxOf(linha.optInt("context_length"), linha.optInt("context_window")), entradas?.contains("image"), linha.optBoolean("paid_only"))
     }
 
-    private suspend fun <T> chamar(pedido: Request, ler: suspend (Response) -> T): T = withContext(Dispatchers.IO) {
+    private suspend fun <T> chamar(pedido: Request, ritmo: Ritmo = Ritmo.MEDIO, ler: suspend (Response) -> T): T = withContext(Dispatchers.IO) {
+        // Quem pensa muito demora a escrever a primeira palavra, e isso não é estar fora do ar.
+        val rede = if (ritmo == Ritmo.LONGO) calma else rede
         var chamada = rede.newCall(pedido)
         val vigia = launch(start = CoroutineStart.UNDISPATCHED) { try { awaitCancellation() } finally { chamada.cancel() } }
         try {
             responder(chamada) { rede.newCall(pedido).also { chamada = it } }.use { resposta ->
                 if (!resposta.isSuccessful) {
                     val texto = runCatching { corpo(resposta, 40_000) }.getOrDefault("")
-                    throw Falha(motivo(resposta.code, texto), "HTTP ${resposta.code} ${texto.take(200)}")
+                    throw Falha(motivo(resposta.code, texto), "HTTP ${resposta.code} ${texto.take(200)}", espera(resposta.header("Retry-After"), texto))
                 }
                 ler(resposta)
             }
@@ -181,6 +189,17 @@ class Cliente(base: OkHttpClient = padrao, private val primeiraPalavra: Long = 2
         private val JSON = "application/json; charset=utf-8".toMediaType()
         val padrao: OkHttpClient by lazy { OkHttpClient.Builder().connectTimeout(12, TimeUnit.SECONDS).callTimeout(5, TimeUnit.MINUTES).build() }
 
+        /** Em quanto tempo o serviço volta a atender: no cabeçalho, no "retryDelay" do Google ou no "try again in 7.5s" da Groq. */
+        fun espera(cabecalho: String?, texto: String): Long {
+            val dia = Regex("per ?day|daily|\\b[RT]PD\\b|PerDay|free-models-per-day", RegexOption.IGNORE_CASE).containsMatchIn(texto)
+            val dito = Regex("\"retryDelay\"\\s*:\\s*\"([\\d.]+)s\"").find(texto)?.groupValues?.get(1)?.toDoubleOrNull()
+                ?: Regex("(?:try again|retry) in (?:(\\d+)h)?\\s*(?:(\\d+)m(?!s))?\\s*(?:([\\d.]+)\\s*(ms|s))?", RegexOption.IGNORE_CASE).find(texto)?.groupValues?.let { (_, h, m, s, u) -> ((h.toDoubleOrNull() ?: 0.0) * 3600 + (m.toDoubleOrNull() ?: 0.0) * 60 + (s.toDoubleOrNull() ?: 0.0) / (if (u == "ms") 1000 else 1)).takeIf { it > 0 } }
+                ?: cabecalho?.trim()?.toDoubleOrNull()
+            val ms = ((dito ?: 0.0) * 1000).toLong()
+            // O limite do dia não volta em segundos, mesmo quando o serviço sugere isso.
+            return if (dia) maxOf(ms, 3 * 3_600_000L) else ms
+        }
+
         fun motivo(codigo: Int, texto: String): Motivo {
             val t = texto.lowercase()
             return when {
@@ -194,4 +213,16 @@ class Cliente(base: OkHttpClient = padrao, private val primeiraPalavra: Long = 2
             }
         }
     }
+}
+
+/** O quanto ele pensa antes de responder, escolhido pelo dono na conversa. */
+enum class Ritmo(val nome: String, val detalhe: String) {
+    RAPIDO("Rápido", "Responde na hora, direto ao ponto"), MEDIO("Médio", "Equilibra rapidez e capricho"), LONGO("Longo", "Pensa com calma, confere e responde completo")
+}
+
+/** Quais modelos aceitam que se peça mais ou menos raciocínio. */
+internal object Esforco {
+    private val PENSA = Regex("gpt-oss|gpt-5|qwen-?3|qwq|deepseek|nemotron|magistral|glm|grok|minimax|think|reason|(?:^|[^a-z0-9])o[1-9](?:[^a-z0-9]|$)")
+    private val GOOGLE = Regex("gemini-(?:2\\.5|[3-9]|\\d{2})")
+    fun aceita(endereco: String, modelo: String) = if (Gemini.eh(endereco)) GOOGLE.containsMatchIn(modelo) else PENSA.containsMatchIn(modelo.lowercase())
 }

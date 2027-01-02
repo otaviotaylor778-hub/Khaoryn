@@ -149,8 +149,11 @@ class ConversaTest {
         catalogo = """{"data":[{"id":"um"},{"id":"dois"}]}"""
         respostas["um"] = { fala("ok") }; respostas["dois"] = { fala("ok") }
         val modelos = Modelos(Memoria(), cliente); val conta = modelos.ligar(servico(), "k")
-        modelos.fixar(conta, conta.modelos.first { it.id == "um" }); respostas["um"] = { MockResponse().setResponseCode(429) }
-        try { modelos.responder(oi, Pedido.CONVERSA, { fail() }) {}; fail() } catch (f: Falha) { assertEquals(Motivo.LIMITE, f.motivo) }
+        modelos.fixar(conta, conta.modelos.first { it.id == "um" }); modelos.paciente = false; respostas["um"] = { MockResponse().setResponseCode(429).setBody("Please try again in 4m30s") }
+        try { modelos.responder(oi, Pedido.CONVERSA, { fail() }) {}; fail() } catch (f: Falha) { assertEquals(Motivo.LIMITE, f.motivo); assertTrue(f.explicacao, "5 minutos" in f.explicacao) }
+        // No teste e no dia a dia, quem responde funciona: o aviso antigo some sozinho, e o limite de segundos é esperado.
+        modelos.paciente = true; var v = 0; respostas["um"] = { if (++v == 1) MockResponse().setResponseCode(429).setBody("{\"error\":{\"details\":[{\"retryDelay\":\"0.4s\"}]}}") else fala("voltei") }
+        val esperas = ArrayList<Int>(); assertEquals("voltei", modelos.responder(oi, Pedido.CONVERSA, { fail() }, esperando = { esperas += it }) {}.texto); assertTrue(esperas.isNotEmpty())
         modelos.remover(conta)
         try { modelos.responder(oi, Pedido.CONVERSA, {}) {}; fail() } catch (f: Falha) { assertEquals(Motivo.NENHUM, f.motivo) }
     }
@@ -208,6 +211,18 @@ class ConversaTest {
         val outro = Modelos(guarda, cliente, relogio = { hora }, fichario = fichario).also { it.abrir() }; assertEquals("gpt-maos", outro.fila(Pedido.TAREFA).first().second.id)
         pedidos.clear(); outro.varrer(passo = 0); assertEquals(0, pedidos.size); hora += 8L * 86_400_000
         // O que saiu do serviço sai da lista, e a prova da semana se repete.
-        catalogo = """{"data":[{"id":"gpt-falador"},{"id":"gpt-maos"}]}"""; m.varrer(passo = 0); assertEquals(setOf("gpt-falador", "gpt-maos"), m.contas.value.single().modelos.map { it.id }.toSet()); assertEquals(10, pedidos.size)
+        catalogo = """{"data":[{"id":"gpt-falador"},{"id":"gpt-maos"}]}"""; m.varrer(passo = 0); assertEquals(setOf("gpt-falador", "gpt-maos"), m.contas.value.single().modelos.map { it.id }.toSet()); assertEquals("sete provas cada um, e uma difícil para quem gabaritou tarefas", 15, pedidos.size)
+    }
+
+    @Test fun sabeQuandoOLimiteVolta() {
+        assertEquals(7_500L, Cliente.espera(null, "Rate limit. Please try again in 7.5s. Visit")); assertEquals(62_000L, Cliente.espera(null, "try again in 1m2s")); assertEquals(12_000L, Cliente.espera("12", "")); assertEquals(340L, Cliente.espera(null, "try again in 340ms"))
+        assertEquals(31_000L, Cliente.espera("5", "{\"retryDelay\": \"31s\"}")); assertEquals(3 * 3_600_000L, Cliente.espera(null, "quotaId: GenerateRequestsPerDayPerProject retryDelay: 20s")); assertEquals(0L, Cliente.espera(null, "erro"))
+    }
+
+    @Test fun ritmoPedeMaisOuMenosRaciocinio() {
+        fun g(m: String, r: Ritmo) = Gemini.pedido(m, oi, 0, r).optJSONObject("generationConfig")?.optJSONObject("thinkingConfig")?.toString()
+        assertEquals("{\"thinkingLevel\":\"low\"}", g("gemini-3.5-flash", Ritmo.RAPIDO)); assertEquals("{\"thinkingBudget\":0}", g("gemini-2.5-flash", Ritmo.RAPIDO)); assertEquals(null, g("gemini-3.5-flash", Ritmo.MEDIO))
+        assertTrue(Esforco.aceita("https://x/v1", "openai/gpt-oss-120b")); assertFalse(Esforco.aceita("https://x/v1", "llama-3.3-70b"))
+        assertTrue("só pensou, mas está vivo", Gemini.pensou(JSONObject("{\"candidates\":[{\"finishReason\":\"MAX_TOKENS\"}]}")))
     }
 }

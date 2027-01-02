@@ -12,7 +12,7 @@ object Gemini {
     fun casa(endereco: String) = endereco.removeSuffix("/").removeSuffix("/openai")
     fun caminho(modelo: String) = if ('/' in modelo) modelo else "models/$modelo"
 
-    fun pedido(modelo: String, falas: List<Fala>, limite: Int): JSONObject {
+    fun pedido(modelo: String, falas: List<Fala>, limite: Int, ritmo: Ritmo = Ritmo.MEDIO): JSONObject {
         val sistema = falas.filter { it.papel == "system" }.joinToString("\n\n") { it.texto }
         // Os modelos Gemma desta porta não aceitam instruções à parte: elas entram na primeira fala.
         val semSistema = "gemma" in modelo
@@ -33,7 +33,10 @@ object Gemini {
         }
         val corpo = JSONObject().put("contents", JSONArray().also { l -> turnos.forEach { (p, c) -> l.put(JSONObject().put("role", p).put("parts", c)) } })
         if (sistema.isNotEmpty() && !semSistema) corpo.put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", sistema))))
-        if (limite > 0) corpo.put("generationConfig", JSONObject().put("maxOutputTokens", limite))
+        val ajustes = JSONObject(); if (limite > 0) ajustes.put("maxOutputTokens", limite)
+        // A geração 2.5 mede o raciocínio em quantidade; da 3 em diante, em nível.
+        if (ritmo != Ritmo.MEDIO) ajustes.put("thinkingConfig", if ("gemini-2.5" in modelo) JSONObject().put("thinkingBudget", if (ritmo == Ritmo.LONGO) 12_000 else if ("pro" in modelo) 128 else 0) else JSONObject().put("thinkingLevel", if (ritmo == Ritmo.LONGO) "high" else "low"))
+        if (ajustes.length() > 0) corpo.put("generationConfig", ajustes)
         return corpo
     }
 
@@ -59,6 +62,9 @@ object Gemini {
         val texto = if (partes == null) "" else (0 until partes.length()).mapNotNull { partes.optJSONObject(it) }.filter { !it.optBoolean("thought") }.joinToString("") { it.optString("text") }
         return texto to c.optString("finishReason").isNotEmpty()
     }
+
+    /** Gastou o espaço todo raciocinando: está vivo, só não deu tempo de escrever. */
+    fun pensou(evento: JSONObject) = (evento.optJSONObject("usageMetadata")?.optInt("thoughtsTokenCount") ?: 0) > 0 || evento.optJSONArray("candidates")?.optJSONObject(0)?.optString("finishReason") == "MAX_TOKENS"
 
     fun ofertas(tudo: JSONObject): List<Oferta> {
         val linhas = tudo.optJSONArray("models") ?: throw Falha(Motivo.RECUSOU, "catálogo sem models")

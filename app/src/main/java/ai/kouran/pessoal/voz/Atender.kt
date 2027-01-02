@@ -59,6 +59,7 @@ object Atender {
 
     /** O pedido sem o nome. Vazio quando ele só chamou. */
     fun pedido(t: String): String {
+        if (soChamou(t)) return ""
         val p = marcar(t); if (p.all { it == "@" || it in ENCHE } || p.size <= 6 && INVOCA.containsMatchIn(p.joinToString(" ")) && p.none { it in setOf("analise", "analisa", "e", "abre", "abra", "manda", "mande") }) return ""
         // Só tira o nome quando ele está inteiro no começo ou no fim: no meio, a frase perderia o sentido.
         val n = Regex("\\S+").findAll(t).toList(); fun eh(k: Int) = n.getOrNull(k)?.value?.let { soa(Celular.simples(it)) } == true
@@ -67,6 +68,22 @@ object Atender {
         if (n.size > 1 && eh(n.size - 1)) return t.substring(0, n[n.size - 2].range.last + 1).trim().trimEnd(',')
         return t.trim()
     }
+
+    private val CHAMADOS = setOf("venha", "vem", "venia", "venho", "venham", "vinha", "venya", "vena", "benha", "bem", "apareca", "aparece", "parece", "aqui", "ca", "la", "vir", "volta", "volte", "acorda", "acorde", "surge", "surja")
+    /** Só o chamado, sem pedido nenhum: "venha", que quem transcreve às vezes escreve "vênia". Não é assunto de conversa. */
+    fun soChamou(t: String) = marcar(t).filter { it != "@" && it !in ENCHE }.let { it.size <= 3 && it.all { p -> p in CHAMADOS } }
+
+    private val PENDURADAS = setOf("e", "ou", "mas", "que", "pra", "para", "pro", "de", "do", "da", "dos", "das", "com", "em", "no", "na", "o", "a", "os", "as", "um", "uma", "se", "quando", "porque", "por", "como", "meu", "minha", "manda", "mande", "diz", "diga", "abre", "abra", "fala", "fale", "envia", "envie", "escreve", "escreva", "coloca", "coloque", "pesquisa", "pesquise", "procura", "procure", "sobre", "ate", "esse", "essa", "este", "esta", "aquele", "aquela", "quero", "queria", "tipo", "entao")
+    /** A frase parou no meio: "manda uma mensagem pra…". Ele espera o resto em vez de responder pela metade. */
+    fun incompleto(t: String): Boolean { val p = palavras(t); if (p.isEmpty()) return false; if (t.trim().endsWith("?")) return false; return p.last() in PENDURADAS || t.trim().endsWith("…") || t.trim().endsWith(",") || t.trim().endsWith("...") }
+
+    /** Duas escutas da mesma fala discordaram: fica a que tem mais palavras de pedido e nomes que o dono usa. */
+    fun melhorEscuta(a: String, b: String, nomes: List<String>): Pair<String, String> {
+        if (b.isBlank()) return a to ""; if (a.isBlank()) return b to ""
+        fun nota(t: String): Int { val s = Celular.simples(t); val p = palavras(t); return (if (PEDIDO.containsMatchIn(s)) 3 else 0) + p.count { it in CONHECIDAS } * 2 + nomes.count { n -> Celular.simples(n).let { it.length > 2 && it in s } } * 3 - p.count { it.any(Char::isDigit) } }
+        return if (nota(b) > nota(a) + 1) b to a else a to b
+    }
+    private val CONHECIDAS = setOf("whatsapp", "zap", "mensagem", "mandar", "manda", "abrir", "youtube", "tiktok", "oi", "ola", "bom", "boa", "dia", "noite", "tarde", "foto", "tela", "volume", "lembrete", "alarme", "musica", "ligar", "nucleo", "janela", "modelo", "pesquisa", "pesquisar")
 
     /** Barulho de conversa que não pede nada, ouvido logo depois de uma resposta. */
     fun solto(t: String) = palavras(t).let { it.isEmpty() || it.size <= 3 && it.all { p -> p in setOf("yeah", "yes", "ye", "ah", "eh", "e", "hum", "hmm", "aham", "uhum", "oh", "uh", "ha", "haha", "kk", "kkk", "ne", "eita", "opa", "hey", "tchau", "obrigado", "obrigada", "legendas") } }

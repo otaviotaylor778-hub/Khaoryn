@@ -45,4 +45,25 @@ class ExameTest {
         val boa = Ficha(mapOf(Funcao.TAREFAS to 100)); val ruim = Ficha(mapOf(Funcao.TAREFAS to 0)); assertTrue(boa.peso(Funcao.TAREFAS) > Ficha().peso(Funcao.TAREFAS) && Ficha().peso(Funcao.TAREFAS) > ruim.peso(Funcao.TAREFAS))
         assertTrue("refazer pesa", boa.copy(refeitas = mapOf(Funcao.TAREFAS to 2)).peso(Funcao.TAREFAS) < boa.peso(Funcao.TAREFAS)); for (p in Pedido.entries) Funcao.de(p)
     }
+
+    private fun d(f: Funcao, semente: Long, r: (Questao) -> String): Int { val q = Exame.dificil(f, semente)!!; return q.corrigir(r(q)) }
+    private fun ns(q: Questao) = numero.findAll(q.pergunta).map { it.value.toInt() }.toList()
+
+    @Test fun provasDificeisTemUmaRespostaCerta() { for (s in 1L..40L) {
+        val torneira = { q: Questao -> val n = ns(q); val cheia = n[0].toDouble(); "Resposta: ${Math.round((cheia / n[1] + cheia / n[2] - cheia / n[3]) * n[4] / 60)}" }
+        assertEquals(100, d(Funcao.CONTAS, s, torneira)); assertEquals(0, d(Funcao.CONTAS, s) { "Resposta: 1" })
+        assertEquals(100, d(Funcao.PESQUISAS, s) { q -> val a = Regex("Foram (\\d+)").find(q.pergunta)!!.groupValues[1].toInt(); val b = Regex("com (\\d+) visitantes").find(q.pergunta)!!.groupValues[1].toInt(); "Subiu.\nResposta: ${(b - a) * 100 / a}%" })
+        assertEquals(100, d(Funcao.TAREFAS, s) { q -> val quem = Regex("avisa [ao] (.+) no zap").find(q.pergunta)!!.groupValues[1]; "[[usar: whatsapp_enviar | $quem | vou chegar ${ns(q)[0]} min atrasado, ${q.pergunta.substringAfter("pq ")}]]" })
+        assertTrue(d(Funcao.TAREFAS, s) { "[[usar: lembrete | hoje | atraso]]" } <= 30)
+        assertEquals(100, d(Funcao.ARQUIVOS, s) { q -> val l = q.pergunta.substringAfter("\n\n").lines().map { it.split(',') }.map { it[0] to it[1].toInt() * it[2].toInt() }.filter { it.second >= 20 }.sortedWith(compareByDescending<Pair<String, Int>> { it.second }.thenBy { it.first }); (l.map { "${it.first};${it.second}" } + "total;${l.sumOf { it.second }}").joinToString("\n") })
+        assertEquals(100, d(Funcao.ESCRITA, s) { q -> Regex("palavra ([A-Z]{5})").find(q.pergunta)!!.groupValues[1].mapIndexed { i, c -> "$c segue o vento verso${"abcde"[i]}" }.joinToString("\n") }); assertEquals(0, d(Funcao.ESCRITA, s) { "um verso só" })
+        assertEquals(100, n(Funcao.ESCRITA, s) { q -> val p = Regex("“(\\S+)”").findAll(q.pergunta).map { it.groupValues[1] }.toList(); List(ns(q)[0]) { if (it == 0) "Abri a porta e vi ${p[0]} e ${p[1]}." else "O dia seguiu calmo." }.joinToString(" ") })
+        assertEquals(100, n(Funcao.CODIGO, s) { q -> val k = Regex("x \\* (\\d+)").find(q.pergunta)!!.groupValues[1].toInt(); val l = q.pergunta.substringAfter("enumerate([").substringBefore("]").split(", ").map { it.toInt() }; "Resposta: ${l.withIndex().sumOf { (i, x) -> if (x % 2 == 0) x * k else -i }}" })
+        assertEquals(0, d(Funcao.CODIGO, s) { "Resposta: -3" })
+    } }
+
+    @Test fun provaDificilSeparaQuemGabaritou() {
+        val a = Ficha(mapOf(Funcao.CONTAS to 100), dificeis = mapOf(Funcao.CONTAS to 100)); val b = a.copy(dificeis = mapOf(Funcao.CONTAS to 0))
+        assertTrue(a.peso(Funcao.CONTAS) > b.peso(Funcao.CONTAS) + 20); assertEquals(100, a.nota(Funcao.CONTAS)); assertEquals(50, b.nota(Funcao.CONTAS))
+    }
 }

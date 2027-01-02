@@ -66,14 +66,14 @@ fun TelaFora(guardado: Guardado, ensinar: () -> Unit, voltar: () -> Unit) {
                     Text("Núcleo flutuante", Modifier.weight(1f), Cores.branco, fontSize = 18.sp)
                     Switch(flutua, { sim ->
                         flutua = sim; guardado.flutuante = sim
-                        if (!sim) NucleoFlutuante.desligar(contexto) else if (podeFlutuar) NucleoFlutuante.ligar(contexto) else contexto.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.fromParts("package", contexto.packageName, null)))
+                        if (!sim) NucleoFlutuante.desligar(contexto) else if (podeFlutuar) NucleoFlutuante.aparecer(contexto) else contexto.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.fromParts("package", contexto.packageName, null)))
                     }, Modifier.semantics { contentDescription = "Núcleo flutuante" })
                 }
-                Text("Uma bolinha por cima dos outros apps. Toque para abrir a janela livre, que você move e estica. Segure para ver as opções: tamanho, esconder e aparecer só quando chamar.", color = Cores.suave, fontSize = 15.sp, lineHeight = 21.sp)
+                Text("Uma bolinha por cima dos outros apps. Toque para abrir a janela livre, que você move e estica. Segure para ver as opções: tamanho, esconder e aparecer só quando chamar. Minimizar a janela deixa o núcleo na tela. Peça “fica quieto” e ele para de se mexer, mas continua obedecendo.", color = Cores.suave, fontSize = 15.sp, lineHeight = 21.sp)
                 var traco by remember { mutableStateOf(guardado.tracinho) }
                 if (flutua) Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) { Text("Ser um tracinho na beirada", color = Cores.branco, fontSize = 16.sp); Text("Como o do Game Turbo: puxe para dentro e a janela abre. Também dá para pedir em conversa: “vire um tracinho”, “volte a ser o núcleo”.", color = Cores.suave, fontSize = 14.sp, lineHeight = 19.sp) }
-                    Switch(traco, { traco = it; guardado.tracinho = it; NucleoFlutuante.ligar(contexto) }, Modifier.semantics { contentDescription = "Ser um tracinho na beirada" })
+                    Column(Modifier.weight(1f)) { Text("Ser um tracinho na beirada", color = Cores.branco, fontSize = 16.sp); Text("Como o do Game Turbo. Ele aparece quando você sai do Khaoryn: puxe para dentro e a janela abre. Também dá para pedir em conversa: “vire um tracinho”, “volte a ser o núcleo”.", color = Cores.suave, fontSize = 14.sp, lineHeight = 19.sp) }
+                    Switch(traco, { traco = it; guardado.tracinho = it; NucleoFlutuante.aparecer(contexto) }, Modifier.semantics { contentDescription = "Ser um tracinho na beirada" })
                 }
                 if (flutua && !podeFlutuar) Text("Falta permitir “Aparecer sobre outros apps” nos ajustes do Android.", color = Cores.perigo, fontSize = 14.sp)
             }
@@ -115,9 +115,9 @@ fun TelaFora(guardado: Guardado, ensinar: () -> Unit, voltar: () -> Unit) {
                 TextButton({ contexto.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", contexto.packageName, null))) }) { Text("Abrir ajustes do app", color = Cores.lavanda) }
             }
             Cartao("Ler a tela e tocar nela") {
-                Text(if (olha) "Ligado. Peça, por exemplo, “resuma o que está na tela” ou “toque em Pesquisar”." else "Desligado. Com isto, você pede em conversa e o Khaoryn lê o app aberto ou toca nele.", color = Cores.branco, fontSize = 15.sp, lineHeight = 21.sp)
+                Text(if (!olha && Olho.travado(contexto)) "Travou. O Android mostra ligado, mas não deixou ele funcionar (“Não está funcionando”). Toque abaixo, entre em Khaoryn, desligue a chave e ligue de novo." else if (olha) "Ligado. Peça, por exemplo, “resuma o que está na tela” ou “toque em Pesquisar”." else "Desligado. Com isto, você pede em conversa e o Khaoryn lê o app aberto ou toca nele.", color = Cores.branco, fontSize = 15.sp, lineHeight = 21.sp)
                 Text("O texto da tela vai para o modelo que responde. Apps de banco e telas com senha nunca são lidos. Antes de enviar, comprar, apagar ou autorizar algo, ele pergunta. Nada é acompanhado sozinho.", color = Cores.suave, fontSize = 14.sp, lineHeight = 20.sp)
-                Button({ contexto.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }, Modifier.fillMaxWidth().heightIn(min = 50.dp)) { Text(if (olha) "Desligar nos ajustes do Android" else "Ligar nos ajustes do Android") }
+                Button({ contexto.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }, Modifier.fillMaxWidth().heightIn(min = 50.dp)) { Text(if (!olha && Olho.travado(contexto)) "Destravar nos ajustes do Android" else if (olha) "Desligar nos ajustes do Android" else "Ligar nos ajustes do Android") }
                 if (!olha) Text("Se o Android disser que a opção é restrita, abra os ajustes do app, toque nos três pontos e escolha “Permitir configurações restritas”.", color = Cores.suave, fontSize = 13.sp, lineHeight = 18.sp)
                 if (!olha) TextButton({ contexto.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", contexto.packageName, null))) }) { Text("Abrir ajustes do app", color = Cores.lavanda) }
             }

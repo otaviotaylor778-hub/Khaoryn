@@ -46,6 +46,8 @@ data class Tela(
     val resumo: String = "", val resumida: Long = 0, val origem: Long = 0,
     /** A conversa passou do tamanho que cabe em uma pergunta. Nada se perde, mas o dono escolhe se continua aqui ou em outra. */
     val cheia: Boolean = false,
+    /** Quem está respondendo, ou respondeu por último. */
+    val modelo: String = "",
 )
 
 /** Uma mudança na memória feita agora, com o que havia antes para poder desfazer. */
@@ -56,7 +58,8 @@ class Consulta(val texto: String, val resposta: CompletableDeferred<Boolean>)
 
 /** O que vai junto da conversa para o modelo conhecer o dono. */
 data class Sobre(val nome: String = "", val jeito: String = "", val memoria: Boolean = false, val resumo: String = "", val lembrancas: List<Lembranca> = emptyList(), val trechos: List<Mensagem> = emptyList(), val porTelefone: Boolean = false, val internet: Pesquisa = Pesquisa.NAO_PRECISOU, val achados: String = "",
-    val licao: Licao? = null, val direto: Boolean = false, val afundo: Boolean = false, val agente: String = "", val habilidades: List<Ajudante> = emptyList(), val ferramentas: String = "", val relatorio: Boolean = false, val souAgente: String = "")
+    val licao: Licao? = null, val direto: Boolean = false, val afundo: Boolean = false, val agente: String = "", val habilidades: List<Ajudante> = emptyList(), val ferramentas: String = "", val relatorio: Boolean = false, val souAgente: String = "", val ritmo: Ritmo = Ritmo.MEDIO,
+    /** Null quando foi escrito. Ditado, traz o que a segunda escuta entendeu, ou vazio. */ val ouvida: String? = null)
 enum class Pesquisa { NAO_PRECISOU, ACHOU, FALHOU }
 
 /** Conduz a conversa: guarda, pede resposta, para, refaz e corrige. Vive enquanto o app vive, então girar a tela não interrompe nada. */
@@ -168,6 +171,8 @@ class Cerebro(private val banco: Banco, private val modelos: Modelos, private va
         if (t.mensagens.size == 1 && t.titulo.startsWith(RECADO)) linha.launch { fora { banco.apagar(t.conversa) }; atualizarLista() }
     }
 
+    /** Chamado de novo logo depois, a conversa é a mesma. Passado um tempo, começa outra. */
+    fun retomar() { val t = agora.value; if (t.conversa != 0L && !t.ocupado && System.currentTimeMillis() - (t.mensagens.lastOrNull()?.quando ?: 0) > 10 * 60_000) nova() }
     /** Ao voltar para o app, começa em uma conversa nova, a menos que haja algo acontecendo ou uma resposta que o dono ainda não viu. */
     fun voltou(saiu: Long) { val t = agora.value; if (t.conversa != 0L && !t.ocupado && (t.mensagens.lastOrNull()?.quando ?: 0) < saiu) nova() }
     /** A ligação tem a conversa dela. O agente que estava atendendo continua. */
@@ -187,9 +192,13 @@ class Cerebro(private val banco: Banco, private val modelos: Modelos, private va
     /** Copia o que a pessoa escolheu. Lança {@link NaoAbriu} com o motivo. */
     suspend fun anexar(uri: android.net.Uri) = fora { gaveta.guardar(uri) }
 
-    fun enviar(texto: String, anexos: List<Anexo> = emptyList()) {
+    /** O que a segunda escuta entendeu da fala. Null quando o dono escreveu. */
+    private var ouvida: String? = null
+
+    fun enviar(texto: String, anexos: List<Anexo> = emptyList(), voz: String? = null) {
         val limpo = texto.trim().ifEmpty { if (anexos.isEmpty()) "" else if (anexos.any { it.tipo == Tipo.IMAGEM }) "O que há nesta imagem?" else "Resuma este arquivo." }
         if (limpo.isEmpty() || agora.value.ocupado) return
+        ouvida = voz
         val pedido = if (sobre().memoria) Memoria.pedido(limpo) else null
         agora.update { it.copy(ocupado = true, aviso = null, estado = Estado.ENVIANDO, escrevendo = "", etapa = "Pensando…", guardou = null, cheia = false) }
         trabalho = linha.launch {
@@ -294,15 +303,15 @@ class Cerebro(private val banco: Banco, private val modelos: Modelos, private va
             val passado = if (dono.memoria && Memoria.falaDoPassado(pergunta.texto)) fora { banco.trechos(Memoria.palavras(pergunta.texto), conversa) } else emptyList()
             val licao = Memoria.licao(pergunta.texto, licoes.value)
             var falas = contexto(prontas, dono.copy(licao = licao, lembrancas = if (dono.memoria) Memoria.escolher(memoria.value, pergunta.texto) else emptyList(), trechos = passado, porTelefone = porTelefone,
-                internet = if (achados != null) Pesquisa.ACHOU else if (precisa) Pesquisa.FALHOU else Pesquisa.NAO_PRECISOU, achados = achados?.texto.orEmpty(), relatorio = relatorio && achados != null, souAgente = agente?.nome.orEmpty(),
+                internet = if (achados != null) Pesquisa.ACHOU else if (precisa) Pesquisa.FALHOU else Pesquisa.NAO_PRECISOU, achados = achados?.texto.orEmpty(), relatorio = relatorio && achados != null, souAgente = agente?.nome.orEmpty(), ouvida = ouvida,
                 resumo = agora.value.resumo, agente = (if (saiu.isEmpty()) "" else "${saiu.joinToString(" e ")} acabou de sair desta conversa, a pedido do dono. Quem responde agora é você. Confirme a saída em uma frase curta e natural, sem se despedir por ele, e siga disponível. ") + agente?.let { "você é o agente “${it.nome}”. ${it.instrucoes}" + if (it.id in chegando) "\nO dono acabou de chamar você para esta conversa. Se ele ainda não disse o que quer, apresente-se em uma frase, diga no que pode ajudar com base no que vocês já conversaram e faça uma pergunta para começar." else "" }.orEmpty() + (if (outros.isEmpty()) "" else "\nTambém estão nesta conversa: " + (outros.map { "${it.nome} (${it.descricao})" } + if (agente != null) listOf("Khaoryn, o assistente principal") else emptyList()).joinToString("; ") + ". Fale só por você, com a sua opinião, sem repetir o que eles já disseram. Pode concordar, discordar e chamar pelo nome."), habilidades = Ajudantes.combinam(equipe.value, pergunta.texto), ferramentas = if (Conferencia.conversaFiada(pergunta.texto)) "" else Ferramentas.explicar(ferramentas) + "\nAgentes que existem: " + equipe.value.filter { it.papel == Papel.AGENTE }.joinToString("; ") { "${it.nome} (${it.descricao})" }))
             if (fotos.isNotEmpty()) falas = fora { falas.dropLast(1) + Fala("user", "", JSONArray().put(JSONObject().put("type", "text").put("text", falas.last().texto)).also { p -> fotos.mapNotNull(gaveta::embutida).forEach { p.put(JSONObject().put("type", "image_url").put("image_url", JSONObject().put("url", it))) } }) }
             val fontes = achados?.fontes.orEmpty().toMutableList()
             var mostrado = 0L
             // O trabalho decide o modelo: cada um tem o seu melhor, medido pelas provas.
-            var funcao = if (precisa || Regex("\\b(?:pesquis|procur|busqu)\\w*", RegexOption.IGNORE_CASE).containsMatchIn(pergunta.texto)) Pedido.PESQUISA else if (pergunta.anexos.any { it.tipo == Tipo.TEXTO }) Pedido.CODIGO else if (Conferencia.pedeAcao(pergunta.texto)) Pedido.TAREFA else Escolha.tipo(pergunta.texto)
+            var funcao = if (precisa || Regex("\\b(?:pesquis|procur|busqu)\\w*", RegexOption.IGNORE_CASE).containsMatchIn(pergunta.texto)) Pedido.PESQUISA else if (pergunta.anexos.any { it.tipo == Tipo.TEXTO } && Escolha.tipo(pergunta.texto) != Pedido.CODIGO) Pedido.ARQUIVO else if (Conferencia.pedeAcao(pergunta.texto)) Pedido.TAREFA else Escolha.tipo(pergunta.texto)
             suspend fun pedir(comFoto: Boolean = fotos.isNotEmpty()) = withContext(Dispatchers.Default) {
-                modelos.responder(falas, funcao, comImagem = comFoto, trocou = { outro -> agora.update { it.copy(estado = Estado.TROCANDO, etapa = "Trocando para $outro…") } }) { parte ->
+                modelos.responder(falas, funcao, comImagem = comFoto, ritmo = if (porTelefone) Ritmo.RAPIDO else dono.ritmo, usando = { nome -> agora.update { it.copy(modelo = nome) } }, esperando = { s -> agora.update { it.copy(estado = Estado.PENSANDO, etapa = "No limite por minuto. Volto em $s s…") } }, trocou = { outro -> agora.update { it.copy(estado = Estado.TROCANDO, etapa = "Trocando para $outro…") } }) { parte ->
                     Sinais.texto((parte.length - escrito.length).coerceAtMost(12))
                     escrito = parte
                     val hora = System.nanoTime()
@@ -310,7 +319,7 @@ class Cerebro(private val banco: Banco, private val modelos: Modelos, private va
                     if (hora - mostrado > 50_000_000) { mostrado = hora; agora.update { it.copy(escrevendo = Memoria.esconder(parte), estado = if (parte.length > 400) Estado.EXPLICANDO else Estado.CONVERSANDO, etapa = "") } }
                 }
             }
-            val rascunhos = if (dono.afundo && !porTelefone && fotos.isEmpty() && Escolha.dificil(pergunta.texto)) {
+            val rascunhos = if (!porTelefone && fotos.isEmpty() && dono.ritmo != Ritmo.RAPIDO && (dono.afundo && Escolha.dificil(pergunta.texto) || dono.ritmo == Ritmo.LONGO && pergunta.texto.length >= 60 && Escolha.tipo(pergunta.texto) != Pedido.CONVERSA && !Conferencia.pedeAcao(pergunta.texto))) {
                 agora.update { it.copy(etapa = "Ouvindo mais de um modelo…") }
                 modelos.conselho(falas, funcao).filter { it.texto.length > 20 && Ferramentas.pedida(it.texto) == null }
             } else emptyList()
@@ -328,8 +337,12 @@ class Cerebro(private val banco: Banco, private val modelos: Modelos, private va
             var leu = achados != null || agora.value.titulo.startsWith(RECADO); var leuPrivado = agora.value.titulo.startsWith(RECADO)
             fun suspeito(qual: String, dados: String): String? {
                 if (qual == "pesquisar" && leuPrivado) Sigilo.linkEstranho(dados, minhas, fontes.map { it.onde })?.let { return "Abrir este endereço?\n\n${it.take(200)}\n\nEle não veio de você." }
+                // As duas escutas discordaram e a mensagem não está nas duas: melhor perguntar do que mandar "de 8" para alguém.
+                val outra = ouvida
+                if (!outra.isNullOrEmpty() && (qual == "whatsapp_enviar" || qual == "responder_notificacao")) { val recado = dados.substringAfter('|').trim(); val la = Celular.simples(outra).split(' ').toSet(); if (Celular.simples(recado).split(' ').count { it in la } * 2 < Celular.simples(recado).split(' ').size) return "Não ouvi direito. Mando isto?\n\nPara: ${dados.substringBefore('|').trim()}\n“$recado”" }
                 return if (leu) Sigilo.conferir(qual, dados, pergunta.texto, minhas) else null
             }
+            var fotoDaTela: Anexo? = null
             val recusadas = HashSet<String>(); val feitas = HashMap<String, Int>()
             // Uma cobrança só: se ele disse que fez sem fazer, ou desistiu sem tentar.
             suspend fun cobrar() {
@@ -364,6 +377,7 @@ class Cerebro(private val banco: Banco, private val modelos: Modelos, private va
                     else if (passos > 26) Feito("Limite de passos. Pare de usar ferramentas e conte ao dono até onde chegou.") else if ((suspeito(qual, dados) ?: f.confirmar(dados, pergunta.texto))?.let { !perguntar(it) } == true) Feito("O dono não autorizou. Não faça e não insista: responda em texto.").also { recusadas += qual } else f.usar(dados)
                 if (Sigilo.deFora(qual)) leu = true; if (Sigilo.privado(qual)) leuPrivado = true
                 funcao = if (qual == "pesquisar") Pedido.PESQUISA else Pedido.TAREFA
+                feito.foto?.let { fotoDaTela = it }
                 fontes += feito.fontes
                 if (feito.passo.isNotEmpty()) caminho += feito.passo
                 // As telas de passos antigos já mudaram: ficam só as primeiras letras, para caber e não confundir.
@@ -392,7 +406,7 @@ class Cerebro(private val banco: Banco, private val modelos: Modelos, private va
             if (texto.isEmpty() && recusadas.isNotEmpty()) return guardar(conversa, "Certo, não fiz nada. Me diga o que você prefere.", "", true, Estado.REPOUSO)
             if (texto.isEmpty()) throw Falha(Motivo.VAZIO)
             if (caminho.count { !it.startsWith("abrir") } >= 2) { fora { banco.aprender(Licao(pergunta.texto.take(300), caminho.take(20).joinToString(" → "), quandoAgora())) }; licoes.value = fora { banco.licoes() } }
-            guardar(conversa, texto, (agente?.let { "${it.nome} · " } ?: "") + resposta.modelo, resposta.inteira, Estado.FELIZ, fontes.distinctBy { it.onde }.take(8))
+            guardar(conversa, texto, (agente?.let { "${it.nome} · " } ?: "") + resposta.modelo, resposta.inteira, Estado.FELIZ, fontes.distinctBy { it.onde }.take(8) + listOfNotNull(fotoDaTela?.takeIf { MOSTRA.containsMatchIn(pergunta.texto) }))
             // Modelos pequenos do celular copiam o exemplo em vez de perceber um fato, então a sugestão deles não vale.
             if (sugestao != null && !resposta.modelo.endsWith("no celular") && sobre().memoria && Memoria.podeGuardar(sugestao.substringBefore('|'), agora.value.mensagens.filter { it.papel == "user" }.takeLast(4).map { it.texto })) guardarFato(sugestao.substringBefore('|').trim(), sugestao.substringAfter('|', "").trim().ifEmpty { null })
             conferirTamanho(conversa)
@@ -400,7 +414,7 @@ class Cerebro(private val banco: Banco, private val modelos: Modelos, private va
             if (escrito.isNotBlank()) guardar(conversa, Memoria.esconder(Memoria.separar(escrito).first), "", false, Estado.CANCELADO) else agora.update { if (it.conversa == conversa) it.copy(ocupado = false, escrevendo = null, etapa = "", estado = Estado.CANCELADO) else it }
             throw parou
         } catch (falha: Falha) {
-            agora.update { if (it.conversa == conversa) it.copy(ocupado = false, escrevendo = null, etapa = "", estado = Estado.ERRO, aviso = Aviso(falha.motivo.explicacao, pergunta.id)) else it }
+            agora.update { if (it.conversa == conversa) it.copy(ocupado = false, escrevendo = null, etapa = "", estado = Estado.ERRO, aviso = Aviso(falha.explicacao, pergunta.id)) else it }
         }
     }
 
@@ -572,6 +586,8 @@ class Cerebro(private val banco: Banco, private val modelos: Modelos, private va
 
     companion object {
         private const val LETRAS = 48_000
+        /** Quem pede a foto quer vê-la, e não só ouvir falar dela. */
+        private val MOSTRA = Regex("foto|print|captura|mostr|cad[eê]|imagem|ver a tela", RegexOption.IGNORE_CASE)
         private const val RECADO = "Mensagem de "
         private val SOZINHO = setOf("pesquisar", "calcular", "procurar_na_memoria", "bateria")
         private const val CHEIA = 36_000
@@ -597,6 +613,9 @@ class Cerebro(private val banco: Banco, private val modelos: Modelos, private va
             (if (sobre.agente.isBlank()) "" else "\n\nSeu papel nesta conversa: ${sobre.agente.take(8_000)}") +
             sobre.habilidades.joinToString("") { "\n\nHabilidade “${it.nome}”, siga estas instruções do dono se combinarem com o pedido:\n${it.instrucoes.take(6_000)}" } +
             (if (!sobre.direto) "" else "\n\nO pedido do dono vem primeiro. Faça na hora o que ele mandar, sem sermão, sem rodeio, sem pedir confirmação em texto e sem devolver a tarefa para ele. Na dúvida pequena, escolha o mais provável, faça e diga em uma frase o que escolheu. Se um caminho falhar, tente outro antes de desistir. Assunto polêmico ou delicado se responde com franqueza, como um amigo que entende do assunto. Tenha opinião quando ele pedir. Se houver um risco real ou um erro no plano dele, avise em uma frase. Só não ajude a machucar ou enganar alguém.") +
+            when (sobre.ritmo) { Ritmo.MEDIO -> ""; Ritmo.RAPIDO -> "\n\nRitmo rápido, escolhido pelo dono: vá direto à resposta, em poucas frases, sem introdução nem explicação que ele não pediu."
+                Ritmo.LONGO -> "\n\nRitmo longo, escolhido pelo dono: pense com calma antes de escrever, considere mais de um caminho, confira contas, fatos e código, e entregue a resposta completa e bem organizada, com o que ele precisa para usar na hora. Conversa simples continua curta." } +
+            (if (sobre.ouvida == null) "" else "\n\nEsta mensagem foi ditada, e quem transcreveu pode ter trocado palavras por outras de som parecido (“oi” por “dói”, “hamster” por “ramisté”)." + (if (sobre.ouvida.isEmpty()) "" else " Uma segunda escuta entendeu: “${sobre.ouvida.take(600)}”.") + " Descubra o que ele quis dizer juntando o som, os nomes que você conhece e o assunto, e faça isso. Se for mandar mensagem a alguém e o texto não fizer sentido, pergunte antes.") +
             (if (sobre.ferramentas.isEmpty()) "" else "\n\n${sobre.ferramentas}") +
             (sobre.licao?.let { "\n\nVocê já fez um pedido parecido (“${it.pedido.take(160)}”) e este caminho funcionou: ${it.passos.take(900)}. Use como guia, conferindo a tela." } ?: "") +
             (if (sobre.lembrancas.isEmpty()) "" else "\n\nO que você lembra do dono (use só quando ajudar, sem ficar repetindo; para o resto, use procurar_na_memoria):\n" + sobre.lembrancas.joinToString("\n") { "- ${it.texto}" }) +

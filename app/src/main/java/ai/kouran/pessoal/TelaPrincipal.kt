@@ -54,6 +54,7 @@ import ai.kouran.pessoal.conversa.Motivo
 import ai.kouran.pessoal.fora.NucleoFlutuante
 import ai.kouran.pessoal.conversa.Servico
 import ai.kouran.pessoal.conversa.Situacao
+import ai.kouran.pessoal.tela.EscolherModelo
 import ai.kouran.pessoal.tela.AcoesDaConversa
 import ai.kouran.pessoal.tela.AcoesDaImagem
 import ai.kouran.pessoal.tela.AcoesDoMenu
@@ -195,6 +196,9 @@ open class TelaPrincipal : ComponentActivity() {
         LaunchedEffect(textoDeFora) { textoDeFora?.let { t -> rascunho.edit { append(t) }; textoDeFora = null; destino = Destino.INICIO } }
         LaunchedEffect(arquivosDeFora) { if (arquivosDeFora.isNotEmpty()) { juntar(arquivosDeFora); arquivosDeFora = emptyList(); destino = Destino.INICIO } }
         val modelo = fixado.substringAfter('\n', "").substringAfterLast('/').ifEmpty { "Automático" }
+        // No automático, o dono vê quem está respondendo, ou quem respondeu por último.
+        val emUso = tela.modelo.ifEmpty { tela.mensagens.lastOrNull { it.papel == "assistant" }?.modelo.orEmpty() }.substringAfterLast(" · ").substringAfterLast('/')
+        val noAlto = if (fixado.isEmpty() && emUso.isNotEmpty() && (tela.ocupado || tela.mensagens.isNotEmpty())) "$modelo · $emUso" else modelo
         LaunchedEffect(acaoDeFora) {
             val acao = acaoDeFora; acaoDeFora = ""
             if (acao == "falar" || acao == "ligar") { if (!temQuem) destino = Destino.MODELOS else if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) falar(acao == "ligar") else { querLigar = acao == "ligar"; pedirMicrofone.launch(Manifest.permission.RECORD_AUDIO) } }
@@ -205,6 +209,7 @@ open class TelaPrincipal : ComponentActivity() {
         val ouvindoONome = deFora == Ouvindo.PEDIDO || deFora == Ouvindo.CONVERSANDO
         LaunchedEffect(deFora) { if (deFora == Ouvindo.PEDIDO && destino != Destino.CHAMADA && destino != Destino.INICIO) destino = Destino.INICIO }
         val humor = if (ouvindoONome) Estado.OUVINDO else if (deFora == Ouvindo.ENTENDENDO && !tela.ocupado) Estado.PENSANDO else voz.nucleo ?: tela.estado
+        var trocando by rememberSaveable { mutableStateOf(false) }
         var antigas by remember { mutableStateOf(false) }
         fun fecharMenu() { linha.launch { menu.close() } }
         BackHandler(destino != Destino.INICIO && destino != Destino.MEDICAO) { if (destino == Destino.CHAMADA) app.chamada.desligar(); destino = if (destino == Destino.ENSINAR) Destino.FORA else if (destino == Destino.APARELHO || destino == Destino.FORA || destino == Destino.GUARDA || destino == Destino.VOZES || destino == Destino.PERSONALIZAR || deAjustes && destino != Destino.AJUSTES) Destino.AJUSTES else Destino.INICIO; if (destino == Destino.AJUSTES || destino == Destino.INICIO) deAjustes = false }
@@ -216,11 +221,12 @@ open class TelaPrincipal : ComponentActivity() {
                     Menu(nome, conversas, tela.conversa, AcoesDoMenu(::fecharMenu, { app.cerebro.nova(); fecharMenu() }, { app.cerebro.abrir(it); fecharMenu() }, app.cerebro::atualizarLista, { app.cerebro.fixar(it.id, !it.fixada) },
                         { c, titulo -> app.cerebro.renomear(c.id, titulo) }, { app.cerebro.apagar(it.id) }, { deAjustes = false; destino = it; fecharMenu() }))
                 }, drawerState = menu, scrimColor = Cores.fundo.copy(alpha = .7f)) {
-                    TelaInicio(tela.copy(estado = humor), anexos, rascunho, tela.presentes.mapNotNull { id -> ajudantes.firstOrNull { it.id == id } }.let { l -> if (l.isEmpty()) modelo else if (l.size < 3) l.joinToString(" e ") { it.nome } + " · $modelo" else "${l.size} agentes · $modelo" }, temQuem, voz, lendo, { antigas = it }, AcoesDaConversa(imagem,
+                    TelaInicio(tela.copy(estado = humor), anexos, rascunho, tela.presentes.mapNotNull { id -> ajudantes.firstOrNull { it.id == id } }.let { l -> if (l.isEmpty()) noAlto else if (l.size < 3) l.joinToString(" e ") { it.nome } + " · $noAlto" else "${l.size} agentes · $noAlto" }, temQuem, voz, lendo, { antigas = it }, AcoesDaConversa(imagem,
                         { if (!temQuem) { rascunho.edit { append(it) }; destino = Destino.MODELOS } else { app.voz.calar(); app.cerebro.enviar(it, anexos.toList()); anexos.clear(); if (app.guardado.leitura == Leitura.SEMPRE) app.voz.acompanhar() } }, { app.voz.calar(); app.cerebro.parar() }, app.cerebro::refazer, app.cerebro::corrigir, { app.cerebro.renomear(tela.conversa, it) },
                         app.cerebro::digitando, ::copiar, ::enviar, { linha.launch { menu.open() } }, { destino = Destino.MODELOS }, app.cerebro::nova,
                         { if (!temQuem) destino = Destino.MODELOS else if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) falar(false) else { querLigar = false; pedirMicrofone.launch(Manifest.permission.RECORD_AUDIO) } },
-                        { if (!temQuem) destino = Destino.MODELOS else if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) falar(true) else { querLigar = true; pedirMicrofone.launch(Manifest.permission.RECORD_AUDIO) } }, app.voz, app.cerebro::desfazerMemoria, { destino = Destino.MEMORIA }, app.cerebro::seguirAqui, app.cerebro::continuarEmOutra, { app.cerebro.abrir(tela.origem) }))
+                        { if (!temQuem) destino = Destino.MODELOS else if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) falar(true) else { querLigar = true; pedirMicrofone.launch(Manifest.permission.RECORD_AUDIO) } }, app.voz, app.cerebro::desfazerMemoria, { destino = Destino.MEMORIA }, app.cerebro::seguirAqui, app.cerebro::continuarEmOutra, { app.cerebro.abrir(tela.origem) }, { trocando = true }))
+                    if (trocando) EscolherModelo(app, { destino = Destino.MODELOS }) { trocando = false }
                 }
                 Destino.MODELOS -> Modelos(app, abriu) { sair() }
                 Destino.PERSONALIZAR -> TelaPersonalizar(app) { destino = Destino.AJUSTES }
@@ -287,7 +293,7 @@ open class TelaPrincipal : ComponentActivity() {
             } else if (chave.length < 8) verificacao = Verificacao(avisar = true, entrou = false, texto = "Não há uma chave copiada. Copie a chave no site do serviço e volte aqui.")
             else if (servico == null) verificacao = Verificacao(semServico = chave) else ligar(servico, chave)
         }, { conta -> ligar(Servico.de(conta.servico) ?: Servico.informado(conta.endereco, true) ?: return@TelaModelos, conta.chave) }, { app.modelos.remover(it) },
-            { getSystemService(ClipboardManager::class.java).primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(this)?.toString().orEmpty() }, ::ligar, { verificacao = verificacao.copy(avisar = false, semServico = "") }, { c, sim -> app.modelos.usarCredito(c, sim); if (sim) app.varredura.comecar() }, { CartaoDaBusca(app); if (contas.isNotEmpty()) QuemFazOQue(app) }) { conta, m -> app.modelos.fixar(conta, m) }
+            { getSystemService(ClipboardManager::class.java).primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(this)?.toString().orEmpty() }, ::ligar, { verificacao = verificacao.copy(avisar = false, semServico = "") }, { c, sim -> app.modelos.usarCredito(c, sim); if (sim) app.varredura.comecar() }, { CartaoDaBusca(app); if (contas.isNotEmpty()) QuemFazOQue(app) }, app.modelos::descansa) { conta, m -> app.modelos.fixar(conta, m) }
     }
 
     private fun copiar(texto: String) = getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Khaoryn", texto))

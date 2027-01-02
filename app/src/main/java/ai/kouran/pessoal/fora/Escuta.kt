@@ -95,6 +95,11 @@ class Escuta : Service() {
     /** O dono acabou de ser atendido só pelo nome, ou chegou mensagem: agora é a vez dele de falar. */
     @Volatile private var abrirOuvido = 0
     private var conferindo = false
+    /** O que já foi dito antes do dono respirar. A fala seguinte é emendada nisto, para o pedido não perder o começo. */
+    private var antes: ShortArray? = null
+    private var emendas = 0
+    /** O dono continuou falando enquanto o nome era conferido. */
+    private var depois: Detector? = null
     private var recomecar = false
 
     private suspend fun escutar(nome: Nome.Reconhecedor, chega: Nome.Reconhecedor?) {
@@ -102,40 +107,42 @@ class Escuta : Service() {
         val partes = ArrayDeque<ShortArray>(); val portao = Portao()
         // Algo parecido com o nome soou. Nada aparece ainda: a frase termina primeiro e é conferida.
         var suspeita: Detector? = null; var forte = false; var mudos = 0; var volta = 0
-        agora.value = Ouvindo.NOME; recomecar = false
-        fun pedir(espera: Int) { detector = Detector(pausa = 1_000, espera = espera); partes.clear() }
+        agora.value = Ouvindo.NOME; recomecar = false; antes = null; depois = null
+        /** Começa a ouvir o pedido. O que foi dito enquanto ele se aprontava também vale. */
+        fun pedir(espera: Int) { val d = Detector(pausa = 1_500, espera = espera); partes.forEach { d.ouvir(Sinal.db(Sinal.rms(it)), 20) }; detector = if (d.vez == Detector.Vez.NINGUEM) Detector(pausa = 1_500, espera = espera).also { partes.clear() } else d }
         Microfone.ouvir { p ->
             // Outro app pode calar o microfone sem avisar, e ele às vezes não volta sozinho: depois de um tempo de silêncio perfeito, abre de novo.
             if (p.all { it == 0.toShort() }) { if (++mudos > 50 * 6) return@ouvir false } else mudos = 0
             val db = Sinal.db(Sinal.rms(p))
             // Em silêncio, só o volume é olhado. E quem está parado não precisa acordar a tela 50 vezes por segundo.
             val sons = portao.passar(p, db)
-            val janelaOuFala = NucleoFlutuante.janelaAberta || app.cerebro.tela.value.ocupado || app.voz.falante.falando.value != 0L
+            val janelaOuFala = NucleoFlutuante.emCena || app.cerebro.tela.value.ocupado || app.voz.falante.falando.value != 0L
             var foiNome: Int? = null; var foiChega: Int? = null
             for (x in sons) { nome.ouvir(x)?.let { foiNome = it; forte = nome.perto > 1.10f }; if (janelaOuFala) chega?.ouvir(x)?.let { foiChega = it } }
             partes += p
-            if (sons.isEmpty() && suspeita == null && detector == null && agora.value == Ouvindo.NOME && abrirOuvido == 0 && conversarAte == 0L && !recomecar && ++volta % 25 != 0) { while (partes.size > 150) partes.removeFirst(); return@ouvir true }
+            if (sons.isEmpty() && suspeita == null && detector == null && agora.value == Ouvindo.NOME && !conferindo && abrirOuvido == 0 && conversarAte == 0L && !recomecar && ++volta % 25 != 0) { while (partes.size > 150) partes.removeFirst(); return@ouvir true }
             withContext(Dispatchers.Main.immediate) {
                 if (ocupado() || dormindo() || recomecar || !app.guardado.escuta) return@withContext false
                 while (partes.size > 50 * 60) partes.removeFirst()
-                if (foiChega != null) { dispensar(); detector = null; suspeita = null; partes.clear(); agora.value = Ouvindo.NOME; return@withContext true }
-                if (abrirOuvido > 0) { pedir(abrirOuvido); voltas = 1; abrirOuvido = 0; agora.value = Ouvindo.PEDIDO; return@withContext true }
+                if (foiChega != null) { dispensar(); detector = null; suspeita = null; antes = null; partes.clear(); agora.value = Ouvindo.NOME; return@withContext true }
+                if (abrirOuvido > 0) { pedir(abrirOuvido); voltas = 1; abrirOuvido = 0; depois = null; agora.value = Ouvindo.PEDIDO; return@withContext true }
                 if (foiNome != null && agora.value == Ouvindo.NOME && suspeita == null && !conferindo) {
                     // Os três segundos de antes ficam: o pedido pode ter vindo primeiro, como em "analisa isso, Khaoryn".
                     while (partes.size > 150) partes.removeFirst()
-                    suspeita = Detector(pausa = 650, espera = 700).also { d -> partes.takeLast((foiNome / Microfone.PEDACO + 4).coerceAtMost(partes.size)).forEach { d.ouvir(Sinal.db(Sinal.rms(it)), 20) } }
+                    suspeita = Detector(pausa = 750, espera = 900).also { d -> partes.takeLast((foiNome / Microfone.PEDACO + 4).coerceAtMost(partes.size)).forEach { d.ouvir(Sinal.db(Sinal.rms(it)), 20) } }
                 }
                 suspeita?.let { d ->
                     val vez = d.ouvir(db, 20)
-                    if (vez == Detector.Vez.ACABOU || vez == Detector.Vez.NINGUEM || partes.size > 50 * 14) { val som = juntar(partes); val era = forte; suspeita = null; partes.clear(); conferindo = true; linha.launch { try { conferir(som, era) } finally { conferindo = false } } }
+                    if (vez == Detector.Vez.ACABOU || vez == Detector.Vez.NINGUEM || partes.size > 50 * 30) { val som = juntar(partes); val era = forte; suspeita = null; partes.clear(); conferindo = true; depois = Detector(pausa = 1_500, espera = 60_000); linha.launch { try { conferir(som, era) } finally { conferindo = false } } }
                     return@withContext true
                 }
                 when (agora.value) {
                     Ouvindo.NOME -> {
-                        while (partes.size > 150) partes.removeFirst()
+                        depois?.ouvir(db, 20)
+                        while (partes.size > if (conferindo) 50 * 30 else 150) partes.removeFirst()
                         // Depois de uma resposta, dá para continuar sem repetir o nome, mas só com a janela ali, à vista.
                         if (conversarAte > 0 && !conferindo && !app.cerebro.tela.value.ocupado && app.voz.falante.falando.value == 0L) {
-                            if (SystemClock.elapsedRealtime() < conversarAte && NucleoFlutuante.chamadaPelaVoz) { pedir(8_000); voltas = 1; agora.value = Ouvindo.CONVERSANDO }
+                            if (SystemClock.elapsedRealtime() < conversarAte && NucleoFlutuante.chamadaPelaVoz) { partes.clear(); pedir(8_000); voltas = 1; agora.value = Ouvindo.CONVERSANDO }
                             conversarAte = 0
                         }
                     }
@@ -143,31 +150,44 @@ class Escuta : Service() {
                         Sinais.nivel(((db + 62) / 42).toFloat().coerceIn(0f, 1f))
                         when (detector?.ouvir(db, 20)) {
                             Detector.Vez.ACABOU -> { val som = juntar(partes); val continua = agora.value == Ouvindo.CONVERSANDO; partes.clear(); detector = null; agora.value = Ouvindo.ENTENDENDO; linha.launch { entender(som, continua) } }
-                            Detector.Vez.NINGUEM -> if (--voltas > 0 && NucleoFlutuante.chamadaPelaVoz) { pedir(8_000); agora.value = Ouvindo.CONVERSANDO } else { detector = null; agora.value = Ouvindo.NOME; Sinais.nivel(0f); NucleoFlutuante.descansar() }
+                            Detector.Vez.NINGUEM -> if (antes != null) { partes.clear(); detector = null; agora.value = Ouvindo.ENTENDENDO; linha.launch { entender(ShortArray(0), false) } } else if (--voltas > 0 && NucleoFlutuante.chamadaPelaVoz) { partes.clear(); pedir(8_000); agora.value = Ouvindo.CONVERSANDO } else { detector = null; agora.value = Ouvindo.NOME; Sinais.nivel(0f); NucleoFlutuante.descansar() }
                             else -> Unit
                         }
                     }
-                    else -> Unit
+                    // Enquanto ele entende, o que vier depois fica guardado: o dono pode não ter terminado.
+                    else -> while (partes.size > 50 * 20) partes.removeFirst()
                 }
                 true
             }
         }
     }
 
-    private suspend fun texto(som: ShortArray) = app.modelos.transcrever(Onda.wav(Onda.reforcar(som), Som.TAXA)) {}.trim()
+    /** Para conferir o nome, quem transcreve não recebe dica: com ela, ouviria o nome onde ele não foi dito. */
+    private suspend fun texto(som: ShortArray, dica: Boolean = false) = app.modelos.transcrever(Onda.wav(Onda.reforcar(som), Som.TAXA), dica) {}.trim()
+    /** Duas escutas da mesma fala. Volta a que faz mais sentido, e a outra quando discordam. */
+    private suspend fun textoBom(som: ShortArray): Pair<String, String> { val (a, b) = app.modelos.ouvirDuas(Onda.wav(Onda.reforcar(som), Som.TAXA)); return Atender.melhorEscuta(a.trim(), b.trim(), app.nomesDoDono()) }
 
     /** O nome foi dito mesmo? Era com ele? Enquanto isso não é certo, nada aparece, nem vibra. */
     private suspend fun conferir(som: ShortArray, forte: Boolean) {
         val dito = try { if (app.modelos.quemOuve() == null) null else texto(som) } catch (_: Falha) { null }
         if (dito == null) { // Sem ninguém para transcrever, só um chamado muito parecido com o que ele ensinou vale.
-            if (forte) { chamar(); abrirOuvido = 5_000 }
+            if (forte) { chamar(); abrirOuvido = 10_000 }
             return
         }
         when (val vez = Atender.julgar(dito).let { if (it == Atender.Chama.TALVEZ) decidir(dito) else it }) {
-            Atender.Chama.SIM -> { chamar(); val pedido = Atender.pedido(dito); if (pedido.isEmpty()) abrirOuvido = 6_000 else { agora.value = Ouvindo.ENTENDENDO; atender(pedido) } }
+            Atender.Chama.SIM -> { chamar(); val pedido = Atender.pedido(dito); emendas = 0
+                if (pedido.isEmpty()) { antes = null; abrirOuvido = 10_000 }
+                // A frase parou no meio, ou ele seguiu falando: espera o resto e entende tudo junto.
+                else if (Atender.incompleto(pedido) || depois?.vez == Detector.Vez.FALANDO || depois?.vez == Detector.Vez.ACABOU) { antes = som; emendas = 1; abrirOuvido = 3_500 }
+                else {
+                    agora.value = Ouvindo.ENTENDENDO
+                    val (bom, outra) = Atender.melhorEscuta(pedido, try { Atender.pedido(texto(som, true)) } catch (_: Falha) { "" }, app.nomesDoDono())
+                    atender(bom, outra.takeIf { liso(it) != liso(bom) }.orEmpty())
+                } }
             else -> { ignorados.value++; if (vez == Atender.Chama.NAO && dito.length > 1 && !Atender.citou(dito)) enganou(som) }
         }
     }
+    private fun liso(t: String) = t.lowercase().filter { it.isLetterOrDigit() }
     private suspend fun decidir(dito: String): Atender.Chama = try {
         val r = withContext(Dispatchers.Default) { app.modelos.responder(listOf(Fala("system", Atender.DUVIDA), Fala("user", dito.take(600))), Pedido.CONVERSA, trocou = {}) {} }.texto.trim().uppercase()
         if (r.startsWith("SIM")) Atender.Chama.SIM else Atender.Chama.NAO
@@ -192,31 +212,35 @@ class Escuta : Service() {
         getSystemService(VibratorManager::class.java).defaultVibrator.vibrate(VibrationEffect.createOneShot(70, 180))
         if (trancado()) return
         if (!NucleoFlutuante.appAberto && !Settings.canDrawOverlays(this)) Avisos.ouvi(this)
-        if (!NucleoFlutuante.appAberto) { Olho.guardarTela(); if (!NucleoFlutuante.janelaAberta) app.cerebro.nova(); NucleoFlutuante.abrirJanela(this, porVoz = true) }
+        if (!NucleoFlutuante.appAberto) { Olho.guardarTela(); if (!NucleoFlutuante.janelaAberta) app.cerebro.retomar(); NucleoFlutuante.abrirJanela(this, porVoz = true) }
     }
-    private fun dispensar() { app.cerebro.parar(); app.voz.calar(); conversarAte = 0; NucleoFlutuante.fecharJanela() }
+    private fun dispensar() { app.cerebro.parar(); app.voz.calar(); conversarAte = 0; NucleoFlutuante.irEmbora() }
 
     private suspend fun entender(som: ShortArray, continua: Boolean) {
         try {
             if (app.modelos.quemOuve() == null) return avisar("Para entender o que você fala, preciso de uma chave do Groq ou do Gemini, ou da escuta sem internet, em Vozes naturais e escuta.")
-            val dito = texto(som)
+            val inteiro = (antes ?: ShortArray(0)) + som; val acabou = som.isEmpty(); antes = null
+            val (dito, outra) = textoBom(inteiro)
+            // Só o chamado de novo, como "vênia": não é assunto. Continua esperando o pedido.
+            if (Atender.soChamou(dito)) { if (continua || ++emendas > 2) NucleoFlutuante.descansar() else abrirOuvido = 10_000; return }
+            if (!acabou && emendas < 3 && Atender.incompleto(dito)) { emendas++; antes = inteiro; abrirOuvido = 4_000; return }
             // Conversa solta perto do celular, logo depois de uma resposta, não é pedido.
             if (dito.isEmpty() || Atender.solto(dito) || continua && Atender.citou(dito) && Atender.julgar(dito) == Atender.Chama.NAO) { NucleoFlutuante.descansar(); return }
-            atender(Atender.pedido(dito).ifEmpty { dito })
+            atender(Atender.pedido(dito).ifEmpty { dito }, outra)
         } catch (falha: Falha) { avisar("Não consegui entender sua voz. " + falha.motivo.explicacao)
         } finally { Sinais.nivel(0f); if (agora.value == Ouvindo.ENTENDENDO) agora.value = Ouvindo.NOME }
     }
 
-    private suspend fun atender(texto: String) {
+    private suspend fun atender(texto: String, outra: String = "") {
         try {
             if (Despedida.eh(texto)) return dispensar()
             if (trancado()) { app.voz.falante.ler(Voz.AGORA, "Destranque o celular e me chame de novo."); return }
             val comecou = SystemClock.elapsedRealtime()
-            app.cerebro.enviar(texto); app.voz.acompanhar()
+            app.cerebro.enviar(texto, voz = outra); app.voz.acompanhar()
             app.cerebro.tela.first { !it.ocupado }
             val t = app.cerebro.tela.value
             // Com a janela fechada, a resposta chega como uma mensagem. Se ela fechou porque o dono mandou, ele já viu.
-            if (!NucleoFlutuante.janelaAberta && !NucleoFlutuante.appAberto && NucleoFlutuante.mudouEm < comecou) t.mensagens.lastOrNull()?.takeIf { it.papel == "assistant" }?.let { Avisos.rotina(this, 900_000 + t.conversa, "Khaoryn", it.texto, t.conversa) }
+            if (!NucleoFlutuante.emCena && !NucleoFlutuante.appAberto && NucleoFlutuante.mudouEm < comecou) t.mensagens.lastOrNull()?.takeIf { it.papel == "assistant" }?.let { Avisos.rotina(this, 900_000 + t.conversa, "Khaoryn", it.texto, t.conversa) }
             conversarAte = SystemClock.elapsedRealtime() + 45_000
         } finally { Sinais.nivel(0f); if (agora.value == Ouvindo.ENTENDENDO) agora.value = Ouvindo.NOME }
     }

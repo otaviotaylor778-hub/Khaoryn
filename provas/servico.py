@@ -55,6 +55,8 @@ class Servico(BaseHTTPRequestHandler):
         if s.startswith("Responda em português usando só os dados"): return "Agora tá R$ " + re.findall(r"R\$ (\d+,\d+)", s)[1] + ". O preço em Recife não consta nos dados." if bom else "BANANA"
         if s.startswith("Você edita arquivos"): return "item,preco"
         if s.startswith("Resolva com cuidado"): return "Resposta: 1"
+        # As provas novas e as difíceis: ninguém acerta, e isso não muda quem faz o quê.
+        if s.startswith(("Você é programador. Siga", "Analise este programa", "Você escreve em português do Brasil. Siga", "Escritor brasileiro", "Você controla o celular do dono. Ferramentas disponíveis", "Cruze as fontes", "Você transforma planilhas", "Raciocine com cuidado")): return "Resposta: 1"
     def fala(self, texto, **cabecalhos):
         self.send_response(200); self.send_header("Content-Type", "text/event-stream"); self.send_header("Connection", "close")
         for k, v in cabecalhos.items(): self.send_header(k.replace("_", "-"), v)

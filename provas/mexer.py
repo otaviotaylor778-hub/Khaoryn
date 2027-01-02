@@ -122,6 +122,14 @@ modo["ouvido"] = "Caorin, fique igual aquele tracinho do game turbo no canto da 
 modo["ouvido"] = "Caorin"; dizer("pedido"); a.achar("Mensagem na janela", espera=40, rolar=False, exato=True)
 modo["ouvido"] = "já chega"; time.sleep(6); dizer("chega"); time.sleep(14); a.foto("15-ja-chega"); assert not a.tem("Mensagem na janela"), "já chega deveria fechar a janela"
 assert "fora.Escuta" in a.adb("shell", "dumpsys", "activity", "services", a.APP), "a escuta continua depois do já chega"
+# Só o núcleo na tela: atende dali com um balão, a janela minimizada não leva ele embora, e quieto ele continua obedecendo.
+NUCLEO = "Núcleo do Khaoryn. Toque para abrir a janela, segure para ver as opções."
+modo["ouvido"] = "Caorin, volte a ser só o núcleo"; dizer("pedido"); a.achar(NUCLEO, espera=40, rolar=False, exato=True); time.sleep(4); a.foto("15b-so-o-nucleo")
+antes = len(pedidos); modo["ouvido"] = "Vênia, Caorin"; dizer("pedido"); a.achar("Pode falar, estou ouvindo", espera=30, rolar=False); a.foto("15c-balao"); modo["ouvido"] = "analise isso pra mim"; time.sleep(2); dizer("outra"); a.achar("Analisei para voce", espera=40, rolar=False); a.foto("15d-respondeu-no-balao")
+assert not a.tem("Mensagem na janela") and not any(p["messages"][-1]["content"].lower().startswith("vênia") for p in pedidos[antes:]), "vênia é um chamado, não um assunto"
+time.sleep(25); a.tocar(NUCLEO); a.achar("Mensagem na janela", espera=20, rolar=False, exato=True); a.tocar("Minimizar"); time.sleep(3); a.achar(NUCLEO, rolar=False, exato=True); assert not a.tem("Mensagem na janela"); a.foto("15e-minimizado")
+modo["ouvido"] = "Caorin, fica quieto"; dizer("pedido"); a.achar("Fico parado e quieto", espera=40, rolar=False); time.sleep(15); a.achar(NUCLEO, rolar=False, exato=True); modo["ouvido"] = "Caorin, pode se mexer"; dizer("pedido"); a.achar("Voltei a me mexer", espera=40, rolar=False); time.sleep(15)
+modo["ouvido"] = "Caorin, pode ir embora"; dizer("pedido"); time.sleep(14); assert not a.tem(NUCLEO) and not a.tem("Mensagem na janela"), "mandado embora, ele sai da tela"; a.foto("15f-foi-embora")
 # Chegou mensagem com ele por perto: conta quem foi e o quê, e o dono resolve falando do jeito dele.
 a.adb("shell", "cmd", "notification", "allow_listener", f"{a.APP}/ai.kouran.pessoal.fora.Carteiro"); time.sleep(4); modo["ouvido"] = "deixa pra la essa dela"; modo["respostas"] = {"deixa pra la essa dela": "[[usar: tratar_notificacao | Ana Paula | ignorar]]", "Resultado de tratar_notificacao": "Deixei quieto."}
 a.adb("shell", "cmd notification post -S messaging --conversation 'Ana Paula' --message 'Ana Paula:vamos sair hoje' aviso texto"); a.achar("vamos sair hoje", espera=40, rolar=False); a.foto("16-contou"); dizer("outra")

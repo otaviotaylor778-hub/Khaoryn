@@ -41,4 +41,23 @@ class AtenderTest {
         val v = Desejos.virar("vira o tracinho do lado esquerdo em cima")!!; assertEquals(v, Desejos.ler(Desejos.escrever(v)))
         assertEquals(mapOf("a b" to "C"), Apelidos.ler(Apelidos.escrever(mapOf("a b" to "C"))))
     }
+
+    @Test fun chamarNaoEhConversar() {
+        for (s in listOf("Venha, Khaoryn", "Vênia, Caorin.", "Vem cá Khaoryn", "Vênia")) { assertTrue(s, Atender.soChamou(s)); assertEquals(s, "", Atender.pedido(s)) }
+        for (n in listOf("Khaoryn, manda oi", "venha ver isso aqui no whatsapp", "qual a hora")) assertFalse(n, Atender.soChamou(n))
+    }
+    @Test fun esperaODonoTerminar() {
+        for (s in listOf("manda uma mensagem pra", "abre o", "eu quero que", "pesquisa sobre", "manda oi e")) assertTrue(s, Atender.incompleto(s))
+        for (s in listOf("manda oi pro hamster", "abre o YouTube", "que horas são?", "fecha isso aí")) assertFalse(s, Atender.incompleto(s))
+    }
+    @Test fun duasEscutasFicaAQueFazSentido() {
+        assertEquals("manda oi pro hamster" to "manda de 8 por ramos ter", Atender.melhorEscuta("manda de 8 por ramos ter", "manda oi pro hamster", listOf("Hamster")))
+        assertEquals("que horas são" to "", Atender.melhorEscuta("que horas são", "", emptyList())); assertEquals("qual a capital da França", Atender.melhorEscuta("qual a capital da França", "qual a capital da fransa", emptyList()).first)
+    }
+    @Test fun ficaQuietoQuandoMandam() {
+        for (s in listOf("fica quieto", "fique parado aí", "para de se mexer", "fica quieto no canto", "não se mexa", "agora fica paradinho")) assertEquals(s, true, Desejos.virar(s)?.quieto)
+        for (s in listOf("pode se mexer", "volta a se mexer", "se mexe aí")) assertEquals(s, false, Desejos.virar(s)?.quieto)
+        for (s in listOf("o carro ficou parado na rua", "fica quieto sobre o segredo da Ana")) assertNull(s, Desejos.virar(s)?.quieto)
+        val v = Desejos.virar("fica quieto")!!; assertEquals(v, Desejos.ler(Desejos.escrever(v)))
+    }
 }

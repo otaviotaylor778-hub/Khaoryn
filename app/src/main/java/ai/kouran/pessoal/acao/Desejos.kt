@@ -6,7 +6,7 @@ import ai.kouran.pessoal.conversa.Entender
 enum class Corpinho(val nome: String) { ICONE("só o núcleo"), TRACINHO("um tracinho na beirada"), JANELA("a janela"), SUMIDO("escondido") }
 
 /** Uma mudança de forma já entendida. Campos vazios ficam como estão. */
-data class Virar(val forma: Corpinho? = null, val lado: String = "", val altura: String = "", val tamanho: Int = 0, val janela: String = "")
+data class Virar(val forma: Corpinho? = null, val lado: String = "", val altura: String = "", val tamanho: Int = 0, val janela: String = "", /** Parado e calado, mas obedecendo. */ val quieto: Boolean? = null)
 
 /** O que o dono quer do próprio Khaoryn, dito de qualquer jeito. Sem Android, para ser testado à parte. */
 object Desejos {
@@ -15,12 +15,18 @@ object Desejos {
     private val JANELA = Regex("\\b(?:janela\\w*|pop ?up|popup|telinha)\\b")
     private val MUDA = Regex("\\b(?:vir[ae]\\w*|fi[cq]\\w*|transform\\w*|form[ae]|deix[ae]\\w*|volt[ae]\\w*|mud[ae]\\w*|vira|so|somente|apenas|diminu\\w*|encolh\\w*|recolh\\w*|minimiz\\w*|igual|parecid\\w*|tipo|modo|coloc\\w*|coloque|bot[ae]|poe|quero|vai|abr[ae]\\w*|aument\\w*|aparec\\w*)\\b")
     private val SOME = Regex("^(?:(?:agora|pode|por favor|entao) )*(?:some|suma|sumir|se esconde\\w*|esconda se|esconde|desaparec\\w+|fique escondid\\w|fica escondid\\w)(?: (?:da tela|daqui|ai|agora|por enquanto|um pouco|por favor))*$")
+    private const val INICIO = "^(?:(?:agora|pode|por favor|entao|khaoryn|so|voce|vc|quero que|e|ai|mano) )*"
+    private const val FIM = "(?: (?:ai|aqui|agora|por favor|um pouco|por enquanto|no canto|no seu canto|na tela|sem se mexer|sem se mover|e quieto|e parado|e calado|so me obedecendo|de boa|imovel|ta))*$"
+    private val QUIETO = Regex(INICIO + "(?:(?:fi[cq]\\w*|fique|deixa ele|seja) (?:bem |so |mais )?(?:quiet\\w*|parad\\w*|imovel|estatic\\w*|sem se mexer|sem se mover|de boa)|par[ae] (?:de )?(?:se )?(?:mexer|mover|pular|andar|mexendo)|nao se (?:mexa|mexe|mova)|sossega|aquieta|se aquieta|para quieto|pare quieto|para ai)" + FIM)
+    private val SOLTA = Regex(INICIO + "(?:(?:se mex[ae]|se mov[ae])|(?:volta|volte|pode voltar) a (?:se )?(?:mexer|mover|andar|brincar)|pode (?:se )?(?:mexer|mover|andar|se soltar|brincar)|se solta|fi[cq]\\w* animad\\w*)" + FIM)
     private val FALA_DE_OUTRA_COISA = Regex("\\b(?:o que e|por que|como (?:faco|funciona)|imagem|desenh\\w+|codigo|site|excel|planilha|whatsapp|notificac\\w+|volume|do app|aplicativo)\\b")
 
     fun virar(texto: String): Virar? {
         if (texto.length > 260 || texto.trim().endsWith("?") && !Regex("\\b(?:pode|consegue|da pra)\\b", RegexOption.IGNORE_CASE).containsMatchIn(texto)) return null
         val t = Entender.consertar(texto)
         if (SOME.matches(t)) return Virar(Corpinho.SUMIDO)
+        if (SOLTA.matches(t)) return Virar(quieto = false)
+        if (QUIETO.matches(t)) return Virar(quieto = true)
         if (FALA_DE_OUTRA_COISA.containsMatchIn(t) || !MUDA.containsMatchIn(t)) return null
         // "no lugar da janela" e "feche a janela" dizem o que ele NÃO quer.
         val limpo = t.replace(Regex("(?:no lugar|em vez|ao inves|sem|fech[ae]\\w*|tir[ae]\\w*|nao)(?: de| do| da| dessa| essa| esta| a| ser| uma| um)* (?:janela|pop ?up|popup|telinha)(?: livre)?"), " ")
@@ -40,9 +46,9 @@ object Desejos {
     fun ler(dados: String): Virar {
         val c = campos(dados); val f = c["forma"] ?: if ('=' in dados) "" else dados
         val forma = Entender.consertar(f).let { s -> if (s.isBlank()) null else if (TRACINHO.containsMatchIn(s)) Corpinho.TRACINHO else if (Regex("some|sum|escond").containsMatchIn(s)) Corpinho.SUMIDO else if (JANELA.containsMatchIn(s)) Corpinho.JANELA else if (ICONE.containsMatchIn(s)) Corpinho.ICONE else null }
-        return Virar(forma, c["lado"].orEmpty().lowercase(), c["altura"].orEmpty().lowercase(), c["tamanho"]?.filter(Char::isDigit)?.toIntOrNull()?.coerceIn(40, 200) ?: 0, c["janela"].orEmpty().lowercase())
+        return Virar(forma, c["lado"].orEmpty().lowercase(), c["altura"].orEmpty().lowercase(), c["tamanho"]?.filter(Char::isDigit)?.toIntOrNull()?.coerceIn(40, 200) ?: 0, c["janela"].orEmpty().lowercase(), c["quieto"]?.let { !Regex("n[aã]o|false|0", RegexOption.IGNORE_CASE).containsMatchIn(it) })
     }
-    fun escrever(v: Virar) = listOfNotNull(v.forma?.let { "forma=" + mapOf(Corpinho.ICONE to "icone", Corpinho.TRACINHO to "tracinho", Corpinho.JANELA to "janela", Corpinho.SUMIDO to "sumir")[it] }, v.lado.takeIf { it.isNotEmpty() }?.let { "lado=$it" }, v.altura.takeIf { it.isNotEmpty() }?.let { "altura=$it" }, v.tamanho.takeIf { it > 0 }?.let { "tamanho=$it" }, v.janela.takeIf { it.isNotEmpty() }?.let { "janela=$it" }).joinToString("; ")
+    fun escrever(v: Virar) = listOfNotNull(v.forma?.let { "forma=" + mapOf(Corpinho.ICONE to "icone", Corpinho.TRACINHO to "tracinho", Corpinho.JANELA to "janela", Corpinho.SUMIDO to "sumir")[it] }, v.lado.takeIf { it.isNotEmpty() }?.let { "lado=$it" }, v.altura.takeIf { it.isNotEmpty() }?.let { "altura=$it" }, v.tamanho.takeIf { it > 0 }?.let { "tamanho=$it" }, v.janela.takeIf { it.isNotEmpty() }?.let { "janela=$it" }, v.quieto?.let { if (it) "quieto=sim" else "quieto=nao" }).joinToString("; ")
     fun campos(dados: String): Map<String, String> = dados.split(';', '\n').mapNotNull { p -> p.split('=', limit = 2).takeIf { it.size == 2 }?.let { Celular.simples(it[0]).replace(" ", "_") to it[1].trim().trim('"', '“', '”') } }.toMap()
 }
 

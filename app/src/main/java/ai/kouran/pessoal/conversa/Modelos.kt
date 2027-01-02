@@ -26,9 +26,9 @@ class Servico(val id: String, val nome: String, val endereco: String, private va
     /** O serviço dá um crédito pré-pago, sem cartão. O que sai dele não vira conta para o dono, mas acaba. */
     fun credito(o: Oferta) = id == "pollinations" && !gratis(o) && !o.soPago
     /** Quantos testar. Onde há limite de pedidos por dia, testar demais gastaria o dia do dono. */
-    val maximo get() = when (id) { "openrouter" -> 20; else -> 400 }
+    val maximo get() = when (id) { "openrouter" -> 12; else -> 400 }
     /** Quantas perguntas de prova a varredura pode fazer por dia, para sobrar limite para o dono. */
-    val provasPorDia get() = when (id) { "openrouter" -> 15; "gemini" -> 150; "pollinations" -> 600; "groq", "nvidia", "cerebras", "mistral" -> 300; "prova" -> 1_000; else -> 60 }
+    val provasPorDia get() = when (id) { "openrouter" -> 15; "gemini" -> 400; "pollinations" -> 600; "groq", "nvidia", "cerebras", "mistral" -> 300; "prova" -> 1_000; else -> 60 }
     fun reconhece(chave: String) = formato.matches(chave)
 
     companion object {
@@ -67,7 +67,12 @@ class Servico(val id: String, val nome: String, val endereco: String, private va
     }
 }
 
-enum class Situacao(val nome: String) { FUNCIONA("Funciona"), NAO_TESTADO("Não testado"), LIMITE("Limite atingido"), FALHOU("Não respondeu"), PAGO("Pago"), DESLIGADO("Indisponível"), OUTRO("Imagem, som ou outro uso") }
+enum class Situacao(val nome: String) { FUNCIONA("Funciona"), NAO_TESTADO("Pronto, ainda sem prova"), LIMITE("No limite agora, volta sozinho"), FALHOU("Não respondeu no teste"), PAGO("Pago, precisa de crédito no serviço"), DESLIGADO("Sua chave não tem acesso"), OUTRO("Imagem, som ou outro uso"), OCUPADO("Serviço cheio agora, volta sozinho");
+    /** De graça e chamável: respondeu, ou só está esperando a vez. */
+    val serve get() = this == FUNCIONA || this == NAO_TESTADO || this == LIMITE || this == OCUPADO
+    /** Ordem de quem é chamado primeiro. */
+    val ordem get() = when (this) { FUNCIONA -> 0; NAO_TESTADO, LIMITE, OCUPADO -> 1; FALHOU -> 2; else -> 3 }
+}
 
 data class Modelo(val id: String, val situacao: Situacao, val ms: Int = 0, val contexto: Int = 0, val ve: Boolean = false, val credito: Boolean = false) {
     val nome get() = id.removePrefix("models/").substringAfterLast('/')
@@ -75,7 +80,7 @@ data class Modelo(val id: String, val situacao: Situacao, val ms: Int = 0, val c
 
 data class Conta(val servico: String, val nome: String, val endereco: String, val chave: String, val modelos: List<Modelo>, val usaCredito: Boolean = false)
 
-enum class Pedido { CONVERSA, CODIGO, RACIOCINIO, ESCRITA, TAREFA, PESQUISA }
+enum class Pedido { CONVERSA, CODIGO, RACIOCINIO, ESCRITA, TAREFA, PESQUISA, ARQUIVO }
 
 /** Contas de escolha, sem rede: servem para testar. */
 object Escolha {
@@ -153,15 +158,21 @@ object Escolha {
             Pedido.ESCRITA -> q + rapidez * .5 - (if (codifica) 14 else 0)
             Pedido.TAREFA -> q * 1.1 + rapidez * .5 - if (codifica) 4 else 0
             Pedido.PESQUISA -> q + rapidez * .5 - if (codifica) 10 else 0
+            Pedido.ARQUIVO -> q * 1.2 + rapidez * .3
             Pedido.CODIGO -> q * 1.3 + rapidez * .1 + if (codifica) 18 else 0
             Pedido.RACIOCINIO -> q * 1.3 + rapidez * .1 + (if (pensa) 12 else 0) - if (codifica) 6 else 0
         }
     }
 
+    /** Com pressa, ganha quem começa logo; com calma, quem é maior, mesmo que demore. */
+    fun pressa(ritmo: Ritmo, m: Modelo, medido: Int): Double { val s = (if (medido > 0) medido else if (m.ms > 0) m.ms else 3_000) / 1000.0
+        return when (ritmo) { Ritmo.MEDIO -> 0.0; Ritmo.RAPIDO -> 60 / (1 + s) - minOf(s, 12.0) * 2; Ritmo.LONGO -> qualidade(m.id) * .9 - 30 / (1 + s / 2) } }
+
     fun situacao(motivo: Motivo) = when (motivo) {
         Motivo.SEM_SALDO -> Situacao.PAGO
         Motivo.DESLIGADO, Motivo.CHAVE -> Situacao.DESLIGADO
         Motivo.LIMITE -> Situacao.LIMITE
+        Motivo.SOBRECARGA, Motivo.DEMOROU, Motivo.CAIU -> Situacao.OCUPADO
         else -> Situacao.FALHOU
     }
 }
@@ -193,6 +204,14 @@ class Modelos(private val cofre: Guarda, private val cliente: Cliente, private v
     fun ligarBusca(chave: String) { chaveDaBusca.value = chave; guardar(guardadas.value) }
     val fixado: StateFlow<String> = fixo.asStateFlow()
     private val pausas = ConcurrentHashMap<String, Long>()
+    private val recusas = ConcurrentHashMap<String, Int>()
+    /** Em quanto tempo este modelo volta do limite, em milissegundos. Zero quando está livre. */
+    fun descansa(conta: Conta, modelo: Modelo) = ((pausas[conta.servico + "\n" + modelo.id] ?: 0) - relogio()).coerceAtLeast(0)
+    /** Quem acabou de responder funciona, não importa o que o teste disse. */
+    private fun respondeu(conta: Conta, modelo: Modelo, ms: Int) {
+        val k = conta.servico + "\n" + modelo.id; recusas.remove(k); pausas.remove(k)
+        if (modelo.situacao != Situacao.FUNCIONA) trocarModelos(conta.servico) { l -> l.map { if (it.id == modelo.id) it.copy(situacao = Situacao.FUNCIONA, ms = if (ms > 0) ms else it.ms) else it } }
+    }
 
     /** false quando o cofre existe e não abriu. As chaves não são apagadas por isso. */
     fun abrir(): Boolean = try {
@@ -249,15 +268,15 @@ class Modelos(private val cofre: Guarda, private val cliente: Cliente, private v
             testar.map { oferta -> async { fila.withPermit { testar(servico, chave, oferta).also { andamento(++feitos, testar.size) } } } }.awaitAll()
         }.toMutableList()
         // Três testes ao mesmo tempo podem estourar o limite por minuto. Quem falhou por pressa ganha outra chance, um por vez.
-        var chances = 14
-        for ((i, m) in medidos.withIndex()) if (chances > 0 && (m.situacao == Situacao.LIMITE || m.situacao == Situacao.FALHOU)) {
+        var chances = 24
+        for ((i, m) in medidos.withIndex()) if (chances > 0 && (m.situacao == Situacao.LIMITE || m.situacao == Situacao.OCUPADO || m.situacao == Situacao.FALHOU)) {
             chances--; delay(1_500)
             medidos[i] = testar(servico, chave, testar[i])
         }
         if (medidos.isNotEmpty() && medidos.all { it.situacao == Situacao.DESLIGADO } && medidos.size >= 3) throw Falha(Motivo.CHAVE, "nenhum modelo aceitou a chave")
         val resto = (candidatos - testar.toSet()).map { Modelo(it.id, Situacao.NAO_TESTADO, contexto = it.contexto, ve = it.ve ?: Escolha.ve(it.id), credito = servico.credito(it)) } + pagos.map { Modelo(it.id, Situacao.PAGO, contexto = it.contexto, ve = it.ve ?: Escolha.ve(it.id)) } + outros.map { Modelo(it.id, Situacao.OUTRO) }
         val conta = Conta(servico.id, servico.nome, servico.endereco, chave, medidos + resto, guardadas.value.firstOrNull { it.servico == servico.id }?.usaCredito ?: false)
-        if (medidos.isNotEmpty() && medidos.all { it.situacao == Situacao.FALHOU }) throw Falha(Motivo.SOBRECARGA, "nenhum dos ${medidos.size} modelos respondeu")
+        if (medidos.isNotEmpty() && medidos.all { it.situacao == Situacao.FALHOU || it.situacao == Situacao.OCUPADO }) throw Falha(Motivo.SOBRECARGA, "nenhum dos ${medidos.size} modelos respondeu")
         guardar(guardadas.value.filter { it.servico != servico.id } + conta)
         pausas.keys.removeAll { it.startsWith(servico.id + "\n") }
         return conta
@@ -268,7 +287,7 @@ class Modelos(private val cofre: Guarda, private val cliente: Cliente, private v
     private suspend fun testar(servico: Servico, chave: String, oferta: Oferta): Modelo {
         val inicio = System.nanoTime(); val credito = servico.credito(oferta); val ve = oferta.ve ?: Escolha.ve(oferta.id)
         return try {
-            cliente.conversar(servico.endereco, chave, oferta.id, listOf(Fala("user", "Responda só com a palavra: ok")), 128)
+            cliente.conversar(servico.endereco, chave, oferta.id, listOf(Fala("user", "Responda só com a palavra: ok")), 512)
             Modelo(oferta.id, Situacao.FUNCIONA, ((System.nanoTime() - inicio) / 1_000_000).toInt(), oferta.contexto, ve, credito)
         } catch (parou: CancellationException) { throw parou
         } catch (falha: Falha) {
@@ -278,24 +297,28 @@ class Modelos(private val cofre: Guarda, private val cliente: Cliente, private v
     }
 
     /** Quem pode responder, do melhor para o pior. O pago nunca entra sozinho. */
-    fun fila(tipo: Pedido, comImagem: Boolean = false): List<Pair<Conta, Modelo>> {
+    fun fila(tipo: Pedido, comImagem: Boolean = false, ritmo: Ritmo = Ritmo.MEDIO): List<Pair<Conta, Modelo>> {
         val agora = relogio()
         val ordem = guardadas.value.flatMap { c -> c.modelos.filter { it.situacao != Situacao.PAGO && it.situacao != Situacao.DESLIGADO && it.situacao != Situacao.OUTRO && (!it.credito || c.usaCredito) }.map { c to it } }
             .filter { (c, m) -> (pausas[c.servico + "\n" + m.id] ?: 0) < agora && (!comImagem || m.ve) }
             // Um modelo minúsculo só responde quando não sobrou mais ninguém.
             .let { todos -> todos.filter { (_, m) -> !Escolha.anao(m.id) }.ifEmpty { todos } }
-            .sortedWith(compareBy<Pair<Conta, Modelo>> { it.second.situacao.ordinal }.thenByDescending { (c, m) -> val f = fichas.value[chaveDe(c, m)] ?: Ficha(); Escolha.nota(tipo, if (f.ms > 0) m.copy(ms = f.ms) else m) + f.peso(Funcao.de(tipo)) })
+            .sortedWith(compareBy<Pair<Conta, Modelo>> { it.second.situacao.ordem }.thenByDescending { (c, m) -> val f = fichas.value[chaveDe(c, m)] ?: Ficha(); Escolha.nota(tipo, if (f.ms > 0) m.copy(ms = f.ms) else m) + f.peso(Funcao.de(tipo)) + Escolha.pressa(ritmo, m, f.ms) })
         val escolhido = fixo.value.split("\n").takeIf { it.size == 2 && it[0] != CELULAR } ?: return ordem
         return guardadas.value.filter { it.servico == escolhido[0] }.flatMap { c -> c.modelos.filter { it.id == escolhido[1] }.map { c to it } }
     }
 
-    fun anotar(conta: Conta, modelo: Modelo, motivo: Motivo) {
+    fun anotar(conta: Conta, modelo: Modelo, motivo: Motivo, espera: Long = 0) {
         // Crédito que acabou volta depois. O modelo descansa, mas continua na lista.
         if (modelo.credito && motivo == Motivo.SEM_SALDO) { conta.modelos.filter { it.credito }.forEach { pausas[conta.servico + "\n" + it.id] = relogio() + 3 * 3_600_000 }; return }
         val nova = Escolha.situacao(motivo)
         if (nova == Situacao.PAGO || nova == Situacao.DESLIGADO) {
             guardar(guardadas.value.map { c -> if (c.servico != conta.servico) c else c.copy(modelos = c.modelos.map { if (it.id == modelo.id) it.copy(situacao = nova) else it }) })
-        } else pausas[conta.servico + "\n" + modelo.id] = relogio() + if (motivo == Motivo.LIMITE) 15 * 60_000 else 5 * 60_000
+        } else {
+            // Cada recusa seguida dobra o descanso. Quando o serviço diz a hora de voltar, vale a dele.
+            val k = conta.servico + "\n" + modelo.id; val vezes = (recusas[k] ?: 0) + 1; recusas[k] = vezes
+            pausas[k] = relogio() + if (espera > 0) espera + 500 else minOf(45_000L shl minOf(vezes - 1, 5), 15 * 60_000L)
+        }
     }
 
     // ---- Varredura: provas com resposta conhecida, para saber quem é melhor em quê antes de o dono perguntar.
@@ -311,14 +334,14 @@ class Modelos(private val cofre: Guarda, private val cliente: Cliente, private v
         val tudo = try { JSONObject(fichario?.ler() ?: return) } catch (_: Exception) { return }
         fun notas(j: JSONObject?) = if (j == null) emptyMap() else Funcao.entries.filter { j.has(it.name) }.associateWith { j.optInt(it.name) }
         val f = tudo.optJSONObject("fichas") ?: JSONObject()
-        boletins.value = f.keys().asSequence().associateWith { k -> f.getJSONObject(k).let { Ficha(notas(it.optJSONObject("notas")), it.optInt("ms"), it.optLong("quando"), notas(it.optJSONObject("refeitas"))) } }
+        boletins.value = f.keys().asSequence().associateWith { k -> f.getJSONObject(k).let { Ficha(notas(it.optJSONObject("notas")), it.optInt("ms"), it.optLong("quando"), notas(it.optJSONObject("refeitas")), notas(it.optJSONObject("dificeis"))) } }
         tudo.optJSONObject("gastos")?.let { g -> g.keys().forEach { gastos[it] = g.optInt(it) } }
         tudo.optJSONObject("catalogos")?.let { g -> g.keys().forEach { catalogos[it] = g.optLong(it) } }
     }
     @Synchronized private fun guardarFichas() {
         if (fichario == null) return
         fun notas(m: Map<Funcao, Int>) = JSONObject().also { j -> m.forEach { (k, v) -> j.put(k.name, v) } }
-        val f = JSONObject(); boletins.value.forEach { (k, v) -> f.put(k, JSONObject().put("notas", notas(v.notas)).put("ms", v.ms).put("quando", v.quando).put("refeitas", notas(v.refeitas))) }
+        val f = JSONObject(); boletins.value.forEach { (k, v) -> f.put(k, JSONObject().put("notas", notas(v.notas)).put("ms", v.ms).put("quando", v.quando).put("refeitas", notas(v.refeitas)).put("dificeis", notas(v.dificeis))) }
         fichario.guardar(JSONObject().put("fichas", f).put("gastos", JSONObject().also { g -> gastos.forEach { (k, v) -> g.put(k, v) } }).put("catalogos", JSONObject().also { g -> catalogos.forEach { (k, v) -> g.put(k, v) } }).toString())
     }
     @Synchronized private fun anotarFicha(k: String, muda: (Ficha) -> Ficha) { boletins.value = boletins.value + (k to muda(boletins.value[k] ?: Ficha())) }
@@ -336,7 +359,7 @@ class Modelos(private val cofre: Guarda, private val cliente: Cliente, private v
     private val ligados = ConcurrentHashMap<String, Servico>()
     private fun servicoDe(c: Conta) = ligados[c.servico] ?: Servico.de(c.servico) ?: Servico.pela(c.chave)?.takeIf { it.id == c.servico } ?: Servico.informado(c.endereco, true)
     private fun examinaveis(c: Conta) = c.modelos.filter { it.situacao != Situacao.PAGO && it.situacao != Situacao.OUTRO && (!it.credito || c.usaCredito) }
-    private fun vencida(c: Conta, m: Modelo, antes: Long) = (boletins.value[chaveDe(c, m)]?.quando ?: 0) < antes
+    private fun vencida(c: Conta, m: Modelo, antes: Long) = boletins.value[chaveDe(c, m)].let { f -> f == null || f.quando < antes || f.notas.size < Funcao.entries.size }
     /** Quantos modelos ainda não têm prova em dia, e de quantos. */
     fun progresso(): Pair<Int, Int> { val antes = relogio() - SEMANA; val l = guardadas.value.flatMap { c -> examinaveis(c).map { c to it } }; return l.count { (c, m) -> !vencida(c, m, antes) } to l.size }
 
@@ -365,7 +388,7 @@ class Modelos(private val cofre: Guarda, private val cliente: Cliente, private v
         val hoje = relogio() / DIA; gastos.keys.filter { !it.endsWith("|$hoje") }.forEach { gastos.remove(it) }
         for (c in guardadas.value) servicoDe(c)?.let { renovarCatalogo(c, it) }
         val antes = if (tudo) relogio() else relogio() - SEMANA
-        val alvos = guardadas.value.associateWith { c -> examinaveis(c).filter { vencida(c, it, antes) }.sortedWith(compareBy<Modelo> { it.situacao.ordinal }.thenByDescending { Escolha.qualidade(it.id) }) }
+        val alvos = guardadas.value.associateWith { c -> examinaveis(c).filter { vencida(c, it, antes) }.sortedWith(compareBy<Modelo> { it.situacao.ordem }.thenByDescending { Escolha.qualidade(it.id) }) }
         val total = alvos.values.sumOf { it.size }; val feitos = java.util.concurrent.atomic.AtomicInteger(); andamento(0, total, "")
         try { coroutineScope { for ((conta, lista) in alvos) launch {
             val teto = servicoDe(conta)?.provasPorDia ?: 60; val conta1 = conta.servico + "|$hoje"; var negados = 0
@@ -373,7 +396,7 @@ class Modelos(private val cofre: Guarda, private val cliente: Cliente, private v
                 if (negados >= 3) break
                 if (synchronized(this@Modelos) { gastos[conta1] ?: 0 } + Funcao.entries.size > teto) break
                 andamento(feitos.get(), total, m.nome)
-                when (examinar(conta, m, conta1, ocupado, passo)) { Motivo.LIMITE -> negados++; Motivo.CHAVE -> break; else -> negados = 0 }
+                when (examinar(conta, m, conta1, ocupado, if (passo >= 1_000 && conta.servico == "gemini") maxOf(passo, 7_000) else passo)) { Motivo.LIMITE -> negados++; Motivo.CHAVE -> break; else -> negados = 0 }
                 andamento(feitos.incrementAndGet(), total, m.nome); guardarFichas()
             }
         } } } finally { guardarFichas() }
@@ -381,26 +404,41 @@ class Modelos(private val cofre: Guarda, private val cliente: Cliente, private v
 
     /** Devolve o que impediu a prova, ou null quando ela terminou. */
     private suspend fun examinar(conta: Conta, m: Modelo, gasto: String, ocupado: () -> Boolean, passo: Long): Motivo? {
-        val notas = HashMap<Funcao, Int>(); val tempos = ArrayList<Int>(); val semente = relogio() / DIA
-        fun sair(f: Falha): Motivo { trocarModelos(conta.servico) { l -> l.map { if (it.id == m.id) it.copy(situacao = if (m.credito && f.motivo == Motivo.SEM_SALDO) Situacao.LIMITE else Escolha.situacao(f.motivo)) else it } }; return f.motivo }
-        for (f in Funcao.entries) {
-            while (ocupado()) delay(1_500)
-            val q = Exame.questao(f, semente); val inicio = relogio(); var comecou = 0L
-            synchronized(this) { gastos[gasto] = (gastos[gasto] ?: 0) + 1 }
-            val r = try { withTimeoutOrNull(60_000) { cliente.conversar(conta.endereco, conta.chave, m.id, listOf(Fala("system", q.sistema), Fala("user", q.pergunta)), 1_500) { if (comecou == 0L) comecou = relogio() } } }
-                catch (caiu: Cliente.Interrompida) { caiu.parte }
-                catch (falha: Falha) {
-                    if (falha.motivo == Motivo.SEM_INTERNET) throw falha
-                    // Uma resposta vazia é uma prova ruim; uma recusa é não ter feito a prova.
-                    if (falha.motivo == Motivo.VAZIO || falha.motivo == Motivo.DEMOROU) null else return sair(falha)
-                }
-            notas[f] = if (r == null || r == Cliente.PENSOU) 0 else q.corrigir(r)
-            if (comecou > 0) tempos += (comecou - inicio).toInt()
-            delay(passo)
+        val notas = HashMap<Funcao, Int>(); val dificeis = HashMap<Funcao, Int>(); val tempos = ArrayList<Int>(); val semente = relogio() / DIA
+        // Limite e serviço cheio passam: não mudam o que já se sabe de um modelo que funciona.
+        fun sair(f: Falha): Motivo {
+            anotar(conta, m, f.motivo, f.espera); val nova = if (m.credito && f.motivo == Motivo.SEM_SALDO) Situacao.LIMITE else Escolha.situacao(f.motivo)
+            if (m.situacao != Situacao.FUNCIONA || !nova.serve) trocarModelos(conta.servico) { l -> l.map { if (it.id == m.id) it.copy(situacao = nova) else it } }
+            return f.motivo
         }
+        /** Null quando a prova não aconteceu: a falha volta em {@code recusa}. */
+        var recusa: Falha? = null
+        suspend fun fazer(q: Questao): Int? {
+            for (vez in 0..2) {
+                while (ocupado()) delay(1_500)
+                val inicio = relogio(); var comecou = 0L
+                synchronized(this) { gastos[gasto] = (gastos[gasto] ?: 0) + 1 }
+                val r = try { withTimeoutOrNull(90_000) { cliente.conversar(conta.endereco, conta.chave, m.id, listOf(Fala("system", q.sistema), Fala("user", q.pergunta)), 4_000) { if (comecou == 0L) comecou = relogio() } } }
+                    catch (caiu: Cliente.Interrompida) { caiu.parte }
+                    catch (falha: Falha) {
+                        if (falha.motivo == Motivo.SEM_INTERNET) throw falha
+                        // O limite por minuto volta logo: esperar é melhor que dar o modelo por perdido.
+                        if (vez < 2 && passo >= 1_000 && falha.motivo == Motivo.LIMITE && falha.espera <= 65_000) { delay(if (falha.espera > 0) falha.espera + 800 else 20_000); continue }
+                        if (vez < 1 && passo >= 1_000 && falha.motivo == Motivo.SOBRECARGA) { delay(6_000); continue }
+                        // Uma resposta vazia é uma prova ruim; uma recusa é não ter feito a prova.
+                        if (falha.motivo == Motivo.VAZIO || falha.motivo == Motivo.DEMOROU) null else { recusa = falha; return null }
+                    }
+                if (comecou > 0) tempos += (comecou - inicio).toInt()
+                delay(passo)
+                return if (r == null || r == Cliente.PENSOU) 0 else q.corrigir(r)
+            }
+            return 0
+        }
+        for (f in Funcao.entries) { notas[f] = fazer(Exame.questao(f, semente)) ?: return sair(recusa!!) }
+        for (f in Funcao.entries) if (notas.getValue(f) >= 80) { val q = Exame.dificil(f, semente) ?: continue; dificeis[f] = fazer(q) ?: break }
         val ms = tempos.sorted().getOrNull(tempos.size / 2) ?: 0
         // Prova nova, folha limpa: as respostas refeitas de antes perdem metade do peso.
-        anotarFicha(chaveDe(conta, m)) { Ficha(notas, if (ms > 0) ms else it.ms, relogio(), it.refeitas.mapValues { (_, n) -> n / 2 }.filterValues { n -> n > 0 }) }
+        anotarFicha(chaveDe(conta, m)) { Ficha(notas, if (ms > 0) ms else it.ms, relogio(), it.refeitas.mapValues { (_, n) -> n / 2 }.filterValues { n -> n > 0 }, dificeis) }
         trocarModelos(conta.servico) { l -> l.map { if (it.id == m.id) it.copy(situacao = if (tempos.isEmpty()) Situacao.FALHOU else Situacao.FUNCIONA, ms = if (ms > 0) ms else it.ms) else it } }
         return null
     }
@@ -411,36 +449,46 @@ class Modelos(private val cofre: Guarda, private val cliente: Cliente, private v
      * Tenta um modelo por vez até alguém responder. Só troca quando nenhuma palavra foi escrita, para não misturar dois modelos.
      * {@code trocou} avisa quando a vez passa para outro.
      */
-    suspend fun responder(falas: List<Fala>, tipo: Pedido, trocou: (String) -> Unit, comImagem: Boolean = false, aoReceber: suspend (String) -> Unit): Resposta {
+    suspend fun responder(falas: List<Fala>, tipo: Pedido, trocou: (String) -> Unit, comImagem: Boolean = false, ritmo: Ritmo = Ritmo.MEDIO, esperando: (Int) -> Unit = {}, usando: (String) -> Unit = {}, aoReceber: suspend (String) -> Unit): Resposta {
         var ultima: Falha? = null
         val semChave = HashSet<String>()
         val dentro = !comImagem && fixo.value.startsWith(CELULAR + "\n")
         if (dentro) doCelular(falas, aoReceber)?.let { return it }
         var tentativas = 0
-        for ((conta, modelo) in fila(tipo, comImagem)) {
+        for ((conta, modelo) in fila(tipo, comImagem, ritmo)) {
             if (conta.servico in semChave) continue
-            if (++tentativas > 6) break
+            if (++tentativas > 8) break
             if (tentativas > 1) trocou(modelo.nome)
-            try {
+            usando(modelo.nome)
+            // Um modelo que o dono escolheu merece paciência: o limite por minuto e o serviço cheio passam em segundos.
+            val chances = if (fixo.value.isNotEmpty()) 3 else 1; var vez = 0; var escreveu = false
+            while (++vez <= chances) try {
                 val inicio = relogio(); var comecou = 0L
-                val texto = cliente.conversar(conta.endereco, conta.chave, modelo.id, falas) { parte -> if (comecou == 0L) comecou = relogio(); aoReceber(parte) }
-                usado = chaveDe(conta, modelo) to Funcao.de(tipo); if (comecou > 0) medirNoUso(chaveDe(conta, modelo), (comecou - inicio).toInt())
+                val texto = cliente.conversar(conta.endereco, conta.chave, modelo.id, falas, 0, ritmo) { parte -> if (comecou == 0L) comecou = relogio(); escreveu = true; aoReceber(parte) }
+                val ms = if (comecou > 0) (comecou - inicio).toInt() else 0
+                usado = chaveDe(conta, modelo) to Funcao.de(tipo); if (ms > 0 && ritmo != Ritmo.LONGO) medirNoUso(chaveDe(conta, modelo), ms); respondeu(conta, modelo, ms)
                 return Resposta(texto, modelo.nome, true)
             } catch (parte: Cliente.Interrompida) { return Resposta(parte.parte, modelo.nome, false)
             } catch (falha: Falha) {
                 ultima = falha
-                anotar(conta, modelo, falha.motivo)
+                val passa = when (falha.motivo) { Motivo.LIMITE -> if (falha.espera in 1..65_000) falha.espera + 700 else if (falha.espera == 0L) PACIENCIA * vez else 0; Motivo.SOBRECARGA, Motivo.VAZIO, Motivo.CAIU -> PACIENCIA * vez / 2; else -> 0 }
+                if (vez < chances && passa > 0 && !escreveu && paciente) { var falta = passa; while (falta > 0) { esperando((falta / 1000 + 1).toInt()); val n = minOf(falta, 1_000L); delay(n); falta -= n }; continue }
+                anotar(conta, modelo, falha.motivo, falha.espera)
                 if (falha.motivo == Motivo.CHAVE) semChave += conta.servico
-                if (!falha.motivo.outroPodeTentar) break
+                break
             }
+            if (ultima?.motivo?.outroPodeTentar == false) break
         }
         // Sem internet, ou com todos os grátis esgotados, o modelo do celular assume.
         if (!comImagem && fixo.value.isEmpty()) local?.prontos()?.firstOrNull()?.let { trocou(local.nome(it)) }
         if (!comImagem && fixo.value.isEmpty()) doCelular(falas, aoReceber)?.let { return it }
-        if (ultima != null && !ultima.motivo.outroPodeTentar) throw ultima
+        val fim = ultima
+        if (fim != null && !fim.motivo.outroPodeTentar) throw fim
         if (comImagem && tentativas == 0) throw Falha(Motivo.SEM_VISAO)
-        throw if (fixo.value.isNotEmpty() && ultima != null) ultima else Falha(Motivo.NENHUM, ultima?.motivo?.name.orEmpty())
+        throw if (fixo.value.isNotEmpty() && fim != null) fim else Falha(Motivo.NENHUM, fim?.motivo?.name.orEmpty())
     }
+    /** Os testes não esperam de verdade. */
+    internal var paciente = true
 
     /**
      * A mesma pergunta para até três modelos de serviços diferentes, ao mesmo tempo. Cada um erra de um jeito, e juntar as
@@ -448,12 +496,12 @@ class Modelos(private val cofre: Guarda, private val cliente: Cliente, private v
      */
     suspend fun conselho(falas: List<Fala>, tipo: Pedido): List<Resposta> {
         if (fixo.value.isNotEmpty()) return emptyList()
-        val quais = fila(tipo).filter { it.second.situacao == Situacao.FUNCIONA }.distinctBy { it.first.servico }.take(3)
+        val quais = fila(tipo, ritmo = Ritmo.LONGO).filter { it.second.situacao == Situacao.FUNCIONA }.distinctBy { it.first.servico }.take(3)
         if (quais.size < 2) return emptyList()
         return coroutineScope {
             quais.map { (conta, modelo) -> async {
-                try { withTimeoutOrNull(75_000) { Resposta(cliente.conversar(conta.endereco, conta.chave, modelo.id, falas), modelo.nome, true) } }
-                catch (_: Cliente.Interrompida) { null } catch (falha: Falha) { anotar(conta, modelo, falha.motivo); null }
+                try { withTimeoutOrNull(75_000) { Resposta(cliente.conversar(conta.endereco, conta.chave, modelo.id, falas, 0, Ritmo.LONGO), modelo.nome, true) } }
+                catch (_: Cliente.Interrompida) { null } catch (falha: Falha) { anotar(conta, modelo, falha.motivo, falha.espera); null }
             } }.awaitAll().filterNotNull()
         }
     }
@@ -484,37 +532,53 @@ class Modelos(private val cofre: Guarda, private val cliente: Cliente, private v
     /** Quem vai entender a próxima fala, ou null quando só resta o reconhecimento do Android. */
     fun quemOuve(): String? = if (ouvido?.pronto() == true && ouvido.preferido()) "no celular" else ouvintes().firstOrNull()?.nome ?: if (ouvido?.pronto() == true) "no celular" else null
 
-    suspend fun transcrever(wav: ByteArray, trocou: (String) -> Unit): String {
+    /** Nomes e pedidos do dono, para quem transcreve não trocar por palavras parecidas. */
+    var dica: () -> String = { "" }
+
+    suspend fun transcrever(wav: ByteArray, comDica: Boolean = true, trocou: (String) -> Unit): String {
         var ultima: Falha? = null
         if (ouvido?.pronto() == true && ouvido.preferido()) return Escolha.semInvencao(ouvido.transcrever(wav))
         for ((i, conta) in ouvintes().withIndex()) {
             if (i > 0) trocou(conta.nome)
-            val nomes = OUVINTES.getValue(conta.servico).ifEmpty {
-                conta.modelos.filter { it.situacao == Situacao.FUNCIONA && "gemini" in it.id && "flash" in it.id }.sortedByDescending { Escolha.nota(Pedido.CONVERSA, it) }.map { it.id }.take(2)
-            }
-            for (nome in nomes) try {
-                val texto = if (conta.servico != "gemini") cliente.transcrever(conta.endereco, conta.chave, nome, wav) else {
-                    val partes = JSONArray().put(JSONObject().put("type", "text").put("text", "Transcreva exatamente o que a pessoa fala neste áudio, em português do Brasil. Responda só com a transcrição, sem comentar. Se não houver fala, responda só: [silêncio]"))
-                        .put(JSONObject().put("type", "input_audio").put("input_audio", JSONObject().put("data", java.util.Base64.getEncoder().encodeToString(wav)).put("format", "wav")))
-                    cliente.conversar(conta.endereco, conta.chave, nome, listOf(Fala("user", "", partes)))
-                }
-                return Escolha.semInvencao(texto)
-            } catch (caiu: Cliente.Interrompida) { ultima = Falha(Motivo.CAIU)
-            } catch (falha: Falha) {
+            try { return ouvirCom(conta, wav, comDica) } catch (falha: Falha) {
                 ultima = falha
                 if (falha.motivo == Motivo.SEM_INTERNET) { if (ouvido?.pronto() == true) { trocou("no celular"); return Escolha.semInvencao(ouvido.transcrever(wav)) }; throw falha }
-                if (falha.motivo == Motivo.CHAVE) break
             }
-            pausas[conta.servico + "\nouvir"] = relogio() + 5 * 60_000
+            pausas[conta.servico + "\nouvir"] = relogio() + maxOf(60_000L, ultima.espera)
         }
         if (ouvido?.pronto() == true) { trocou("no celular"); return Escolha.semInvencao(ouvido.transcrever(wav)) }
         throw ultima ?: Falha(Motivo.NENHUM, "ninguém transcreve")
     }
 
+    private suspend fun ouvirCom(conta: Conta, wav: ByteArray, comDica: Boolean): String {
+        val nomes = OUVINTES.getValue(conta.servico).ifEmpty { conta.modelos.filter { it.situacao.serve && "gemini" in it.id && "flash" in it.id && Escolha.conversa(it.id) }.sortedByDescending { Escolha.nota(Pedido.CONVERSA, it) }.map { it.id }.take(2) }
+        val ajuda = if (comDica) dica() else ""; var ultima: Falha? = null
+        for (nome in nomes) try {
+            val texto = if (conta.servico != "gemini") cliente.transcrever(conta.endereco, conta.chave, nome, wav, ajuda) else {
+                val partes = JSONArray().put(JSONObject().put("type", "text").put("text", "Transcreva exatamente o que a pessoa fala neste áudio, em português do Brasil." + (if (ajuda.isEmpty()) "" else " Podem aparecer: $ajuda.") + " Responda só com a transcrição, sem comentar. Se não houver fala, responda só: [silêncio]"))
+                    .put(JSONObject().put("type", "input_audio").put("input_audio", JSONObject().put("data", java.util.Base64.getEncoder().encodeToString(wav)).put("format", "wav")))
+                cliente.conversar(conta.endereco, conta.chave, nome, listOf(Fala("user", "", partes)), 0, Ritmo.RAPIDO)
+            }
+            return Escolha.semInvencao(texto).let { if (ajuda.isNotEmpty() && it.length > 40 && it.trim('.', ' ') in ajuda) "" else it }
+        } catch (caiu: Cliente.Interrompida) { ultima = Falha(Motivo.CAIU)
+        } catch (falha: Falha) { ultima = falha; if (falha.motivo == Motivo.SEM_INTERNET || falha.motivo == Motivo.CHAVE) throw falha }
+        throw ultima ?: Falha(Motivo.NENHUM, "ninguém transcreve")
+    }
+
+    /** A mesma fala entendida por dois serviços. O segundo só entra se responder logo; vazio quando não há outro ou ele concorda. */
+    suspend fun ouvirDuas(wav: ByteArray): Pair<String, String> = coroutineScope {
+        val outra = ouvintes().getOrNull(1)?.takeIf { ouvido?.preferido() != true }?.let { c -> async { try { ouvirCom(c, wav, true) } catch (_: Falha) { "" } } }
+        val uma = transcrever(wav) {}
+        val b = outra?.let { withTimeoutOrNull(2_500) { it.await() } }.orEmpty(); outra?.cancel()
+        fun liso(t: String) = t.lowercase().filter { it.isLetterOrDigit() }
+        uma to if (liso(b) == liso(uma)) "" else b
+    }
+
     private companion object {
         const val CELULAR = "celular"
+        private const val PACIENCIA = 8_000L
         private const val DIA = 86_400_000L
         private const val SEMANA = 7 * DIA
-        val OUVINTES = mapOf("prova" to listOf("ouvinte"), "groq" to listOf("whisper-large-v3-turbo", "whisper-large-v3"), "gemini" to emptyList(), "mistral" to listOf("voxtral-mini-latest"))
+        val OUVINTES = mapOf("prova" to listOf("ouvinte"), "groq" to listOf("whisper-large-v3", "whisper-large-v3-turbo"), "gemini" to emptyList(), "mistral" to listOf("voxtral-mini-latest"))
     }
 }

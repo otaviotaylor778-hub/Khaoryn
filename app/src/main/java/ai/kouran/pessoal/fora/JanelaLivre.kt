@@ -66,7 +66,6 @@ import ai.kouran.pessoal.Destino
 import ai.kouran.pessoal.Kouran
 import ai.kouran.pessoal.conversa.Escolha
 import ai.kouran.pessoal.conversa.Papel
-import ai.kouran.pessoal.conversa.Situacao
 import ai.kouran.pessoal.nucleo.Sinais
 import ai.kouran.pessoal.tela.ALVO_ESCRITA
 import ai.kouran.pessoal.tela.ALVO_FIM
@@ -88,6 +87,7 @@ import ai.kouran.pessoal.nucleo.Estado
 import ai.kouran.pessoal.tela.BotaoRedondo
 import ai.kouran.pessoal.tela.BotaoSolto
 import ai.kouran.pessoal.tela.Cores
+import ai.kouran.pessoal.tela.EscolherRitmo
 import ai.kouran.pessoal.tela.Icones
 import ai.kouran.pessoal.tela.TemaKouran
 import ai.kouran.pessoal.tela.TextoRico
@@ -162,8 +162,9 @@ fun JanelaLivre(app: Kouran, acoes: AcoesDaJanela) = TemaKouran { CompositionLoc
                 Aba.CONVERSAS -> Lista { val l by app.cerebro.conversas.collectAsState(); if (l.isEmpty()) Text("Nenhuma conversa ainda.", color = Cores.suave, fontSize = 15.sp); for (c in l.take(40)) Item(Icones.conversa, c.titulo.ifBlank { "Conversa" }, "", c.id == tela.conversa) { app.cerebro.abrir(c.id); ir(Aba.CONVERSA) } }
                 Aba.MODELOS -> Lista {
                     val fixado by app.modelos.fixado.collectAsState(); val contas by app.modelos.contas.collectAsState()
+                    EscolherRitmo(app)
                     Item(Icones.brilho, "Automático", "O melhor grátis para cada pedido", fixado.isEmpty()) { app.modelos.fixar(null, null) }
-                    for (c in contas) for (m in c.modelos.filter { it.situacao == Situacao.FUNCIONA }.sortedByDescending { Escolha.qualidade(it.id) }.take(25)) Item(Icones.modelo, m.nome, c.nome + if (m.credito) ", usa crédito grátis" else "", fixado == c.servico + "\n" + m.id) { app.modelos.fixar(c, m) }
+                    for (c in contas) for (m in c.modelos.filter { it.situacao.serve }.sortedWith(compareBy<ai.kouran.pessoal.conversa.Modelo> { it.situacao.ordem }.thenByDescending { Escolha.qualidade(it.id) }).take(60)) Item(Icones.modelo, m.nome, c.nome + if (m.credito) ", usa crédito grátis" else "", fixado == c.servico + "\n" + m.id) { app.modelos.fixar(c, m) }
                     Item(Icones.mais, "Adicionar chave e ver todos", "", false) { acoes.abrirTela(Destino.MODELOS) }
                 }
                 Aba.AGENTES -> Lista {
@@ -319,7 +320,7 @@ private fun Falas(app: Kouran, recado: String) {
     fun copiar(t: String) { app.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Khaoryn", t)) }
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 10.dp), lista, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item { Box(Modifier.size(6.dp)) }
-        if (tela.mensagens.isEmpty() && !tela.ocupado && recado.isEmpty()) item { Text("Estou aqui. Peça por voz ou escreva. Para me dispensar, diga “já chega” ou toque no X.", Modifier.padding(8.dp), Cores.suave, fontSize = 15.sp, lineHeight = 21.sp) }
+        if (tela.mensagens.isEmpty() && !tela.ocupado && recado.isEmpty()) item { Text("Estou aqui. Peça por voz ou escreva. Minimize que eu continuo na tela. Para me dispensar, diga “já chega” ou toque no X.", Modifier.padding(8.dp), Cores.suave, fontSize = 15.sp, lineHeight = 21.sp) }
         items(tela.mensagens, key = { it.id }) { m ->
             if (m.papel == "user") Box(Modifier.fillMaxWidth(), Alignment.CenterEnd) { Text(m.texto, Modifier.widthIn(max = 260.dp).clip(RoundedCornerShape(16.dp, 4.dp, 16.dp, 16.dp)).background(Cores.aceso).padding(12.dp, 8.dp), Cores.branco, fontSize = 15.sp, lineHeight = 20.sp) }
             else Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp, 16.dp, 16.dp, 16.dp)).background(Cores.vidro).padding(12.dp, 8.dp), Arrangement.spacedBy(6.dp)) { TextoRico(m.texto, ::copiar) }

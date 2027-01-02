@@ -149,7 +149,7 @@ class Chamada(private val contexto: Context, private val cerebro: Cerebro, priva
         val texto = try { entender() } catch (falha: Falha) { return avisar("Não consegui te ouvir. " + falha.motivo.explicacao) }
         if (texto.isBlank()) return
         agora.update { it.copy(voce = texto, aviso = "") }
-        cerebro.enviar(texto)
+        cerebro.enviar(texto, voz = "")
         var leitura: Falante.Leitura? = null
         var lido = ""
         cerebro.tela.first { tela ->

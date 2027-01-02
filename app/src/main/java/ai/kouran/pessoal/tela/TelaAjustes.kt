@@ -64,7 +64,7 @@ fun TelaAjustes(nome: String, guardarNome: (String) -> Unit, modelo: String, gua
                 var parado by remember { mutableStateOf(guardado.nucleoParado) }
                 Row(Modifier.padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) { Text("Núcleo em movimento", color = Cores.branco, fontSize = 17.sp); Text("Não segue a opção “animações desligadas” do Android", color = Cores.suave, fontSize = 13.sp) }
-                    Switch(!parado, { sim -> parado = !sim; guardado.nucleoParado = !sim; Sinais.parado = !sim }, Modifier.semantics { contentDescription = "Núcleo em movimento" })
+                    Switch(!parado, { sim -> parado = !sim; guardado.nucleoParado = !sim; if (sim) guardado.quieto = false; Sinais.parado = !sim }, Modifier.semantics { contentDescription = "Núcleo em movimento" })
                 }
             }
             Secao("Inteligência") {

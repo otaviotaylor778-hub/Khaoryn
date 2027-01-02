@@ -98,6 +98,8 @@ class Carteiro : NotificationListenerService() {
     }
 
     companion object {
+        /** Quem mandou mensagem há pouco: nomes que o dono pode dizer em voz alta. */
+        fun recentes() = vivo?.contados?.keys?.toList().orEmpty().takeLast(12)
         @Volatile private var vivo: Carteiro? = null
         fun ligado(c: Context) = Settings.Secure.getString(c.contentResolver, "enabled_notification_listeners").orEmpty().split(':').any { ComponentName.unflattenFromString(it)?.packageName == c.packageName }
         private const val DESLIGADO = "O acesso às notificações está desligado. O dono liga em Configurações, Fora do app."

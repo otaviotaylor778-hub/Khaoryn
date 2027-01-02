@@ -58,6 +58,14 @@ class Guardado(contexto: Context) {
         get() = dados.getBoolean("direto", true)
         set(sim) = dados.edit { putBoolean("direto", sim) }
     /** Ouvir mais de um modelo nas perguntas difíceis. */
+    /** Rápido, Médio ou Longo: o quanto ele pensa antes de responder. */
+    var ritmo
+        get() = dados.getString("ritmo", null)?.let { n -> ai.kouran.pessoal.conversa.Ritmo.entries.firstOrNull { it.name == n } } ?: ai.kouran.pessoal.conversa.Ritmo.MEDIO
+        set(r) = dados.edit { putString("ritmo", r.name) }
+    /** O dono pediu para ele ficar parado e calado. Continua obedecendo. */
+    var quieto
+        get() = dados.getBoolean("quieto", false)
+        set(sim) = dados.edit { putBoolean("quieto", sim) }
     var afundo
         get() = dados.getBoolean("afundo", true)
         set(sim) = dados.edit { putBoolean("afundo", sim) }

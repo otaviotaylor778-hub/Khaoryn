@@ -19,4 +19,8 @@ enum class Motivo(val explicacao: String, val outroPodeTentar: Boolean = true) {
     NENHUM("Nenhum modelo grátis disponível agora.", false),
 }
 
-class Falha(val motivo: Motivo, val tecnico: String = "") : IOException(motivo.explicacao)
+/** {@code espera} é em quanto tempo, em milissegundos, o serviço disse que volta a atender. Zero quando não disse. */
+class Falha(val motivo: Motivo, val tecnico: String = "", val espera: Long = 0) : IOException(motivo.explicacao) {
+    /** O que o dono lê, com a hora de voltar quando se sabe. */
+    val explicacao get() = if (motivo != Motivo.LIMITE || espera <= 0) motivo.explicacao else "O limite grátis deste modelo acabou. Ele volta em " + when { espera < 90_000 -> "${(espera / 1000).coerceAtLeast(1)} segundos."; espera < 5_400_000 -> "${espera / 60_000 + 1} minutos."; else -> "cerca de ${(espera + 1_800_000) / 3_600_000} horas." }
+}

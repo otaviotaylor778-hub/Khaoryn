@@ -53,9 +53,9 @@ a.achar("Planejador e Professor"); a.foto("1-dois-agentes")
 # Pelo nome, só um fala. "Vocês" faz todos falarem, com o Khaoryn no fim.
 antes = perguntar("professor explica fracao"); p = esperar(1, antes); assert len(p) == 1 and "agente “Professor”" in sistema(p[0]), [sistema(x)[:80] for x in p]
 antes = perguntar("o que voces acham disso"); p = esperar(3, antes, 120); a.achar("Planejador e Professor"); assert len(p) == 3 and "agente “" not in sistema(p[2]), len(p); a.foto("2-todos-falam")
-antes = perguntar("pode sair professor"); esperar(1, antes); assert a.tem("Planejador · Automático"); a.foto("3-saiu-um")
+antes = perguntar("pode sair professor"); esperar(1, antes); assert any((n.get("text") or "").startswith("Planejador · Automático") for n in a.tela()); a.foto("3-saiu-um")
 # Com o nome escrito errado também sai, e quem responde é o Khaoryn.
-antes = perguntar("sai daqui planejdor"); p = esperar(1, antes); assert "Você é o Khaoryn" in sistema(p[0]) and "Planejador acabou de sair" in sistema(p[0]), sistema(p[0])[-600:]; assert not a.tem("Planejador · Automático"); a.foto("3a-saiu-com-erro")
+antes = perguntar("sai daqui planejdor"); p = esperar(1, antes); assert "Você é o Khaoryn" in sistema(p[0]) and "Planejador acabou de sair" in sistema(p[0]), sistema(p[0])[-600:]; assert not any((n.get("text") or "").startswith("Planejador · Automático") for n in a.tela()); a.foto("3a-saiu-com-erro")
 
 # Pesquisa: várias buscas, leitura do conteúdo e relatório na conversa, sem lista de links.
 a.tocar("Nova conversa"); time.sleep(2); antes = perguntar("pesquise sobre pedidos para video"); p = esperar(2, antes, 90); assert len(s.buscas) >= 3, s.buscas
