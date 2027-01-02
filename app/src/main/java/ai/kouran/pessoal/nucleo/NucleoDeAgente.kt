@@ -76,15 +76,16 @@ fun NucleoDeAgente(forma: Forma, estado: Estado, modifier: Modifier = Modifier, 
     LaunchedEffect(vivo, parado) {
         vivo.animacao.mudar(agora); vivo.animacao.passo(.03f); quadro.longValue++
         if (parado) return@LaunchedEffect
-        var antes = 0L
+        var antes = 0L; var ritmo = 16L
         while (true) {
             withInfiniteAnimationFrameNanos { t ->
                 vivo.animacao.mudar(agora); vivo.animacao.agito = forma.energia
-                if (antes != 0L) Vidro.medir((t - antes) / 1e6f)
+                if (antes != 0L) Vidro.medir(((t - antes) / 1e6f).let { if (it < ritmo * 1.5f) minOf(it, 16.7f) else it })
                 if (!Sinais.parado) { vivo.animacao.passo(if (antes == 0L) .016f else (t - antes) / 1e9f); quadro.longValue = t }
                 antes = t
             }
-            if (Sinais.lento) delay(2_500)
+            ritmo = Cadencia.intervalo(agora != Estado.REPOUSO || vivo.animacao.gesto != null, lado in 1..260)
+            delay(if (Sinais.lento) 2_500 else Cadencia.folga(ritmo))
         }
     }
     val lapis = remember { Lapis() }

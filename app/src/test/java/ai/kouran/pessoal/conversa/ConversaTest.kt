@@ -117,6 +117,15 @@ class ConversaTest {
         m.usarCredito(conta, true); assertEquals("openai/gpt-9", m.fila(Pedido.CONVERSA).first().second.id)
     }
 
+    @Test fun pagoEscolhidoNaMaoRespondeMasNuncaEntraSozinho() = runBlocking {
+        catalogo = """{"data":[{"id":"rapido"},{"id":"caro","pricing":{"prompt":"0.00002"}}]}"""; respostas["rapido"] = { fala("ok") }; respostas["caro"] = { fala("oi do pago") }
+        val m = Modelos(Memoria(), cliente); val conta = m.ligar(servico(), "segredo")
+        m.fixar(conta, conta.modelos.first { it.id == "caro" }); assertEquals("oi do pago", m.responder(oi, Pedido.CONVERSA, trocou = {}) {}.texto)
+        m.fixar(null, null); assertEquals("o automático não gasta dinheiro do dono", listOf("rapido"), m.fila(Pedido.CONVERSA).map { it.second.id })
+        m.varrer(passo = 0); assertEquals("prova nenhuma gasta dinheiro do dono", 1, pedidos.count { it == "caro" })
+        m.usarCredito(conta, true); assertTrue("caro" in m.fila(Pedido.CONVERSA).map { it.second.id })
+    }
+
     @Test fun testeEntendeQuemSoPensouEQuemNaoAceitaOLimite() = runBlocking {
         respostas["pensador"] = { MockResponse().setHeader("Content-Type", "text/event-stream").setBody("data: {\"choices\":[{\"delta\":{\"reasoning_content\":\"hmm\"},\"finish_reason\":\"length\"}]}\n\ndata: [DONE]\n\n") }
         assertEquals(Cliente.PENSOU, cliente.conversar(url, "k", "pensador", oi, 128))

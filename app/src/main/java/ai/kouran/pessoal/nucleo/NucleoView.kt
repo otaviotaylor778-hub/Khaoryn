@@ -129,11 +129,9 @@ class NucleoView(contexto: Context, private val compacto: Boolean) : TextureView
             if (!ligada) return
             // Só no Android emulado, que não tem placa gráfica. Em um celular de verdade o núcleo nunca descansa.
             if (Sinais.parado && antes != 0L) { ligada = false; return }
-            if (semPlaca) Choreographer.getInstance().postFrameCallbackDelayed(this, 2_500) else Choreographer.getInstance().postFrameCallback(this)
+            val ativo = animacao.estado != Estado.REPOUSO || animacao.gesto != null || !pedidos.isEmpty(); val ritmo = Cadencia.intervalo(ativo, compacto)
+            Choreographer.getInstance().postFrameCallbackDelayed(this, if (semPlaca) 2_500 else Cadencia.folga(ritmo))
             val passou = if (antes == 0L) 16_666_667L else agora - antes
-            // Em tela de 90 ou 120 Hz, o repouso desenha um quadro sim, um não. O olho não percebe e a bateria agradece.
-            val calmo = compacto || animacao.estado == Estado.REPOUSO && animacao.gesto == null
-            if (antes != 0L && calmo && passou < 11_500_000L) return
             antes = agora
             while (true) (pedidos.poll() ?: break)(animacao)
             animacao.agito = Sinais.agito
@@ -142,7 +140,7 @@ class NucleoView(contexto: Context, private val compacto: Boolean) : TextureView
             pintor?.pintar(animacao, l, a, compacto)
             GLES30.glFlush()
             if (!E.eglSwapBuffers(monitor, tela)) { ligada = false; return }
-            if (nitidez.medir(passou, System.nanoTime() - inicio)) ajustar()
+            if (nitidez.medir(if (passou < ritmo * 1_500_000L) minOf(passou, 16_666_667L) else passou, System.nanoTime() - inicio)) ajustar()
             ultimaMedicao = nitidez.resumo()
         }
 

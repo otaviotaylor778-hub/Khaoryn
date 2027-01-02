@@ -6,6 +6,7 @@ import ai.kouran.pessoal.conversa.Escolha
 import ai.kouran.pessoal.conversa.Modelo
 import ai.kouran.pessoal.conversa.Ritmo
 import ai.kouran.pessoal.conversa.Situacao
+import ai.kouran.pessoal.conversa.custo
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -58,7 +59,7 @@ fun EscolherRitmo(app: Kouran) = Column(verticalArrangement = Arrangement.spaced
 /** Como um modelo está agora, em palavras. */
 fun comoEsta(app: Kouran, conta: Conta, m: Modelo): String {
     val falta = app.modelos.descansa(conta, m)
-    return (if (falta > 0) "Volta em " + (if (falta < 90_000) "${falta / 1_000 + 1} s" else if (falta < 5_400_000) "${falta / 60_000 + 1} min" else "${falta / 3_600_000 + 1} h") else if (m.situacao == Situacao.FUNCIONA) "Pronto" else m.situacao.nome) + if (m.credito) ", usa crédito grátis" else ""
+    return (if (falta > 0) "Volta em " + (if (falta < 90_000) "${falta / 1_000 + 1} s" else if (falta < 5_400_000) "${falta / 60_000 + 1} min" else "${falta / 3_600_000 + 1} h") else if (m.situacao == Situacao.FUNCIONA) "Pronto" else m.situacao.nome) + m.custo(conta)
 }
 
 /** Sobe por cima da conversa: ritmo e modelo, sem sair dela. */
@@ -66,21 +67,21 @@ fun comoEsta(app: Kouran, conta: Conta, m: Modelo): String {
 @Composable
 fun EscolherModelo(app: Kouran, verTudo: () -> Unit, fechar: () -> Unit) {
     val contas by app.modelos.contas.collectAsState(); val fixado by app.modelos.fixado.collectAsState(); val locais by app.locais.andamento.collectAsState()
-    val busca = rememberTextFieldState()
+    val busca = rememberTextFieldState(); var pagos by remember { mutableStateOf(false) }
     ModalBottomSheet(fechar, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = Cores.cartao, contentColor = Cores.branco) {
         Column(Modifier.fillMaxWidth().heightIn(max = 620.dp).padding(horizontal = 18.dp), Arrangement.spacedBy(12.dp)) {
             Text("Modelo e ritmo", Modifier.semantics { heading() }, Cores.branco, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
             EscolherRitmo(app)
             OutlinedTextField(busca, Modifier.fillMaxWidth(), label = { Text("Buscar modelo") }, lineLimits = TextFieldLineLimits.SingleLine)
             val procurado = busca.text.toString().trim()
-            val prontos = contas.flatMap { c -> c.modelos.filter { it.situacao.serve && (procurado.isEmpty() || it.id.contains(procurado, true) || c.nome.contains(procurado, true)) }.map { c to it } }
+            val prontos = contas.flatMap { c -> c.modelos.filter { (it.situacao.serve || pagos && it.situacao == Situacao.PAGO) && (procurado.isEmpty() || it.id.contains(procurado, true) || c.nome.contains(procurado, true)) }.map { c to it } }
                 .sortedWith(compareBy<Pair<Conta, Modelo>> { it.second.situacao.ordem }.thenByDescending { Escolha.qualidade(it.second.id) })
             LazyColumn(Modifier.weight(1f, false), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (procurado.isEmpty()) item { Opcao("Automático", "O melhor para cada pedido, medido por provas", fixado.isEmpty()) { app.modelos.fixar(null, null); fechar() } }
                 items(prontos, key = { it.first.servico + "\n" + it.second.id }) { (c, m) -> Opcao(m.nome, c.nome + " · " + comoEsta(app, c, m), fixado == c.servico + "\n" + m.id) { app.modelos.fixar(c, m); fechar() } }
                 if (prontos.isEmpty()) item { Text(if (locais.values.any { it.pronto }) "Só os modelos do celular por enquanto." else "Nenhum modelo assim.", color = Cores.suave, fontSize = 15.sp) }
             }
-            Row(Modifier.fillMaxWidth().padding(bottom = 18.dp), verticalAlignment = Alignment.CenterVertically) { Text("${prontos.size} de graça", Modifier.weight(1f), Cores.suave, fontSize = 13.sp); TextButton({ fechar(); verTudo() }) { Text("Chaves e todos os modelos", color = Cores.lavanda) } }
+            Row(Modifier.fillMaxWidth().padding(bottom = 18.dp), verticalAlignment = Alignment.CenterVertically) { val cobram = contas.sumOf { c -> c.modelos.count { it.situacao == Situacao.PAGO } }; Column(Modifier.weight(1f)) { Text("${prontos.count { it.second.situacao != Situacao.PAGO }} de graça", color = Cores.suave, fontSize = 13.sp); if (cobram > 0) Text(if (pagos) "Esconder os pagos" else "Mostrar os $cobram pagos", Modifier.clickable(role = Role.Button) { pagos = !pagos }, Cores.lavanda, fontSize = 13.sp) }; TextButton({ fechar(); verTudo() }) { Text("Chaves e todos os modelos", color = Cores.lavanda) } }
         }
     }
 }

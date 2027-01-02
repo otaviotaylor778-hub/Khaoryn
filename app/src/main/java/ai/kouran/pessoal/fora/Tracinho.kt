@@ -65,8 +65,8 @@ class Tracinho(c: Context, private val janelas: WindowManager, private val g: Gu
         val corre = (sin(t * .9f) + 1) / 2
         tinta.alpha = 235; tinta.shader = LinearGradient(0f, y, 0f, height - y, intArrayOf(Cores.roxo.toArgb(), Cores.lavanda.toArgb(), Cores.violeta.toArgb()), floatArrayOf(0f, .15f + .7f * corre, 1f), Shader.TileMode.CLAMP)
         tela.drawRoundRect(x, y, x + largo, height - y, largo / 2, largo / 2, tinta)
-        // Dez quadros por segundo bastam para ele parecer vivo, e a bateria nem sente.
-        if (visibility == VISIBLE && !ai.kouran.pessoal.nucleo.Sinais.parado) postInvalidateDelayed(if (puxado > 0) 16 else 100)
+        // Seis quadros por segundo bastam para ele parecer vivo, e a bateria nem sente.
+        if (visibility == VISIBLE && !ai.kouran.pessoal.nucleo.Sinais.parado) postInvalidateDelayed(if (puxado > 0) 16 else 160)
     }
 
     fun entrar() = try { janelas.addView(this, onde); true } catch (_: WindowManager.BadTokenException) { false }

@@ -44,7 +44,6 @@ class Servico(val id: String, val nome: String, val endereco: String, private va
         /** Serviços que o app conhece mas cuja chave não dá para reconhecer, ou que não são grátis. */
         val OUTROS = listOf(
             Servico("huggingface", "Hugging Face", "https://router.huggingface.co/v1", Regex("hf_\\w{20,}"), "huggingface.co/settings/tokens") { it.gratis == true },
-            Servico("github", "GitHub Models", "https://models.github.ai/inference", Regex("(github_pat_|ghp_)\\w{20,}"), "github.com/settings/tokens") { it.gratis != false },
             Servico("sambanova", "SambaNova", "https://api.sambanova.ai/v1", Regex("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"), "cloud.sambanova.ai/apis") { it.gratis != false },
             Servico("openai", "OpenAI", "https://api.openai.com/v1", Regex("sk-(proj|svcacct)-[\\w-]{20,}"), "platform.openai.com/api-keys") { it.gratis == true },
             Servico("xai", "xAI", "https://api.x.ai/v1", Regex("xai-\\w{20,}"), "console.x.ai") { it.gratis == true },
@@ -77,6 +76,9 @@ enum class Situacao(val nome: String) { FUNCIONA("Funciona"), NAO_TESTADO("Pront
 data class Modelo(val id: String, val situacao: Situacao, val ms: Int = 0, val contexto: Int = 0, val ve: Boolean = false, val credito: Boolean = false) {
     val nome get() = id.removePrefix("models/").substringAfterLast('/')
 }
+
+/** O que o dono lê sobre quem paga a conta deste modelo. */
+fun Modelo.custo(conta: Conta) = if (!credito) "" else if (conta.servico == "pollinations") ", usa crédito grátis" else ", gasta o seu crédito"
 
 data class Conta(val servico: String, val nome: String, val endereco: String, val chave: String, val modelos: List<Modelo>, val usaCredito: Boolean = false)
 
@@ -210,7 +212,8 @@ class Modelos(private val cofre: Guarda, private val cliente: Cliente, private v
     /** Quem acabou de responder funciona, não importa o que o teste disse. */
     private fun respondeu(conta: Conta, modelo: Modelo, ms: Int) {
         val k = conta.servico + "\n" + modelo.id; recusas.remove(k); pausas.remove(k)
-        if (modelo.situacao != Situacao.FUNCIONA) trocarModelos(conta.servico) { l -> l.map { if (it.id == modelo.id) it.copy(situacao = Situacao.FUNCIONA, ms = if (ms > 0) ms else it.ms) else it } }
+        // Um pago que respondeu está gastando o crédito do dono: fica marcado, e o automático não o usa sem ele mandar.
+        if (modelo.situacao != Situacao.FUNCIONA) trocarModelos(conta.servico) { l -> l.map { if (it.id == modelo.id) it.copy(situacao = Situacao.FUNCIONA, credito = it.credito || it.situacao == Situacao.PAGO, ms = if (ms > 0) ms else it.ms) else it } }
     }
 
     /** false quando o cofre existe e não abriu. As chaves não são apagadas por isso. */
@@ -310,10 +313,10 @@ class Modelos(private val cofre: Guarda, private val cliente: Cliente, private v
 
     fun anotar(conta: Conta, modelo: Modelo, motivo: Motivo, espera: Long = 0) {
         // Crédito que acabou volta depois. O modelo descansa, mas continua na lista.
-        if (modelo.credito && motivo == Motivo.SEM_SALDO) { conta.modelos.filter { it.credito }.forEach { pausas[conta.servico + "\n" + it.id] = relogio() + 3 * 3_600_000 }; return }
+        if (modelo.credito && motivo == Motivo.SEM_SALDO && conta.servico == "pollinations") { conta.modelos.filter { it.credito }.forEach { pausas[conta.servico + "\n" + it.id] = relogio() + 3 * 3_600_000 }; return }
         val nova = Escolha.situacao(motivo)
         if (nova == Situacao.PAGO || nova == Situacao.DESLIGADO) {
-            guardar(guardadas.value.map { c -> if (c.servico != conta.servico) c else c.copy(modelos = c.modelos.map { if (it.id == modelo.id) it.copy(situacao = nova) else it }) })
+            guardar(guardadas.value.map { c -> if (c.servico != conta.servico) c else c.copy(modelos = c.modelos.map { if (it.id == modelo.id) it.copy(situacao = nova, credito = it.credito && conta.servico == "pollinations") else it }) })
         } else {
             // Cada recusa seguida dobra o descanso. Quando o serviço diz a hora de voltar, vale a dele.
             val k = conta.servico + "\n" + modelo.id; val vezes = (recusas[k] ?: 0) + 1; recusas[k] = vezes
@@ -358,7 +361,7 @@ class Modelos(private val cofre: Guarda, private val cliente: Cliente, private v
     /** Serviços ligados nesta sessão. Um informado pelo dono pode não estar na lista dos conhecidos. */
     private val ligados = ConcurrentHashMap<String, Servico>()
     private fun servicoDe(c: Conta) = ligados[c.servico] ?: Servico.de(c.servico) ?: Servico.pela(c.chave)?.takeIf { it.id == c.servico } ?: Servico.informado(c.endereco, true)
-    private fun examinaveis(c: Conta) = c.modelos.filter { it.situacao != Situacao.PAGO && it.situacao != Situacao.OUTRO && (!it.credito || c.usaCredito) }
+    private fun examinaveis(c: Conta) = c.modelos.filter { it.situacao != Situacao.PAGO && it.situacao != Situacao.OUTRO && (!it.credito || c.usaCredito && c.servico == "pollinations") }
     private fun vencida(c: Conta, m: Modelo, antes: Long) = boletins.value[chaveDe(c, m)].let { f -> f == null || f.quando < antes || f.notas.size < Funcao.entries.size }
     /** Quantos modelos ainda não têm prova em dia, e de quantos. */
     fun progresso(): Pair<Int, Int> { val antes = relogio() - SEMANA; val l = guardadas.value.flatMap { c -> examinaveis(c).map { c to it } }; return l.count { (c, m) -> !vencida(c, m, antes) } to l.size }
@@ -384,15 +387,16 @@ class Modelos(private val cofre: Guarda, private val cliente: Cliente, private v
      * Examina quem está sem prova ou com prova velha, do mais promissor para o menos. Cada serviço anda no seu passo, com um
      * teto por dia. Enquanto o dono conversa, espera. Pode ser cancelada a qualquer hora: o que já foi medido fica.
      */
-    suspend fun varrer(tudo: Boolean = false, ocupado: () -> Boolean = { false }, passo: Long = 1_200, andamento: (Int, Int, String) -> Unit = { _, _, _ -> }) {
+    suspend fun varrer(tudo: Boolean = false, ocupado: () -> Boolean = { false }, passo: Long = 1_200, maximo: Int = Int.MAX_VALUE, andamento: (Int, Int, String) -> Unit = { _, _, _ -> }) {
         val hoje = relogio() / DIA; gastos.keys.filter { !it.endsWith("|$hoje") }.forEach { gastos.remove(it) }
         for (c in guardadas.value) servicoDe(c)?.let { renovarCatalogo(c, it) }
         val antes = if (tudo) relogio() else relogio() - SEMANA
         val alvos = guardadas.value.associateWith { c -> examinaveis(c).filter { vencida(c, it, antes) }.sortedWith(compareBy<Modelo> { it.situacao.ordem }.thenByDescending { Escolha.qualidade(it.id) }) }
-        val total = alvos.values.sumOf { it.size }; val feitos = java.util.concurrent.atomic.AtomicInteger(); andamento(0, total, "")
+        val cada = if (maximo == Int.MAX_VALUE) maximo else maxOf(1, maximo / maxOf(1, alvos.count { it.value.isNotEmpty() }))
+        val total = alvos.values.sumOf { minOf(it.size, cada) }; val feitos = java.util.concurrent.atomic.AtomicInteger(); andamento(0, total, "")
         try { coroutineScope { for ((conta, lista) in alvos) launch {
             val teto = servicoDe(conta)?.provasPorDia ?: 60; val conta1 = conta.servico + "|$hoje"; var negados = 0
-            for (m in lista) {
+            for (m in lista.take(cada)) {
                 if (negados >= 3) break
                 if (synchronized(this@Modelos) { gastos[conta1] ?: 0 } + Funcao.entries.size > teto) break
                 andamento(feitos.get(), total, m.nome)

@@ -119,17 +119,20 @@ class Escuta : Service() {
         agora.value = Ouvindo.NOME; recomecar = false; antes = null; depois = null
         /** Começa a ouvir o pedido. O que foi dito enquanto ele se aprontava também vale. */
         fun pedir(espera: Int) { val d = Detector(pausa = 1_500, espera = espera); partes.forEach { d.ouvir(Sinal.db(Sinal.rms(it)), 20) }; detector = if (d.vez == Detector.Vez.NINGUEM) Detector(pausa = 1_500, espera = espera).also { partes.clear() } else d }
-        Microfone.ouvir { p ->
+        // Calmo é ninguém falando nem esperando resposta. No primeiro som, volta a ler na hora.
+        var quieto = 0
+        Microfone.ouvir(calmo = { quieto > 100 }) { p ->
             // Outro app pode calar o microfone sem avisar, e ele às vezes não volta sozinho: depois de um tempo de silêncio perfeito, abre de novo.
             if (p.all { it == 0.toShort() }) { if (++mudos > 50 * 6) return@ouvir false } else mudos = 0
             val db = Sinal.db(Sinal.rms(p))
             // Em silêncio, só o volume é olhado. E quem está parado não precisa acordar a tela 50 vezes por segundo.
             val sons = portao.passar(p, db)
+            if (sons.isEmpty() && suspeita == null && detector == null && !conferindo) quieto++ else quieto = 0
             val janelaOuFala = NucleoFlutuante.emCena || app.cerebro.tela.value.ocupado || app.voz.falante.falando.value != 0L
             var daVez = 0L; var foiNome: Int? = null; var foiChega: Int? = null
             for (x in sons) { nome.ouvir(x)?.let { foiNome = it; forte = nome.perto > 1.10f }; if (janelaOuFala) chega?.ouvir(x)?.let { foiChega = it }; if (foiNome == null) for ((id, r) in agentes) r.ouvir(x)?.let { foiNome = it; forte = false; daVez = id } }
             partes += p
-            if (sons.isEmpty() && suspeita == null && detector == null && agora.value == Ouvindo.NOME && !conferindo && abrirOuvido == 0 && conversarAte == 0L && !recomecar && ++volta % 25 != 0) { while (partes.size > 150) partes.removeFirst(); return@ouvir true }
+            if (sons.isEmpty() && suspeita == null && detector == null && agora.value == Ouvindo.NOME && !conferindo && abrirOuvido == 0 && conversarAte == 0L && !recomecar && ++volta % 50 != 0) { while (partes.size > 150) partes.removeFirst(); return@ouvir true }
             withContext(Dispatchers.Main.immediate) {
                 if (ocupado() || dormindo() || recomecar || !app.guardado.escuta || suspeita == null && !conferindo && agora.value == Ouvindo.NOME && naTela != NucleoFlutuante.agentes.value.map { it.id }) return@withContext false
                 while (partes.size > 50 * 60) partes.removeFirst()

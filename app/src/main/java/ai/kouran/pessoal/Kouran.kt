@@ -80,7 +80,8 @@ class Kouran : Application() {
         kotlinx.coroutines.withTimeoutOrNull(120_000) { cerebro.tela.first { !it.ocupado } } ?: return@launch
         cerebro.enviar(r.fazer + if (r.gatilho == Gatilho.MENSAGEM && quem.isNotEmpty()) " (acabou de chegar mensagem de $quem)" else ""); if (guardado.leitura != ai.kouran.pessoal.voz.Leitura.NUNCA && r.gatilho != Gatilho.BOTAO) voz.acompanhar()
     } }
-    private val tomadas = object : android.content.BroadcastReceiver() { override fun onReceive(c: android.content.Context, i: android.content.Intent) { if (isInitialStickyBroadcast) return
+    private fun verEconomia() { ai.kouran.pessoal.nucleo.Cadencia.poupando = getSystemService(android.os.PowerManager::class.java).isPowerSaveMode }
+    private val tomadas = object : android.content.BroadcastReceiver() { override fun onReceive(c: android.content.Context, i: android.content.Intent) { if (i.action == android.os.PowerManager.ACTION_POWER_SAVE_MODE_CHANGED) { verEconomia(); return }; if (isInitialStickyBroadcast) return
         when (i.action) { android.content.Intent.ACTION_POWER_CONNECTED -> aconteceu(Gatilho.CARREGADOR); android.content.Intent.ACTION_POWER_DISCONNECTED -> aconteceu(Gatilho.SEM_CARREGADOR); android.content.Intent.ACTION_BATTERY_LOW -> aconteceu(Gatilho.BATERIA); android.content.Intent.ACTION_HEADSET_PLUG -> if (i.getIntExtra("state", 0) == 1) aconteceu(Gatilho.FONE) } } }
 
     /** Ele respondeu com a janela fechada: chega como mensagem de um contato, e dá para responder dali. */
@@ -100,8 +101,8 @@ class Kouran : Application() {
         Sinais.parado = guardado.nucleoParado || guardado.quieto
         modelos.dica = { nomesDoDono().take(40).joinToString(", ").let { "Khaoryn, WhatsApp, Hamster".takeIf { _ -> it.isEmpty() } ?: "Khaoryn, WhatsApp, $it" } + ". Manda oi pra ele no zap. Abre o YouTube. Aumenta o volume." }
         guardado.vestir()
-        registerReceiver(tomadas, android.content.IntentFilter().apply { addAction(android.content.Intent.ACTION_POWER_CONNECTED); addAction(android.content.Intent.ACTION_POWER_DISCONNECTED); addAction(android.content.Intent.ACTION_BATTERY_LOW); addAction(android.content.Intent.ACTION_HEADSET_PLUG) }, RECEIVER_NOT_EXPORTED)
-        vigiarRespostas()
+        registerReceiver(tomadas, android.content.IntentFilter().apply { addAction(android.content.Intent.ACTION_POWER_CONNECTED); addAction(android.content.Intent.ACTION_POWER_DISCONNECTED); addAction(android.content.Intent.ACTION_BATTERY_LOW); addAction(android.content.Intent.ACTION_HEADSET_PLUG); addAction(android.os.PowerManager.ACTION_POWER_SAVE_MODE_CHANGED) }, RECEIVER_NOT_EXPORTED)
+        verEconomia(); vigiarRespostas()
         ai.kouran.pessoal.acao.Varredura.agendar(this)
         guardado.registrarAbertura(BuildConfig.VERSION_CODE, BuildConfig.VERSION_NAME)
     }

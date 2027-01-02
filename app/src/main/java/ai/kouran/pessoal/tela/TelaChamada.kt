@@ -86,7 +86,7 @@ fun TelaChamada(estado: EstadoDaChamada, frase: String, modelo: String, chamada:
     LaunchedEffect(Unit) {
         while (true) {
             withInfiniteAnimationFrameNanos { relogio.floatValue = (it / 1_000_000 % 3_600_000) / 1_000f; som.floatValue += (maxOf(Sinais.volume, Sinais.fala) - som.floatValue) * .25f }
-            if (Sinais.lento) delay(2_500)
+            delay(if (Sinais.lento) 2_500 else ai.kouran.pessoal.nucleo.Cadencia.folga(16))
         }
     }
     Box(Modifier.fillMaxSize()) {

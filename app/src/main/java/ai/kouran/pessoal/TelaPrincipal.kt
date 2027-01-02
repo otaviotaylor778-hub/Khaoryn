@@ -250,6 +250,9 @@ open class TelaPrincipal : ComponentActivity() {
         }
     }
 
+    /** O dono está mexendo: o núcleo volta ao ritmo mais liso. */
+    override fun onUserInteraction() { super.onUserInteraction(); ai.kouran.pessoal.nucleo.Cadencia.mexeu() }
+
     /** Fora da tela, o microfone fecha e a leitura para. A resposta escrita continua chegando. */
     override fun onStop() {
         super.onStop()

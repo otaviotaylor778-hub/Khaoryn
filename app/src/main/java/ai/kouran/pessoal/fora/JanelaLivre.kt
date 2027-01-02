@@ -65,6 +65,7 @@ import androidx.compose.ui.unit.sp
 import ai.kouran.pessoal.Destino
 import ai.kouran.pessoal.Kouran
 import ai.kouran.pessoal.conversa.Escolha
+import ai.kouran.pessoal.conversa.custo
 import ai.kouran.pessoal.conversa.Papel
 import ai.kouran.pessoal.nucleo.Sinais
 import ai.kouran.pessoal.tela.ALVO_ESCRITA
@@ -165,7 +166,7 @@ fun JanelaLivre(app: Kouran, acoes: AcoesDaJanela) = TemaKouran { CompositionLoc
                     val fixado by app.modelos.fixado.collectAsState(); val contas by app.modelos.contas.collectAsState()
                     EscolherRitmo(app)
                     Item(Icones.brilho, "Automático", "O melhor grátis para cada pedido", fixado.isEmpty()) { app.modelos.fixar(null, null) }
-                    for (c in contas) for (m in c.modelos.filter { it.situacao.serve }.sortedWith(compareBy<ai.kouran.pessoal.conversa.Modelo> { it.situacao.ordem }.thenByDescending { Escolha.qualidade(it.id) }).take(60)) Item(Icones.modelo, m.nome, c.nome + if (m.credito) ", usa crédito grátis" else "", fixado == c.servico + "\n" + m.id) { app.modelos.fixar(c, m) }
+                    for (c in contas) for (m in c.modelos.filter { it.situacao.serve }.sortedWith(compareBy<ai.kouran.pessoal.conversa.Modelo> { it.situacao.ordem }.thenByDescending { Escolha.qualidade(it.id) }).take(60)) Item(Icones.modelo, m.nome, c.nome + m.custo(c), fixado == c.servico + "\n" + m.id) { app.modelos.fixar(c, m) }
                     Item(Icones.mais, "Adicionar chave e ver todos", "", false) { acoes.abrirTela(Destino.MODELOS) }
                 }
                 Aba.AGENTES -> Lista {

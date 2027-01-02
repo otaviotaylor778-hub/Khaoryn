@@ -29,6 +29,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import ai.kouran.pessoal.nucleo.Area
+import ai.kouran.pessoal.nucleo.Cadencia
 import ai.kouran.pessoal.nucleo.Estado
 import ai.kouran.pessoal.nucleo.Gesto
 import ai.kouran.pessoal.Kouran
@@ -145,7 +146,7 @@ fun Companheiro(estado: Estado, naConversa: Boolean, lendoAntigas: Boolean, agit
                     if (Sinais.lento) voo.saltar(dx, dy, de) else voo.passo(dt, dx, dy, de, if (mao.segurando) 5f else if (alvo != null) 1.25f else 1f)
                     x.floatValue = voo.x; y.floatValue = voo.y; e.floatValue = voo.escala; tomba.floatValue = voo.tomba; tempo.floatValue = total
                 }
-                if (Sinais.lento) delay(1_500)
+                if (Sinais.lento) delay(1_500) else Cadencia.descansar(estadoDeAgora != Estado.REPOUSO || mao.segurando || chamaDeAgora != null || total < 4f)
             }
         }
     }

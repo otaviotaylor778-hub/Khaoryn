@@ -22,7 +22,7 @@ object Microfone {
 
     /** {@code aoOuvir} devolve falso para parar. Cancelar a corrotina também fecha o microfone. */
     @SuppressLint("MissingPermission")
-    suspend fun ouvir(chamada: Boolean = false, aoOuvir: suspend (ShortArray) -> Boolean) = withContext(Dispatchers.IO) {
+    suspend fun ouvir(chamada: Boolean = false, calmo: () -> Boolean = { false }, aoOuvir: suspend (ShortArray) -> Boolean) = withContext(Dispatchers.IO) {
         if (BuildConfig.SERVIDOR_DE_PROVA.isNotEmpty()) return@withContext deMentira(chamada, aoOuvir)
         var erro = "O microfone não abriu."
         // Na chamada, a fonte de ligação vem primeiro porque o Android tira dela o som do alto-falante.
@@ -35,11 +35,17 @@ object Microfone {
                 if (chamada && AcousticEchoCanceler.isAvailable()) eco = AcousticEchoCanceler.create(m.audioSessionId)?.also { it.enabled = true }
                 m.startRecording()
                 if (m.recordingState != AudioRecord.RECORDSTATE_RECORDING) { erro = "Outro app está usando o microfone."; continue }
-                val pedaco = ShortArray(PEDACO)
+                val pedaco = ShortArray(PEDACO); val bloco = ShortArray(PEDACO * 6)
                 var mudos = 0
                 var vivo = false
                 while (true) {
                     coroutineContext.ensureActive()
+                    // Em silêncio, o celular acorda 8 vezes por segundo em vez de 50: o som é o mesmo, só chega em pedaços maiores.
+                    if (vivo && calmo()) {
+                        var tem = 0; while (tem < bloco.size) { val n = m.read(bloco, tem, bloco.size - tem); if (n <= 0) throw SemSom("O microfone parou de funcionar."); tem += n }
+                        for (i in 0 until 6) if (!aoOuvir(bloco.copyOfRange(i * PEDACO, (i + 1) * PEDACO))) return@withContext
+                        continue
+                    }
                     var tem = 0
                     while (tem < PEDACO) { val n = m.read(pedaco, tem, PEDACO - tem); if (n <= 0) throw SemSom("O microfone parou de funcionar."); tem += n }
                     if (!vivo) if (pedaco.all { it == 0.toShort() }) mudos++ else vivo = true
