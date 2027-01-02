@@ -140,7 +140,7 @@ class NucleoFlutuante : Service() {
             // Uma pergunta ao dono precisa dos botões, e eles ficam na janela.
             if (t.pergunta != null) { abrir(voz = true, opcoes = false); return@collect }
             if (porVoz) balao.dizer(when { r.isNotEmpty() -> r; o == Ouvindo.PEDIDO -> "Pode falar, estou ouvindo."; o == Ouvindo.ENTENDENDO && !t.ocupado -> "Entendendo…"
-                t.ocupado -> t.escrevendo?.takeIf { it.isNotBlank() } ?: t.etapa.ifEmpty { "Pensando…" }; o == Ouvindo.CONVERSANDO || app.voz.falante.falando.value != 0L -> t.aviso?.texto ?: t.mensagens.lastOrNull()?.takeIf { it.papel == "assistant" }?.texto.orEmpty(); else -> t.aviso?.texto.orEmpty() }, ondeBolha)
+                t.ocupado -> t.escrevendo?.takeIf { it.isNotBlank() } ?: t.etapa.ifEmpty { "Pensando…" }; o == Ouvindo.CONVERSANDO || app.voz.falante.falando.value != 0L -> t.aviso?.texto ?: t.mensagens.lastOrNull()?.takeIf { it.papel == "assistant" && System.currentTimeMillis() - it.quando < 40_000 }?.texto.orEmpty(); else -> t.aviso?.texto.orEmpty() }, ondeBolha)
         } }
     }
 

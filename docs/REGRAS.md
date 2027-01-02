@@ -47,3 +47,5 @@ Aprovadas pelo dono em 31/12/2026, junto com o plano de 14 etapas.
 40. **Funções e botões são do dono** (`acao/Regras.kt`): gatilho mais um pedido em palavras, feito como se ele tivesse dito, com as mesmas confirmações. O Khaoryn só propõe uma por conta própria perguntando antes.
 41. **Agente em janela própria** (`fora/PopupDeAgente.kt`) só a pedido do dono e só com o Khaoryn ativo. Ele atende pelo próprio nome depois que o dono ensina a voz; a fala perto do celular não vai para a internet só porque um agente está na tela.
 42. **Estado do modelo é verdadeiro:** limite por minuto, serviço cheio e raciocínio longo não são "não funciona". Pago aparece como pago. Ritmo Rápido, Médio e Longo vale para a conversa toda.
+43. **Bateria: cortar desperdício, nunca função.** O núcleo anda a 60 quadros quando está em uso e a 30 ou 40 parado (`nucleo/Cadencia.kt`), o microfone lê em blocos no silêncio, e as provas dos modelos ficam para a tomada, salvo chave nova ou pedido do dono.
+44. **Modelo pago responde quando o dono escolhe** e tem crédito nele. Automático, conselho e provas nunca gastam o dinheiro dele sem a chave ligada.
