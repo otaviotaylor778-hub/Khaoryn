@@ -99,6 +99,7 @@ a.abrir_ate("Abrir menu", "Nova conversa"); a.tocar("Nova conversa"); time.sleep
 # O aviso de atividade pode sumir, e o núcleo continua.
 a.adb("shell", "pm", "grant", a.APP, "android.permission.POST_NOTIFICATIONS", ok=False); a.adb("shell", "appops", "set", a.APP, "SYSTEM_ALERT_WINDOW", "allow")
 a.abrir_ate("Abrir menu", "Configurações"); a.abrir_ate("Configurações", "Guardar nome"); a.achar("Fora do app"); a.abrir_ate("Fora do app", "Núcleo flutuante"); a.tocar_chave("Núcleo flutuante"); time.sleep(4)
+for _ in range(5): a.adb("shell", "input", "swipe", "40", "1500", "40", "900", "300")  # a tela cresceu: chega perto antes de procurar
 a.achar("Esconder de vez"); a.foto("13-esconder"); a.tocar("Esconder de vez"); time.sleep(4); a.foto("14-ajuste-do-android")
 chave = next((n for n in a.tela() if n.get("checkable") == "true"), None); assert chave is not None, "o ajuste do Android deveria ter uma chave"
 x1, y1, x2, y2 = map(int, re.findall(r"\d+", chave.get("bounds"))); a.adb("shell", "input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2)); time.sleep(3); a.adb("shell", "input", "keyevent", "4"); time.sleep(3)
