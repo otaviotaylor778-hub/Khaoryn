@@ -42,10 +42,12 @@ assert [m["role"] for m in pedidos[-1]["messages"]] == ["system", "user", "assis
 
 modo["falha"] = None; a.adb("shell", "input", "keyevent", "111"); a.adb("shell", "pm", "grant", a.APP, "android.permission.RECORD_AUDIO")
 # Modelo e ritmo sem sair da conversa: o alto mostra quem responde, e a escolha vale na próxima mensagem.
-def no_alto(): return next(n.get("text") for n in a.tela() if (n.get("text") or "").startswith(("Automático ·", "reserva-8b")))
-a.tocar(no_alto()); a.achar("Modelo e ritmo", espera=10, rolar=False); a.foto("d-modelo-e-ritmo"); a.tocar("Ritmo Longo"); a.achar("2 de graça", rolar=False); assert not a.tem("caro"); a.tocar("reserva-8b"); time.sleep(2)
-perguntar("me conte sobre o mar"); time.sleep(9); assert pedidos[-1]["model"] == "reserva-8b" and "Ritmo longo" in pedidos[-1]["messages"][0]["content"], (pedidos[-1]["model"], pedidos[-1]["messages"][0]["content"][-600:])
-a.adb("shell", "input", "keyevent", "111"); a.tocar("reserva-8b"); a.achar("Modelo e ritmo", espera=10, rolar=False); a.tocar("Ritmo Médio"); a.tocar("O melhor para cada pedido, medido por provas"); time.sleep(2); a.foto("e-automatico")
+# O modelo que disse estar sem saldo saiu da lista: fica o outro.
+OUTRO = next(m for m in ("melhor-70b", "reserva-8b") if m != modo["alvo"])
+def no_alto(): return next(n.get("text") for n in a.tela() if (n.get("text") or "").startswith(("Automático ·", OUTRO)))
+a.tocar(no_alto()); a.achar("Modelo e ritmo", espera=10, rolar=False); a.foto("d-modelo-e-ritmo"); a.tocar("Ritmo Longo"); a.achar("1 de graça", rolar=False); assert not a.tem("caro"); a.tocar(OUTRO); time.sleep(2)
+perguntar("me conte sobre o mar"); time.sleep(9); assert pedidos[-1]["model"] == OUTRO and "Ritmo longo" in pedidos[-1]["messages"][0]["content"], (pedidos[-1]["model"], pedidos[-1]["messages"][0]["content"][-600:])
+a.adb("shell", "input", "keyevent", "111"); a.tocar(OUTRO); a.achar("Modelo e ritmo", espera=10, rolar=False); a.tocar("Ritmo Médio"); a.tocar("O melhor para cada pedido, medido por provas"); time.sleep(2); a.foto("e-automatico")
 a.tocar("Perguntar por voz"); a.foto("g-ouvindo"); a.achar("pergunta falada", espera=20)
 assert vozes and vozes[0] > 30_000, f"a gravação deveria chegar ao serviço: {vozes}"
 time.sleep(6); a.foto("h-respondendo-em-voz"); time.sleep(6)

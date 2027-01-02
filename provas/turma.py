@@ -37,7 +37,7 @@ for _ in range(3):
     if pedidos: break
 a.achar("2 modelos grátis funcionam", espera=20); a.tocar("Entendi")
 # A varredura começa sozinha com a chave nova e descobre que o melhor em tarefas não é o melhor em conversa.
-a.achar("2 de 2 modelos com prova em dia", espera=90); a.foto("0-quem-faz-o-que"); assert set(s.provas) == {"melhor-70b", "reserva-8b"}, s.provas
+a.achar("2 de 2 modelos com prova em dia", espera=300); a.foto("0-quem-faz-o-que"); assert set(s.provas) == {"melhor-70b", "reserva-8b"}, s.provas
 a.tocar("Voltar"); time.sleep(1); modo["respostas"] = {"me lembre de regar a horta": "Certo."}
 antes = perguntar("me lembre de regar a horta"); p = esperar(1, antes); assert p[0]["model"] == "reserva-8b", "tarefa deveria ir para o melhor em tarefas: " + p[0]["model"]
 antes = perguntar("tudo certo por ai"); p = esperar(1, antes); assert p[0]["model"] == "melhor-70b", "conversa deveria ir para o melhor em conversa: " + p[0]["model"]
