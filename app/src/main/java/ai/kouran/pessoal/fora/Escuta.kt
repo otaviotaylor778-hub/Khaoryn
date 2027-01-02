@@ -190,7 +190,7 @@ class Escuta : Service() {
             if (forte) { com = 0; chamar(); abrirOuvido = 10_000 }
             return
         }
-        when (val vez = Atender.julgar(dito).let { if (it == Atender.Chama.TALVEZ) decidir(dito) else it }) {
+        when (val vez = (if (Atender.citou(dito) && Ajudantes.falouCom(NucleoFlutuante.agentes.value, Atender.pedido(dito)) != null) Atender.Chama.SIM else Atender.julgar(dito)).let { if (it == Atender.Chama.TALVEZ) decidir(dito) else it }) {
             Atender.Chama.SIM -> { com = 0; chamar(); val pedido = Atender.pedido(dito); emendas = 0
                 if (pedido.isEmpty()) { antes = null; abrirOuvido = 10_000 }
                 // A frase parou no meio, ou ele seguiu falando: espera o resto e entende tudo junto.

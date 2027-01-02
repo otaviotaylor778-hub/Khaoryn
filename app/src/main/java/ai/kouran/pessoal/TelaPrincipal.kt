@@ -233,7 +233,7 @@ open class TelaPrincipal : ComponentActivity() {
                 Destino.PERSONALIZAR -> TelaPersonalizar(app) { destino = Destino.AJUSTES }
                 Destino.VOZES -> TelaVozes(app.vozes, app.guardado, app.falante) { destino = Destino.AJUSTES }
                 Destino.GUARDA -> TelaGuarda(app, { protegerPrevia(it) }) { destino = Destino.AJUSTES }
-                Destino.ENSINAR -> TelaEnsinar(app.cerebro.ajudantes.value.firstOrNull { it.id == agenteDeFora }) { agenteDeFora = 0; if (app.guardado.escuta) Escuta.ligar(this@TelaPrincipal); destino = Destino.FORA }
+                Destino.ENSINAR -> TelaEnsinar(ajudantes.firstOrNull { it.id == agenteDeFora }) { agenteDeFora = 0; if (app.guardado.escuta) Escuta.ligar(this@TelaPrincipal); destino = Destino.FORA }
                 Destino.FORA -> TelaFora(app.guardado, { agenteDeFora = 0; destino = Destino.ENSINAR }) { destino = Destino.AJUSTES }
                 Destino.AJUSTES -> TelaAjustes(nome, { app.guardado.nome = it; nome = it }, modelo, app.guardado, app.voz.falante, { destino = Destino.INICIO }) { deAjustes = true; destino = it }
                 Destino.CHAMADA -> TelaChamada(chamada, frase, tela.mensagens.lastOrNull { it.papel == "assistant" }?.modelo.orEmpty(), app.chamada, { falar(true) }) { destino = Destino.INICIO }

@@ -65,4 +65,10 @@ class AtenderTest {
         for (s in listOf("Caio Rin, abre o YouTube", "Cau Rin, manda oi pra Ana", "Corin, que horas são")) assertTrue(s, Atender.citou(s) || Atender.citou(Atender.comNome(s)))
         for (n in listOf("o carro quebrou ontem de novo", "quarta eu vou sair cedo", "a Carolina chegou atrasada")) assertFalse(n, Atender.citou(Atender.comNome(n)))
     }
+
+    @Test fun ordensNovasSaoComEle() {
+        for (s in listOf("Caorin, chama o planejador", "Caorin, pode ir embora", "Caorin, pode se mexer", "Caorin, fica quieto", "Caorin, volte a ser só o núcleo", "Caorin, cria um botão pra abrir o YouTube", "Khaoryn, novo chat", "Khaoryn, para"))
+            assertEquals(s, Atender.Chama.SIM, Atender.julgar(s))
+        assertTrue(Despedida.eh(Atender.pedido("Caorin, pode ir embora")))
+    }
 }
